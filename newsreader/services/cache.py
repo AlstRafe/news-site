@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import sqlite3
+import sys
 import time
 from contextlib import closing
 from datetime import datetime
@@ -14,10 +15,33 @@ from newsreader import paths
 CACHE_PATH = paths.DEFAULT_TRANSLATION_CACHE
 
 
+def _set_aside_if_broken() -> None:
+    """壊れたキャッシュ（SQLite でないファイル）を横へ退けて、次の接続で作り直させる。
+
+    キャッシュは消えても困らないが、壊れたまま置いておくと get/put が黙って毎回失敗し、
+    翻訳がキャッシュされず、毎晩のバックアップも止まる（2026-11 に実際に起きた）。"""
+    try:
+        with CACHE_PATH.open("rb") as handle:
+            head = handle.read(16)
+    except OSError:
+        return  # 無い（これから作る）か読めない: 何もしない
+    if not head or head == b"SQLite format 3\x00":
+        return  # 空のファイルは SQLite がそのまま使える
+    broken = CACHE_PATH.with_name(f"{CACHE_PATH.stem}.broken-{datetime.now():%Y%m%d-%H%M%S}")
+    try:
+        CACHE_PATH.replace(broken)
+        for extra in ("-wal", "-shm", "-journal"):
+            CACHE_PATH.with_name(CACHE_PATH.name + extra).unlink(missing_ok=True)
+    except OSError:
+        return
+    print(f"翻訳キャッシュが壊れていたので作り直します（元のファイルは {broken.name}）", file=sys.stderr)
+
+
 def _connect() -> sqlite3.Connection:
     """A connection with the tables made. Callers close it: ``with closing(_connect()) as db, db:``
     (a connection's own ``with`` only commits; it never closes)."""
     CACHE_PATH.parent.mkdir(parents=True, exist_ok=True)
+    _set_aside_if_broken()
     db = sqlite3.connect(CACHE_PATH, timeout=5)
     try:
         db.execute(
