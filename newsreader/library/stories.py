@@ -16,6 +16,7 @@ from __future__ import annotations
 
 import logging
 import math
+import sys
 import threading
 import time
 from collections import Counter
@@ -655,8 +656,21 @@ def _body_terms(db_path: Path, article: dict) -> tuple[str, dict[str, float]]:
         content = index.get_content(db_path, article["id"]) or {"paragraphs": []}
         lang = core.detect_lang(article["title"])
         counts = core.body_terms("\n".join(content["paragraphs"][:ARC_PARAGRAPHS]), lang)
-        _body_cache[key] = (lang, {t: 1 + math.log(c) for t, c in counts.items()})
+        # 語は intern、重みは回数ごとに 1 つの float を使い回す: 20 日分（約 4000 本）を持つと、
+        # 語と重みが記事ごとの別オブジェクトでサーバーの 100 MB 以上を占めていた（2026-11-30）
+        _body_cache[key] = (lang, {sys.intern(t): _weight(c) for t, c in counts.items()})
     return _body_cache[key]
+
+
+_weights: dict[int, float] = {}
+
+
+def _weight(count: int) -> float:
+    """1 + log(count)。同じ回数には同じ float オブジェクト。"""
+    found = _weights.get(count)
+    if found is None:
+        found = _weights.setdefault(count, 1 + math.log(count))
+    return found
 
 
 def _body_vectors(db_path: Path, articles: list[dict]) -> dict[int, tuple[str, dict[str, float]]]:
