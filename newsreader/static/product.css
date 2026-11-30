@@ -1598,6 +1598,82 @@ main.front-page > .alert:first-child {
   transform: translateX(0.2em);
 }
 
+/* ── Release notes (/changes, changes.html) ──────────────────────────────────────────────────────────────────── */
+/* One block per day; on a computer the date stays beside its lines while they pass */
+.changes-page > .hint {
+  max-width: 40rem;
+  margin: -0.75rem 0 0;
+  font-size: clamp(1.02rem, 0.95rem + 0.3vw, 1.15rem);
+  line-height: 1.7;
+}
+.note-more {
+  margin: 0.9rem 0 0;
+  font-size: 0.9rem;
+}
+.note-day {
+  margin-top: 2rem;
+  padding-top: 1.75rem;
+  border-top: 1px solid var(--line);
+  scroll-margin-top: var(--nav);
+}
+.note-day h2 {
+  margin: 0 0 1rem;
+  font-size: clamp(1.35rem, 1.1rem + 1vw, 1.75rem);
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
+}
+.note-day ul {
+  display: grid;
+  gap: 1.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.note-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+  max-width: 44rem;
+}
+.note-line p {
+  flex-basis: 100%;
+  margin: 0;
+  font-size: 1.05rem;
+  line-height: 1.7;
+}
+.note-kind {
+  font-size: 0.875rem;
+  font-weight: 700;
+  color: var(--soft);
+}
+.note-new {
+  color: var(--link);
+}
+.note-prs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 0.75rem;
+  font-size: 0.875rem;
+  font-variant-numeric: tabular-nums;
+}
+.note-prs a {
+  color: var(--soft);
+}
+@media (min-width: 64rem) {
+  .note-day {
+    display: grid;
+    grid-template-columns: 15rem minmax(0, 1fr);
+    gap: 0 3rem;
+  }
+  .note-day h2 {
+    position: sticky;
+    top: calc(var(--nav) + 1.5rem);
+    align-self: start;
+  }
+}
+
 /* ── Lists of articles ─────────────────────────────────────────────────────────────────────────────────────── */
 /* A list's head: its name in big type, then how many and what can be done with it */
 .list-head {
@@ -3236,6 +3312,17 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
       animation: fade linear both;
       animation-timeline: view();
       animation-range: entry 15% cover 32%;
+    }
+    /* Release notes: each day's date is uncovered, its lines slide in after it */
+    .note-day h2 {
+      animation: uncover var(--follow) both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 20%;
+    }
+    .note-line {
+      animation: slide-in var(--follow) both;
+      animation-timeline: view();
+      animation-range: entry 0% cover 24%;
     }
     /* The comparisons assemble card by card, from both sides */
     .topic-card {

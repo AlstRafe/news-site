@@ -12,7 +12,7 @@ from pathlib import Path
 
 from flask import abort, current_app, jsonify, redirect, render_template, request, send_file, url_for
 
-from newsreader import i18n, paths
+from newsreader import changes, i18n, paths
 from newsreader.branding import APP_NAME, APP_TAGLINE, source_language
 from newsreader.library import index
 from newsreader.library.files import resolve_html_file, validate_directory
@@ -409,6 +409,54 @@ def atom_feed():
     response = current_app.make_response(body)
     response.headers["Content-Type"] = "application/atom+xml; charset=utf-8"
     response.headers["Cache-Control"] = "public, max-age=600"
+    return response
+
+
+#: PR 番号のリンク先（リリースノート）。
+REPOSITORY = "https://github.com/AlstRafe/news-site"
+_EN_MONTHS = (
+    "January",
+    "February",
+    "March",
+    "April",
+    "May",
+    "June",
+    "July",
+    "August",
+    "September",
+    "October",
+    "November",
+    "December",
+)
+
+
+def full_day(lang: str, day) -> str:
+    """A date with its year: 2026年11月30日 / 30 November 2026 / 2026년 11월 30일 (as Home Page's i18n.full_day)."""
+    if lang == "en-GB":
+        return f"{day.day} {_EN_MONTHS[day.month - 1]} {day.year}"
+    if lang == "ko":
+        return f"{day.year}년 {day.month}월 {day.day}일"
+    return f"{day.year}年{day.month}月{day.day}日"
+
+
+@routes.get("/changes", "changes_page")
+def changes_page():
+    """リリースノート: リポジトリの changes.json（Home Page docs/CONVENTIONS.md「リリースノート」）を日ごとに新しい順で。"""
+    lang = i18n.current()
+    days = [
+        {"iso": day.isoformat(), "label": full_day(lang, day), "lines": found}
+        for day, found in changes.by_day(changes.read(paths.PROJECT_ROOT))
+    ]
+    response = current_app.make_response(
+        render_template(
+            "changes.html",
+            days=days,
+            heading=changes.TITLE[lang],
+            kinds={kind: names[lang] for kind, names in changes.KIND_NAMES.items()},
+            repository=REPOSITORY,
+        )
+    )
+    response.headers["Cache-Control"] = CACHE_PAGE
     return response
 
 
