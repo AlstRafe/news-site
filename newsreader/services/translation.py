@@ -173,6 +173,16 @@ def _chunks(texts: list[str]) -> list[list[str]]:
     return _batches(pieces)
 
 
+def _azure_code(exc: urllib.error.HTTPError) -> int | None:
+    """Azure's numeric error code (e.g. 401000: the key or its region is not accepted); never its message."""
+    try:
+        error = json.loads(exc.read(4096)).get("error")
+        code = error.get("code") if isinstance(error, dict) else None
+    except (OSError, ValueError, AttributeError):
+        return None
+    return code if isinstance(code, int) and not isinstance(code, bool) else None
+
+
 def _post_json(url: str, headers: dict[str, str], data: bytes, provider: str) -> tuple[dict | list, dict[str, str]]:
     req = urllib.request.Request(url, data=data, headers=headers, method="POST")
     try:
@@ -199,6 +209,10 @@ def _post_json(url: str, headers: dict[str, str], data: bytes, provider: str) ->
             message = (
                 f"翻訳サービスがエラーを返しました（HTTP {exc.code}）。設定または時間を置いた再試行をご確認ください。"
             )
+        if provider == "azure" and exc.code in (401, 403):
+            code = _azure_code(exc)
+            if code:
+                message += f"（Azure のエラー番号 {code}）"
         raise TranslationError(message) from None
     except (urllib.error.URLError, TimeoutError, ssl.SSLError, json.JSONDecodeError, UnicodeDecodeError):
         raise TranslationError(
