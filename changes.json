@@ -1,0 +1,111 @@
+{
+  "changes": [
+    {
+      "day": "2026-11-30",
+      "kind": "fix",
+      "pr": [19, 20],
+      "ja": "翻訳の一時保存が壊れたときに、自動で作り直すようにしました。",
+      "ko": "번역 임시 저장이 깨지면 자동으로 다시 만들도록 했습니다.",
+      "en-GB": "A damaged translation cache is now rebuilt automatically.",
+      "zh-TW": "翻譯暫存損毀時會自動重建。"
+    },
+    {
+      "day": "2026-11-28",
+      "kind": "better",
+      "pr": [17, 18],
+      "ja": "トップの見出しと余白を大きく戻し、スクロールに合わせた動きも戻しました。",
+      "ko": "첫 화면의 제목과 여백을 다시 크게 하고, 스크롤에 맞춘 움직임도 되살렸습니다.",
+      "en-GB": "The front page's big headings, spacing and scroll-linked motion are back.",
+      "zh-TW": "首頁的標題與留白恢復原本大小，也恢復了隨捲動出現的動態。"
+    },
+    {
+      "day": "2026-11-27",
+      "kind": "better",
+      "pr": [16],
+      "ja": "トップの宣伝文句と飾りの数字をやめ、読める媒体と記事の数を 1 行で書きました。",
+      "ko": "첫 화면의 광고 문구와 장식용 숫자를 없애고, 읽을 수 있는 매체와 기사 수를 한 줄로 적었습니다.",
+      "en-GB": "The front page dropped its slogans and decorative numbers for one line on which outlets and how many articles it carries.",
+      "zh-TW": "首頁拿掉廣告詞與裝飾數字，改用一行寫出收錄的媒體與文章數。"
+    },
+    {
+      "day": "2026-11-26",
+      "kind": "better",
+      "pr": [15],
+      "ja": "新しいデザインにしました。トップの見出しを大きくし、段を背景の色で分け、スクロールに合わせて動くようにしました。4 言語とも自然な位置で改行します。",
+      "ko": "새 디자인으로 바꿨습니다. 첫 화면 제목을 키우고, 단을 배경색으로 나누고, 스크롤에 맞춰 움직이게 했습니다. 네 언어 모두 자연스러운 위치에서 줄을 바꿉니다.",
+      "en-GB": "New design: a large front-page heading, sections set apart by background colour and motion that follows your scrolling. Lines break naturally in all four languages.",
+      "zh-TW": "換上新設計：首頁標題加大、以背景顏色區分段落，並隨捲動呈現動態。四種語言都在自然的位置換行。"
+    },
+    {
+      "day": "2026-11-26",
+      "kind": "better",
+      "pr": [14],
+      "ja": "サイト一覧へ戻るリンクを、PC では上に留まるヘッダーの最初、スマホでは下のタブバーの最初に置きました。",
+      "ko": "사이트 목록으로 돌아가는 링크를 PC에서는 위에 고정된 헤더의 맨 앞, 휴대폰에서는 아래 탭 바의 맨 앞에 두었습니다.",
+      "en-GB": "The link back to all sites is now first in the sticky header on computers and first in the bottom tab bar on phones.",
+      "zh-TW": "回到網站列表的連結，電腦版放在固定頁首的最前面，手機版放在下方分頁列的第一個。"
+    },
+    {
+      "day": "2026-11-19",
+      "kind": "new",
+      "pr": [12],
+      "ja": "登録しなくても記事の保存・既読・共有ができるようにしました（ブラウザーに保存）。RSS フィード、J / K キーでの移動、検索語の強調、読了時間の目安も足しました。",
+      "ko": "가입하지 않아도 기사 저장·읽음 표시·공유를 할 수 있습니다 (브라우저에 저장). RSS 피드, J / K 키 이동, 검색어 강조, 예상 읽기 시간도 추가했습니다.",
+      "en-GB": "Save, mark as read and share articles without an account (kept in your browser). Also new: an RSS feed, J / K keys to move between articles, highlighted search words and reading times.",
+      "zh-TW": "不用註冊就能儲存、標記已讀與分享文章（存在瀏覽器裡）。另外新增 RSS 訂閱、用 J / K 鍵移動、標示搜尋字詞與預估閱讀時間。"
+    },
+    {
+      "day": "2026-11-17",
+      "kind": "fix",
+      "pr": [11],
+      "ja": "一部のページでエラー（500）になる不具合を 2 つ直しました。",
+      "ko": "일부 페이지에서 오류(500)가 나던 문제 두 가지를 고쳤습니다.",
+      "en-GB": "Fixed two bugs that showed an error (500) on some pages.",
+      "zh-TW": "修正兩個讓部分頁面出現錯誤（500）的問題。"
+    },
+    {
+      "day": "2026-11-03",
+      "kind": "better",
+      "pr": [6],
+      "ja": "言語メニューを外側のクリックや Esc キーで閉じられるようにし、別のタブで切り替えたダークモードにも合わせるようにしました。",
+      "ko": "언어 메뉴를 바깥 클릭이나 Esc 키로 닫을 수 있고, 다른 탭에서 바꾼 다크 모드도 따라갑니다.",
+      "en-GB": "The language menu closes on a click elsewhere or Esc, and dark mode follows a change made in another tab.",
+      "zh-TW": "語言選單可以點選外側或按 Esc 鍵關閉，也會跟上在其他分頁切換的深色模式。"
+    },
+    {
+      "day": "2026-11-03",
+      "kind": "better",
+      "pr": [5],
+      "ja": "スマホで、NewsBridge の説明が最初の画面を埋めないようにしました。",
+      "ko": "휴대폰에서 NewsBridge 설명이 첫 화면을 가득 채우지 않게 했습니다.",
+      "en-GB": "On phones, the introduction no longer fills the whole first screen.",
+      "zh-TW": "在手機上，NewsBridge 的介紹不會再佔滿第一個畫面。"
+    },
+    {
+      "day": "2026-11-02",
+      "kind": "fix",
+      "pr": [2],
+      "ja": "一部の新着記事が一覧に載らないことがある不具合を直しました。",
+      "ko": "일부 새 기사가 목록에 실리지 않던 문제를 고쳤습니다.",
+      "en-GB": "Fixed some new articles not appearing in the list.",
+      "zh-TW": "修正部分新文章沒有出現在列表中的問題。"
+    },
+    {
+      "day": "2026-10-30",
+      "kind": "better",
+      "pr": [1],
+      "ja": "2 回目以降の表示を速くしました。",
+      "ko": "두 번째 방문부터 더 빨리 표시됩니다.",
+      "en-GB": "Pages load faster on repeat visits.",
+      "zh-TW": "再次造訪時顯示得更快。"
+    },
+    {
+      "day": "2026-10-27",
+      "kind": "new",
+      "ja": "韓国語・英語（英国）・中国語（台湾）でも表示できるようにしました。翻訳先の言語も、表示している言語に合わせます。",
+      "ko": "한국어·영어(영국)·중국어(대만)로도 표시할 수 있습니다. 번역할 언어도 보고 있는 언어에 맞춥니다.",
+      "en-GB": "NewsBridge is now in Korean, English (UK) and Chinese (Taiwan) too, and articles are translated into the language you are reading in.",
+      "zh-TW": "NewsBridge 也提供韓文、英文（英國）與中文（台灣），翻譯的目標語言也會配合目前的顯示語言。"
+    }
+  ]
+}

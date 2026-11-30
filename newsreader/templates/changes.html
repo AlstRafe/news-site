@@ -1,0 +1,14 @@
+{% extends "base.html" %}
+{% block head %}<title>{{ heading }} | {{ app_name }}</title>{% endblock %}
+{% block main_class %} changes-page{% endblock %}
+{% block content %}{# リリースノート: リポジトリの changes.json（pages.changes_page）。日ごとに、新機能 → 改善 → 修正 #}
+<div class="list-head"><h1>{{ heading|wbr }}</h1></div>
+<p class="hint">{{ _('NewsBridge で変わったことを、新しい順に載せています。番号は GitHub の変更（プルリクエスト）です。')|wbr }}</p>
+{% set portal = request.script_root.rpartition('/')[0] ~ '/' if request.script_root else '' %}{% if portal %}<p class="note-more"><a href="{{ portal }}changes">{{ _('ほかのサイトのリリースノート') }}</a></p>{% endif %}
+{% for day in days %}<section class="note-day" id="d{{ day.iso }}" aria-labelledby="h{{ day.iso }}">
+<h2 id="h{{ day.iso }}"><time datetime="{{ day.iso }}">{{ day.label }}</time></h2>
+<ul>{% for line in day.lines %}<li class="note-line"><span class="note-kind note-{{ line.kind }}">{{ kinds[line.kind] }}</span>
+<p>{{ (line.texts.get(lang) or line.texts.ja)|wbr }}</p>{% if line.pr %}<span class="note-prs">{% for number in line.pr %}<a href="{{ repository }}/pull/{{ number }}">#{{ number }}</a>{% endfor %}</span>{% endif %}</li>
+{% endfor %}</ul></section>
+{% else %}<p class="empty">{{ _('まだ何も載っていません。') }}</p>{% endfor %}
+{% endblock %}
