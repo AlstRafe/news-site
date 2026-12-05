@@ -1,4 +1,4 @@
-// Article page: 後で読む (and a visitor's 既読), 読み上げ and 文字の大きさ.
+// Article page: 後で読む (and a visitor's 既読), 文字の大きさ, 続きから読む and 読み上げ.
 (() => {
   "use strict";
   const T = NR.t; // a text in the page's language (i18n.js)
@@ -81,6 +81,101 @@
   };
   sizes.forEach((b) => b.addEventListener("click", () => setSize(b.dataset.textSize)));
   setSize(document.documentElement.getAttribute("data-text-size") || "m");
+
+  // 続きから読む: where the reader got to in each article (the first paragraph still on screen), kept on
+  // this device; reopened from the top, the article offers to go back there. Read to the end, it is
+  // forgotten. Nothing is sent anywhere.
+  const PLACE_KEY = "newsbridge-place";
+  const PLACES = 100; // articles remembered, the latest first
+  const places = () => {
+    try {
+      const kept = JSON.parse(localStorage.getItem(PLACE_KEY) || "{}");
+      return kept && typeof kept === "object" && !Array.isArray(kept) ? kept : {};
+    } catch (_) {
+      return {};
+    }
+  };
+  const article = Number(document.getElementById("translation-controls")?.dataset.articleId);
+  const originals = () => (reader ? [...reader.querySelectorAll(":scope > p:not(.bi-tr)")] : []);
+  if (Number.isInteger(article) && article > 0 && originals().length >= 4) {
+    // the top of the article says nothing (a reader who comes back and scrolls a little has not lost
+    // their place); the end forgets it
+    const remember = (index) => {
+      const total = originals().length;
+      if (index < 1) return;
+      const kept = places();
+      delete kept[article];
+      const rest = Object.entries(kept)
+        .filter(([, v]) => v && Number.isInteger(v.p))
+        .sort((a, b) => (b[1].t || 0) - (a[1].t || 0))
+        .slice(0, PLACES - 1);
+      const next = Object.fromEntries(rest);
+      if (index < total - 1) next[article] = { p: index, t: Date.now() };
+      try {
+        localStorage.setItem(PLACE_KEY, JSON.stringify(next));
+      } catch (_) {
+        /* storage off: nothing is kept */
+      }
+    };
+    // where the screen's free space starts: under the header where it stays at the top (wider screens)
+    const top = () => {
+      const bar = document.querySelector(".topbar");
+      const stays = bar && /sticky|fixed/.test(getComputedStyle(bar).position);
+      return (stays ? Math.max(0, bar.getBoundingClientRect().bottom) : 0) + 12;
+    };
+    const current = () => {
+      const list = originals();
+      const end = list.at(-1).getBoundingClientRect();
+      if (end.bottom <= innerHeight) return list.length - 1; // the end is on screen: read through
+      return Math.max(
+        0,
+        list.findIndex((el) => el.getBoundingClientRect().bottom > top()),
+      );
+    };
+    const saved = places()[article];
+    const total = originals().length;
+    if (saved && Number.isInteger(saved.p) && saved.p >= 2 && saved.p < total - 1 && scrollY < 200) {
+      const resume = document.createElement("button");
+      resume.type = "button";
+      resume.className = "resume-float";
+      resume.textContent = T("続きから読む（{n} / {total} 段落）", { n: saved.p + 1, total });
+      resume.addEventListener("click", () => {
+        resume.remove();
+        const target = originals()[saved.p];
+        if (target) {
+          const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+          scrollTo({ top: scrollY + target.getBoundingClientRect().top - top(), behavior: calm ? "auto" : "smooth" });
+          target.classList.add("resumed");
+          setTimeout(() => target.classList.remove("resumed"), 2400);
+        }
+      });
+      document.body.append(resume);
+      // a floating pill at the bottom; gone once the reader is there by themselves
+      addEventListener(
+        "scroll",
+        function passed() {
+          if (current() >= saved.p) {
+            resume.remove();
+            removeEventListener("scroll", passed);
+          }
+        },
+        { passive: true },
+      );
+    }
+    let timer = 0;
+    addEventListener(
+      "scroll",
+      () => {
+        clearTimeout(timer);
+        timer = setTimeout(() => remember(current()), 600);
+      },
+      { passive: true },
+    );
+    addEventListener("pagehide", () => {
+      clearTimeout(timer);
+      if (scrollY > 0) remember(current());
+    });
+  }
 
   // 読み上げ: the device's own voices (nothing is sent anywhere). In 対訳 the translation is read,
   // otherwise the original in its language; the paragraph being read is marked and kept in view.

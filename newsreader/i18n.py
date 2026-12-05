@@ -79,8 +79,21 @@ def markup(ja: str, **values) -> Markup:
 def _said(ja: str, lang: str, values: dict) -> str:
     said = table(lang)["pages"].get(ja, ja) if lang != DEFAULT else ja
     if isinstance(said, dict):
-        said = said.get("one" if values.get("count", values.get("n")) == 1 else "other") or ja
+        said = said.get("one" if _number(values.get("count", values.get("n"))) == 1 else "other") or ja
     return said
+
+
+def _number(value):
+    """The number a value says: 1 for 1, "1" or <strong>1</strong> (a figure set in bold still picks
+    "1 article", not "1 articles")."""
+    if isinstance(value, Markup):
+        value = value.striptags()
+    if isinstance(value, str):
+        try:
+            return float(value.replace(",", "").strip())
+        except ValueError:
+            return None
+    return value
 
 
 def fill(said: str, values: dict, put=str) -> str:

@@ -18,7 +18,7 @@
 <div class="tc-buttons" role="group" aria-label="{{ _('本文の表示') }}"><button id="show-original" type="button" aria-pressed="true">{{ _('原文') }}</button><button id="translate-bilingual" type="button" aria-pressed="false" title="{{ _('原文と訳を段落ごとに（キーボード: B）') }}">{{ _('対訳') }}</button><button id="translate-only" type="button" aria-pressed="false" title="{{ _('原文を隠して訳だけを読む') }}">{{ _('訳文だけ') }}</button></div>
 <span id="translation-status" role="status" aria-live="polite"></span>
 </section>
-<div class="reading" id="reading-content"><div class="reading-head"><h2>{{ _('記事本文')|wbr }}</h2><span>{{ _('{count} 段落', count=article.paragraph_count) }}<span class="hint-long"> · {{ _('単語をタップ（クリック）または文章を選ぶと翻訳') }}</span><span class="hint-short"> · {{ _('単語を押すか文章を選ぶと翻訳') }}</span></span></div>
+<div class="reading" id="reading-content"><div class="reading-head"><h2>{{ _('記事本文')|wbr }}</h2><span>{{ _('{count} 段落', count=article.paragraph_count) }}<span class="reading-hint"> · {{ _('単語を押すか文章を選ぶと翻訳') }}</span></span></div>
 {% for paragraph in article.paragraphs %}<p{{ record.source|lang_attr }}>{{ paragraph }}</p>{% endfor %}</div>
 <p class="whole-offer"><button id="translate-whole" type="button" class="text-button">{{ _('全文をまとめて翻訳する') }}</button><span class="hint">{{ _('段落ごとの訳がずれるときに') }}</span></p>
 <section class="translation-result whole-result" id="whole-result" hidden aria-live="polite">

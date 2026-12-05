@@ -15,6 +15,7 @@ Run ``python tests/test_i18n.py --missing`` to print the texts still without a t
 from __future__ import annotations
 
 import ast
+import contextlib
 import json
 import re
 import sys
@@ -194,6 +195,16 @@ class WordingTests(unittest.TestCase):
 
 
 class TranslationTests(unittest.TestCase):
+    def app_page(self, lang):
+        """A request made in ``lang`` (i18n.current() reads it)."""
+        from flask import Flask, g
+
+        context = Flask(__name__).test_request_context("/")
+        context.push()
+        g.lang = lang
+        self.addCleanup(context.pop)
+        return contextlib.nullcontext()
+
     def test_every_text_has_its_translation(self):
         for lang in OTHERS:
             with self.subTest(lang=lang):
@@ -228,6 +239,16 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(i18n.text("{count} 件", "ja", count=3), "3 件")
         self.assertEqual(i18n.text("{count} 件", "en-GB", count=1), "1 item")
         self.assertEqual(i18n.text("{count} 件", "en-GB", count=3), "3 items")
+        self.assertEqual(i18n.text("{count} 件", "en-GB", count="1"), "1 item")
+        from markupsafe import Markup
+
+        with self.app_page("en-GB"):  # a figure in bold still picks the singular (媒体くらべ: "1 article")
+            self.assertEqual(
+                i18n.markup("{count} 本", count=Markup("<strong>1</strong>")), "<strong>1</strong> article"
+            )
+            self.assertEqual(
+                i18n.markup("{count} 本", count=Markup("<strong>1,200</strong>")), "<strong>1,200</strong> articles"
+            )
         self.assertEqual(i18n.text("まだない文", "ko"), "まだない文")  # no translation: Japanese
         self.assertEqual(i18n.from_browser("en-US,en;q=0.9"), "en-GB")
         self.assertEqual(i18n.from_browser("zh-CN"), "zh-TW")

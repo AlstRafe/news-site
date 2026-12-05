@@ -1888,6 +1888,12 @@ main.front-page > .alert:first-child {
   font-size: 0.8125rem;
   font-weight: 600;
 }
+/* 新着 since the last visit (app.js 3c): the link blue, before the outlet's name */
+.new-mark {
+  color: var(--link);
+  font-size: 0.8125rem;
+  font-weight: 700;
+}
 /* 既読: read articles step back */
 .card.is-read :is(.card-gloss, h2) {
   color: var(--soft) !important;
@@ -2293,6 +2299,40 @@ main.article > .more-images {
 }
 :root[data-text-size="l"] .reading.bilingual > p:not(.bi-tr) {
   font-size: 1.05rem !important;
+}
+/* 続きから読む: a pill at the bottom left (the 対訳 switch floats at the right), and the paragraph it leads to
+   marked for a moment */
+.resume-float {
+  position: fixed;
+  z-index: 20;
+  left: 1rem;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  width: auto !important;
+  max-width: calc(100vw - 2rem);
+  min-height: 2.75rem;
+  padding: 0.6rem 1.1rem;
+  border: 0;
+  border-radius: 99px !important;
+  background: var(--ink);
+  color: var(--bg);
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+@media (max-width: 760px) {
+  .resume-float {
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .resume-float {
+    animation: arrive 0.6s var(--settle) both 0.4s;
+  }
+}
+.reading p.resumed {
+  background: color-mix(in srgb, var(--link) 10%, transparent);
+  box-shadow: -0.75rem 0 0 color-mix(in srgb, var(--link) 10%, transparent);
+  transition: background 0.6s ease;
 }
 .reading p.speaking {
   padding-left: 0.75rem;
@@ -2908,6 +2948,14 @@ a:hover > .chart-dot {
   color: var(--ink) !important;
   font-size: 1.25rem;
   font-weight: 800;
+}
+/* この媒体だけが報じた: a quiet label over its list, set apart from the figures above */
+.outlet-card > h3.outlet-sub {
+  margin: 1.75rem 0 0.5rem;
+  padding-bottom: 0;
+  border-bottom: 0;
+  font-size: 0.875rem;
+  color: var(--soft);
 }
 .outlet-facts strong {
   font-size: 1.35rem;
