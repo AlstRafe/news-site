@@ -3292,6 +3292,16 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
 .keys-dialog dd {
   margin: 0;
 }
+/* 閉じる: a button of its own at the bottom right, with room for its focus ring */
+.keys-dialog > button {
+  display: block;
+  min-height: 2.5rem;
+  margin: 0.25rem 0 0 auto;
+  padding: 0 1rem;
+  border: 1px solid var(--edge);
+  border-radius: var(--r);
+  color: var(--ink);
+}
 .keys-dialog kbd {
   display: inline-block;
   min-width: 1.6em;
