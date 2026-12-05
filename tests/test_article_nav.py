@@ -79,10 +79,10 @@ class LagTests(unittest.TestCase):
 
         first = "2026-10-19T12:00:00Z"
         self.assertEqual(lag_filter(first, first), "")
-        self.assertEqual(lag_filter("2026-10-19T12:45:00Z", first), "+45分")
-        self.assertEqual(lag_filter("2026-10-19T16:20:00Z", first), "+4時間20分")
-        self.assertEqual(lag_filter("2026-10-20T06:20:00Z", first), "+18時間")
-        self.assertEqual(lag_filter("2026-10-22T12:00:00Z", first), "+3日")
+        self.assertEqual(lag_filter("2026-10-19T12:45:00Z", first), "+45 分")
+        self.assertEqual(lag_filter("2026-10-19T16:20:00Z", first), "+4 時間 20 分")
+        self.assertEqual(lag_filter("2026-10-20T06:20:00Z", first), "+18 時間")
+        self.assertEqual(lag_filter("2026-10-22T12:00:00Z", first), "+3 日")
         self.assertEqual(lag_filter("", first), "")
 
 

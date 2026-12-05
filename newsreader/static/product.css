@@ -812,6 +812,7 @@ input::placeholder {
 }
 .searchbar input {
   flex: 1;
+  width: 0; /* an input's own width (20 letters) would push a narrow phone's page sideways */
   min-width: 0;
   min-height: 2.75rem;
   padding: 0 0.9rem;
@@ -1151,6 +1152,7 @@ main.front-page > .alert:first-child {
 .hero {
   /* The first screen, as a product page's opening (it steps back as the page moves on: Motion) */
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   align-content: center;
   min-height: min(42rem, calc(100svh - var(--nav)));
   padding-block: clamp(3rem, 1.5rem + 5vw, 6rem) clamp(3rem, 2rem + 3vw, 4.5rem);

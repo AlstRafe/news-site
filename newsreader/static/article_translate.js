@@ -1004,9 +1004,8 @@
         (auto
           ? ""
           : T("{language}の対訳を表示しました。", { language: targetNames[target] }) +
-            (reader.classList.contains("paired")
-              ? T("文にカーソルを合わせる（タップする）と、対応する訳文が光ります。")
-              : "")) + (doubtful ? T("{count} 段落で、原文の数字が訳文に見当たりません。", { count: doubtful }) : "");
+            (reader.classList.contains("paired") ? T("文を指すか押すと、対応する訳文が光ります。") : "")) +
+        (doubtful ? T("{count} 段落で、原文の数字が訳文に見当たりません。", { count: doubtful }) : "");
     } catch (error) {
       status.textContent = error.message || T("翻訳に失敗しました。");
     } finally {

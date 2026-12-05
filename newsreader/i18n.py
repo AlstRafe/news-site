@@ -191,8 +191,8 @@ def minutes(count: int, lang: str | None = None) -> str:
     """A span of time, short: 45分 / 3時間10分 / 2日 (and their equivalents)."""
     lang = lang or current()
     if count < 60:
-        return text("{n}分", lang, n=count)
+        return text("{n} 分", lang, n=count)
     if count < 48 * 60:
         hours, rest = divmod(count, 60)
-        return text("{h}時間{m}分", lang, h=hours, m=rest) if rest and hours < 6 else text("{n}時間", lang, n=hours)
-    return text("{n}日", lang, n=count // (24 * 60))
+        return text("{h} 時間 {m} 分", lang, h=hours, m=rest) if rest and hours < 6 else text("{n} 時間", lang, n=hours)
+    return text("{n} 日", lang, n=count // (24 * 60))

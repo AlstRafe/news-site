@@ -32,7 +32,7 @@
 {% for row in chart.rows %}<line class="chart-track" x1="0" x2="100%" y1="{{ row.y }}" y2="{{ row.y }}"/>
 {% for p in row.points %}<a href="{{ url_for('show_article', article_id=p.id) }}"><title>{{ p.published|localtime_short }} {{ p.title }}</title><circle class="chart-dot" data-lang="{{ row.source|src_lang }}" cx="{{ p.x }}%" cy="{{ row.y }}" r="6"/></a>{% endfor %}
 {% endfor %}</svg></div>
-<figcaption id="chart-caption" class="chart-axis"><span>{{ chart.first|localtime_short }}</span><span>{{ _('報道のタイムライン（点にカーソル・タップで見出し）') }}</span><span>{{ chart.last|localtime_short }}</span></figcaption></figure>{% endif %}
+<figcaption id="chart-caption" class="chart-axis"><span>{{ chart.first|localtime_short }}</span><span>{{ _('報道のタイムライン（点を指すか押すと見出し）') }}</span><span>{{ chart.last|localtime_short }}</span></figcaption></figure>{% endif %}
 <div class="story-view" data-view-panel="outlets"><div class="story-columns">{% for source, members in story.columns %}
 <section class="story-column"><h2><span class="badge" data-lang="{{ source|src_lang }}">{{ source|outlet }}</span> {{ _('{count} 本', count=members|length) }}</h2>
 {% for m in members %}{{ item(m, false) }}{% endfor %}
@@ -56,7 +56,7 @@
 <span class="arc-time">{{ g.oldest|localtime_short }}</span>
 <div class="arc-body">{% if g.current %}<strong data-gloss-id="{{ g.lead_id }}"{{ g.lead_source|lang_attr }}>{{ g.title|wbr }}</strong> <span class="arc-here">{{ _('このページ') }}</span>{% else %}<a href="{{ url_for('story_page', key=g.key) }}"><strong data-gloss-id="{{ g.lead_id }}"{{ g.lead_source|lang_attr }}>{{ g.title|wbr }}</strong></a>{% endif %}
 <span class="arc-outlets">{% for source, n in g.outlet_counts %}<span class="badge" data-lang="{{ source|src_lang }}">{{ source|outlet }}</span>{% endfor %} {{ _('{count} 本', count=g.count) }}</span></div></li>{% endfor %}</ol>
-<p class="hint">{{ _('前後10日の読み比べのうち、同じ言語の記事どうしは本文の書き出し、言語が違えば見出しの英訳と固有名詞が近いものです（新たな翻訳はしません）。') }}</p></section>{% endif %}
+<p class="hint">{{ _('前後 10 日の読み比べのうち、同じ言語の記事どうしは本文の書き出し、言語が違えば見出しの英訳と固有名詞が近いものです（新たな翻訳はしません）。') }}</p></section>{% endif %}
 {% if not visitor() %}<p class="hint">{{ _('「別のニュース」を押した記事は、このグループから外れ、以後この記事どうしが同じグループになることはありません（状態画面でまとめて取り消せます）。') }}</p>{% endif %}
 {% endblock %}
 {% block scripts %}<script src="{{ asset('stories.js') }}" defer></script>{% endblock %}

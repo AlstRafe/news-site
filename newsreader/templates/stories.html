@@ -36,6 +36,6 @@
 <span>{{ result.page }} / {{ result.pages }}</span>
 {% if result.page < result.pages %}<a href="{{ url_for('stories_page', scope=result.scope if result.scope == 'all' else None, q=result.query or None, page=result.page+1) }}">{{ _('過去') }}</a>{% else %}<span></span>{% endif %}
 </nav>{% endif %}
-<p class="hint">{{ _('見出しを英語にそろえて照合しています（英語以外の見出しは設定中の翻訳サービスで見出しだけを英訳、1日の上限あり）。無関係な記事を混ぜないことを優先しているため、同じニュースでも別グループになることがあります。違う記事が混ざっていたら、グループを開いて「別のニュース」で外せます。') }}</p>
+<p class="hint">{{ _('見出しを英語にそろえて照合しています（英語以外の見出しは設定中の翻訳サービスで見出しだけを英訳、1 日の上限あり）。無関係な記事を混ぜないことを優先しているため、同じニュースでも別グループになることがあります。違う記事が混ざっていたら、グループを開いて「別のニュース」で外せます。') }}</p>
 {% endblock %}
 {% block scripts %}<script src="{{ asset('stories.js') }}" defer></script>{% endblock %}

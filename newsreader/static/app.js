@@ -66,7 +66,7 @@
       versionNotice = document.createElement("button");
       versionNotice.type = "button";
       versionNotice.className = "version-notice";
-      versionNotice.textContent = T("新しい版になりました。タップで再読み込み");
+      versionNotice.textContent = T("新しい版になりました。押すと再読み込み");
       versionNotice.addEventListener("click", () => location.reload());
       document.body.appendChild(versionNotice);
     } catch (_) {

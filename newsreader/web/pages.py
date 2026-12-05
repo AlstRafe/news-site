@@ -145,7 +145,7 @@ def front_stories(db: Path) -> list[dict]:
     from newsreader.library import stories
 
     found = [
-        s
+        reader_lead(s)
         for s in stories.list_stories(db, per_page=FRONT_STORIES * 2)["stories"]
         if not ROUTINE_TITLE.match(s["lead_title"] or "")
     ][:FRONT_STORIES]
@@ -265,6 +265,17 @@ def reading_minutes(paragraphs: list[str], language: str) -> int:
     text = " ".join(paragraphs)
     amount = len(text.split()) if language == "en" else len(re.sub(r"\s", "", text))
     return max(1, round(amount / _READ_PER_MINUTE.get(language, 400)))
+
+
+#: The page's language -> the outlets' language a group is best headed in for it (lead_for_reader).
+READER_SOURCE_LANGUAGE = {"en-GB": "en", "ko": "ko", "zh-TW": "zh"}
+
+
+def reader_lead(story: dict) -> dict:
+    """A group headed by an article in the page's language when it has one."""
+    from newsreader.library import stories
+
+    return stories.lead_for_reader(story, READER_SOURCE_LANGUAGE.get(i18n.current(), ""))
 
 
 def page_target() -> str:

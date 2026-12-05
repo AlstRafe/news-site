@@ -153,6 +153,46 @@ def _forms(value) -> list[str]:
     return list(value.values()) if isinstance(value, dict) else [value]
 
 
+#: One word for each of the site's own things in every language (表記ゆれ): a text that names one in
+#: Japanese names it with one of these in its translation. Lower case; a few texts are listed where
+#: the sentence says it another way.
+GLOSSARY = {
+    "媒体": {"en-GB": ("outlet",), "ko": ("매체",), "zh-TW": ("媒體",)},
+    "読み比べ": {"en-GB": ("compar", "side by side"), "ko": ("비교",), "zh-TW": ("比較", "並列")},
+    "続報": {"en-GB": ("follow-up",), "ko": ("후속 보도",), "zh-TW": ("後續報導",)},
+    "原文": {"en-GB": ("original",), "ko": ("원문",), "zh-TW": ("原文",)},
+    "後で読む": {"en-GB": ("read later",), "ko": ("나중에 읽기",), "zh-TW": ("稍後閱讀",)},
+    "既読": {"en-GB": ("read",), "ko": ("읽음",), "zh-TW": ("已讀",)},
+    "単語帳": {"en-GB": ("word list",), "ko": ("단어장",), "zh-TW": ("單字本",)},
+    "発言": {"en-GB": ("quote", "words"), "ko": ("발언",), "zh-TW": ("發言",)},
+    "数字": {"en-GB": ("figure", "number"), "ko": ("숫자",), "zh-TW": ("數字",)},
+    "発信地": {"en-GB": ("dateline",), "ko": ("발신지",), "zh-TW": ("發稿地",)},
+    "保存": {"en-GB": ("save", "kept", "stor"), "ko": ("저장",), "zh-TW": ("儲存",)},
+    "検索": {"en-GB": ("search", "results"), "ko": ("검색",), "zh-TW": ("搜尋", "關鍵字")},
+    "翻訳": {"en-GB": ("translat", "language"), "ko": ("번역",), "zh-TW": ("翻譯", "譯")},
+    "見出し": {"en-GB": ("headline", "entry"), "ko": ("제목", "표제어"), "zh-TW": ("標題", "詞條")},
+}
+#: A number and its unit in the site's Japanese: "3 件", "{n} 分前" (as on the other sites), never "3件".
+JOINED_UNIT = re.compile(r"(?:(?<![\w.])\d+|\{\w+\})(?:時間|分|日|本|件|媒体|段落|つ|文字|か月|年|週|回|人)")
+
+
+class WordingTests(unittest.TestCase):
+    def test_each_thing_has_one_name_in_every_language(self):
+        for lang in OTHERS:
+            for texts in i18n.table(lang).values():
+                for ja, said in texts.items():
+                    for term, words in GLOSSARY.items():
+                        if term in ja:
+                            # the plural form says it all (a singular may leave out what one item cannot have)
+                            form = said if isinstance(said, str) else said.get("other", "")
+                            with self.subTest(lang=lang, term=term, text=ja):
+                                self.assertTrue(any(w in form.lower() for w in words[lang]), form)
+
+    def test_a_number_and_its_unit_are_spaced_in_japanese(self):
+        texts = page_texts() | script_texts()
+        self.assertEqual(sorted(t for t in texts if JOINED_UNIT.search(t)), [])
+
+
 class TranslationTests(unittest.TestCase):
     def test_every_text_has_its_translation(self):
         for lang in OTHERS:
@@ -196,7 +236,7 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(i18n.from_browser("de;q=0.9,ko;q=0.8"), "ko")
 
 
-from test_stories import NOBEL_ZH, NOBEL_ZH_EN, FakeTranslator, StoryTestCase
+from test_stories import NOBEL_A, NOBEL_B, NOBEL_ZH, NOBEL_ZH_EN, FakeTranslator, StoryTestCase
 
 H = {"Host": "localhost"}
 VISITOR = {"Host": "haruxera.tail1234.ts.net"}
@@ -234,6 +274,26 @@ class PageTests(StoryTestCase):
             "/words",
             "/no-such-page",
         ]
+
+    def test_a_group_is_headed_in_the_readers_language_when_it_can_be(self):
+        # the Nobel group: two BBC headlines and CNA's; a Traditional Chinese reader gets CNA's own words,
+        # a British reader the BBC's, a Japanese or Korean one (no article in it) the most central member
+        heads = {}
+        for lang in ("ja", "ko", "en-GB", "zh-TW"):
+            self.client.set_cookie("lang", lang)
+            html = self.client.get(f"/stories/{self.key}", headers=H).get_data(as_text=True)
+            heads[lang] = re.search(r"<h1><span[^>]*>(.*?)</span></h1>", html).group(1).replace("<wbr>", "")
+        self.assertEqual(heads["zh-TW"], NOBEL_ZH)
+        self.assertIn(heads["en-GB"], (NOBEL_A, NOBEL_B))
+        self.assertEqual(heads["ja"], heads["ko"])
+        self.client.set_cookie("lang", "zh-TW")
+        self.assertIn(NOBEL_ZH, self.client.get("/stories", headers=H).get_data(as_text=True).replace("<wbr>", ""))
+
+    def test_a_visitors_missing_page_is_in_their_language(self):
+        self.client.set_cookie("lang", "zh-TW", domain=VISITOR["Host"])
+        response = self.client.get("/words", headers=VISITOR)  # the owner's page: not there for a visitor
+        self.assertEqual(response.status_code, 404)
+        self.assertIn("<title>找不到這個頁面", response.get_data(as_text=True))
 
     def test_the_choice_is_remembered_for_the_whole_host_and_the_address_comes_back_clean(self):
         response = self.client.get("/stories?scope=all&lang=ko", headers=H)
@@ -281,9 +341,7 @@ class PageTests(StoryTestCase):
             for headers in (H, VISITOR):  # the cookie of each host
                 self.client.set_cookie("lang", lang, domain=headers["Host"])
             for path in self.pages():
-                for headers in (H, VISITOR):
-                    if headers is VISITOR and path == "/words":
-                        continue
+                for headers in (H, VISITOR):  # a visitor's /words is a 404, in the language too
                     with self.subTest(lang=lang, path=path, visitor=headers is VISITOR):
                         html = self.client.get(path, headers=headers).get_data(as_text=True)
                         self.assertIn(f'<html lang="{lang}">', html)
@@ -314,7 +372,7 @@ class PageTests(StoryTestCase):
         self.assertEqual(i18n.date_time(moment, "ko"), "2026년 10월 23일 (금) 16:20")
         self.assertEqual(i18n.date_time(moment, "en-GB"), "Fri 23 Oct 2026, 16:20")
         self.assertEqual(i18n.date_time(moment, "zh-TW"), "2026年10月23日（週五）16:20")
-        self.assertEqual(i18n.minutes(190, "en-GB"), i18n.text("{h}時間{m}分", "en-GB", h=3, m=10))
+        self.assertEqual(i18n.minutes(190, "en-GB"), i18n.text("{h} 時間 {m} 分", "en-GB", h=3, m=10))
         self.assertEqual(
             [say_fact("少なくとも 53人", lang) for lang in OTHERS], ["최소 53명", "at least 53", "至少53人"]
         )

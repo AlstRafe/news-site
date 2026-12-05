@@ -2,7 +2,7 @@
  "pages": {
   " ほか{n}": " and {n} more",
   "1 時間ごとに取得": "collected hourly",
-  "24時間で {n}{more} 本": {
+  "24 時間で {n}{more} 本": {
    "one": "{n}{more} article in 24 hours",
    "other": "{n}{more} articles in 24 hours"
   },
@@ -26,7 +26,6 @@
   "IRNA通信": "IRNA",
   "NewsBridge で変わったことを、新しい順に載せています。番号は GitHub の変更（プルリクエスト）です。": "What changed on NewsBridge, newest first. The numbers are the changes (pull requests) on GitHub.",
   "RIAノーボスチ": "RIA Novosti",
-  "RSS（Atom）フィード": "RSS (Atom) feed",
   "Windows資格情報ストアから削除できません。": "Cannot delete from the Windows credential store.",
   "Windows資格情報ストアへ保存できません。": "Cannot save to the Windows credential store.",
   "Windows資格情報ストアを利用できません。": "The Windows credential store is not available.",
@@ -59,38 +58,30 @@
    "one": "{count} word",
    "other": "{count} words"
   },
-  "{h}時間{m}分": "{h} hr {m} min",
+  "{h} 時間 {m} 分": "{h} hr {m} min",
   "{kinds}の数字が媒体で違います": "Outlets give different figures: {kinds}",
   "{kinds}の数字が違う": "Figures differ: {kinds}",
   "{name}・{outlets} の見出し {count} 本": {
    "one": "{name}: {count} headline from {outlets}",
    "other": "{name}: {count} headlines from {outlets}"
   },
+  "{n} 分": "{n} min",
   "{n} 分で読めます": "{n} min read",
+  "{n} 分前": "{n} min ago",
+  "{n} 媒体が報道（記事の下で読み比べ）": {
+   "one": "Reported by {n} outlet (compare below the article)",
+   "other": "Reported by {n} outlets (compare below the article)"
+  },
   "{n} 日": {
    "one": "{n} day",
    "other": "{n} days"
   },
-  "{n} 時間": {
-   "one": "{n} hour",
-   "other": "{n} hours"
-  },
-  "{n}つの媒体が報道（記事の下で読み比べ）": {
-   "one": "Reported by {n} outlet (compare below the article)",
-   "other": "Reported by {n} outlets (compare below the article)"
-  },
-  "{n}分": "{n} min",
-  "{n}分前": "{n} min ago",
-  "{n}日": {
-   "one": "{n} day",
-   "other": "{n} days"
-  },
-  "{n}日前": {
+  "{n} 日前": {
    "one": "{n} day ago",
    "other": "{n} days ago"
   },
-  "{n}時間": "{n} hr",
-  "{n}時間前": {
+  "{n} 時間": "{n} hr",
+  "{n} 時間前": {
    "one": "{n} hour ago",
    "other": "{n} hours ago"
   },
@@ -266,6 +257,7 @@
   "ビエンチャン": "Vientiane",
   "ビリニュス": "Vilnius",
   "フィナンシャル・タイムズ": "Financial Times",
+  "フィード（Atom）": "Feed (Atom)",
   "フランクフルト": "Frankfurt",
   "ブエノスアイレス": "Buenos Aires",
   "ブカレスト": "Bucharest",
@@ -373,7 +365,7 @@
    "one": "{count} article saved by the last automatic fetch",
    "other": "{count} articles saved by the last automatic fetch"
   },
-  "前後10日の読み比べのうち、同じ言語の記事どうしは本文の書き出し、言語が違えば見出しの英訳と固有名詞が近いものです（新たな翻訳はしません）。": "From comparisons within ten days either side: articles in the same language with similar openings, or in other languages with similar English headline translations and proper nouns (nothing new is translated).",
+  "前後 10 日の読み比べのうち、同じ言語の記事どうしは本文の書き出し、言語が違えば見出しの英訳と固有名詞が近いものです（新たな翻訳はしません）。": "From comparisons within ten days either side: articles in the same language with similar openings, or in other languages with similar English headline translations and proper nouns (nothing new is translated).",
   "割合": "Percentage",
   "労働新聞": "Rodong Sinmun",
   "動画に添えられた文章": "Text accompanying the video",
@@ -381,9 +373,9 @@
   "北京": "Beijing",
   "単語と訳を、この文と記事と一緒に単語帳に残します": "Keeps the word and its translation in your word list, with this sentence and article",
   "単語の指定が不正です。": "Invalid word.",
-  "単語をタップ（クリック）すると単語を、文章を選ぶとその範囲をすぐに翻訳します。": "Tap (click) a word to translate it, or select text to translate that passage straight away.",
   "単語をタップ（クリック）または文章を選ぶと翻訳": "Tap (click) a word or select text to translate",
-  "単語をタップ／文章を選ぶと翻訳": "Tap a word or select text to translate",
+  "単語を押すか文章を選ぶと翻訳": "Press a word or select text to translate",
+  "単語を押すとその語を、文章を選ぶとその範囲をすぐに翻訳します。": "Press a word to translate it, or select text to translate that passage straight away.",
   "単語帳": "Word list",
   "単語帳に入れる": "Add to word list",
   "原文": "Original",
@@ -422,7 +414,7 @@
   "国連": "the UN",
   "坡州": "Paju",
   "報道のタイムライン: {list}": "Timeline of reports: {list}",
-  "報道のタイムライン（点にカーソル・タップで見出し）": "Timeline of reports (hover over or tap a dot for its headline)",
+  "報道のタイムライン（点を指すか押すと見出し）": "Timeline of reports (point at or press a dot for its headline)",
   "外す": "Remove",
   "外電のまとめ": "Wire roundup",
   "外電のまとめ（{places}発）": "Wire roundup ({places})",
@@ -593,7 +585,7 @@
   "見出しの下に訳を表示（一度訳した見出しは保存して再送信しません）": "Show translations under headlines (headlines translated once are kept and not sent again)",
   "見出しの訳を原文の上に表示（見出しだけを翻訳サービスに送信。一度訳した見出しは保存して再送信しません）": "Show headline translations above the originals (only headlines are sent to the translation service; headlines translated once are kept and not sent again)",
   "見出しの訳（見出しだけを翻訳サービスに送信。一度訳した見出しは再送信しません）": "Headline translations (only headlines are sent to the translation service; none is sent twice)",
-  "見出しを英語にそろえて照合しています（英語以外の見出しは設定中の翻訳サービスで見出しだけを英訳、1日の上限あり）。無関係な記事を混ぜないことを優先しているため、同じニュースでも別グループになることがあります。違う記事が混ざっていたら、グループを開いて「別のニュース」で外せます。": "Headlines are matched in English (headlines in other languages are translated into English by the translation service in use, headlines only, with a daily limit). Keeping unrelated articles out comes first, so the same story can end up in separate groups. If a different article has slipped in, open the group and remove it with “Different story”.",
+  "見出しを英語にそろえて照合しています（英語以外の見出しは設定中の翻訳サービスで見出しだけを英訳、1 日の上限あり）。無関係な記事を混ぜないことを優先しているため、同じニュースでも別グループになることがあります。違う記事が混ざっていたら、グループを開いて「別のニュース」で外せます。": "Headlines are matched in English (headlines in other languages are translated into English by the translation service in use, headlines only, with a daily limit). Keeping unrelated articles out comes first, so the same story can end up in separate groups. If a different article has slipped in, open the group and remove it with “Different story”.",
   "見出しを訳す": "Translate headlines",
   "見出し・冒頭文と、全記事の見出しの英訳を検索しています。日本語などで検索すると英語に訳して探します（翻訳キーが必要）。": "Searching headlines, opening sentences and the English translations of every headline. A search in another language is translated into English first (needs a translation key).",
   "見出し（英訳）が似ている記事です。同じニュースとは限りません。同じニュースなら「同じニュース」を押すと、この記事と一緒に読み比べのグループになります。": "Articles with similar headlines (in English translation). They are not necessarily the same story. If one is, press “Same story” to group it with this article for comparison.",
@@ -605,7 +597,7 @@
   "記事がまだありません。{folder} フォルダの下にサイト名のフォルダを作ってHTMLを入れるか、自動取得の実行を待ってください。": "No articles yet. Make a folder named after the site under {folder} and put HTML files in it, or wait for the automatic fetch to run.",
   "記事が見つかりません。": "Article not found.",
   "記事が見つかりませんでした。": "No articles found.",
-  "記事の「後で読む」で保存した記事です。このパソコンのサーバーに保存するので、PC で保存した記事もスマホで読めます。": "Articles saved with “Read later”. They are stored on this computer's server, so articles saved on the PC can be read on your phone too.",
+  "記事の「後で読む」で保存した記事です。この PC のサーバーに保存するので、PC で保存した記事もスマホで読めます。": "Articles saved with “Read later”. They are stored on this PC's server, so articles saved on the PC can be read on your phone too.",
   "記事の「後で読む」で保存した記事です。この端末のブラウザーに保存しているので、ほかの端末やブラウザーには出ません。": "Articles saved with 'Read later'. They are kept in this browser on this device, so they don't appear on other devices or browsers.",
   "記事の単語を押して出る訳の「単語帳に入れる」で保存した語です。出てきた文と記事も一緒に残ります。": "Words saved with “Add to word list” from the translation shown when you press a word in an article. The sentence and article they came from are kept too.",
   "記事の場所が不正です。": "Invalid article location.",
@@ -641,7 +633,7 @@
   "語または翻訳先の指定が不正です。": "Invalid word or target language.",
   "読み上げ": "Read aloud",
   "読み比べ": "Compare",
-  "読み比べ {n}媒体": {
+  "読み比べ {n} 媒体": {
    "one": "Compare {n} outlet",
    "other": "Compare {n} outlets"
   },
@@ -680,7 +672,7 @@
   "韓国": "South Korea",
   "香港": "Hong Kong",
   "高雄": "Kaohsiung",
-  "（3時間以上更新がありません）": "(no update for over 3 hours)",
+  "（3 時間以上更新がありません）": "(no update for over 3 hours)",
   "（DeepL選択時のみ）": "(DeepL only)",
   "（{n}%）": "({n}%)",
   "（この媒体だけ {count} 本）": {
@@ -690,7 +682,7 @@
   "（英訳「{q}」でも照合）": "(also matched as “{q}” in English)"
  },
  "scripts": {
-  "2つ以上の媒体が報じた同じ種類の数字（死者・負傷者・金額・割合など）は見つかりませんでした。": "No figures of the same kind (deaths, injured, money, percentages…) reported by two or more outlets were found.",
+  "2 つ以上の媒体が報じた同じ種類の数字（死者・負傷者・金額・割合など）は見つかりませんでした。": "No figures of the same kind (deaths, injured, money, percentages…) reported by two or more outlets were found.",
   "{count} 件": {
    "one": "{count} item",
    "other": "{count} items"
@@ -779,8 +771,8 @@
   "数字を比べられませんでした": "Couldn't compare figures",
   "数字を比べる": "Compare figures",
   "数字を隠す": "Hide figures",
-  "文にカーソルを合わせる（タップする）と、対応する訳文が光ります。": "Hover over (or tap) a sentence to highlight its translation.",
-  "新しい版になりました。タップで再読み込み": "A new version is available. Tap to reload",
+  "文を指すか押すと、対応する訳文が光ります。": "Point at or press a sentence to highlight its translation.",
+  "新しい版になりました。押すと再読み込み": "A new version is available. Press to reload",
   "既読": "Read",
   "日本語": "Japanese",
   "時系列と媒体ごとを切り替える": "Switch between timeline and by outlet",

@@ -381,6 +381,25 @@ def list_stories(
     }
 
 
+def lead_for_reader(story: dict, language: str) -> dict:
+    """Head a group with an article written in the reader's language when it has one (a British
+    reader sees the BBC's own headline rather than a translation of Yonhap's): the most central
+    such member, ties to the newest. ``language`` is a source language ("en", "ko", "zh"); a
+    Japanese page, or a group with no article in it, keeps its most central member."""
+    from newsreader.branding import source_language
+
+    if not language or source_language(story.get("lead_source")) == language:
+        return story
+    own = [m for m in story.get("members") or [] if source_language(m.get("source")) == language]
+    if not own:
+        return story
+    best = max(own, key=lambda m: (m.get("score") or 0, m.get("published") or ""))
+    story.update(lead_title=best["title"], lead_id=best["id"], lead_source=best["source"])
+    if "preview" in story:
+        story["preview"] = preview(story["members"], best["id"])
+    return story
+
+
 #: Headlines shown under the lead on the list page; the rest are on the group page.
 PREVIEW_HEADLINES = 3
 
