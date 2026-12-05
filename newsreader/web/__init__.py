@@ -108,9 +108,9 @@ def create_app(
     security.init_app(
         app, bind_host=bind_host, secret_key=secret_key or security.persistent_secret_key(paths.SECRET_KEY_PATH)
     )
-    public.init_app(app)
     assets.init_app(app, dev=assets.is_dev())
     language.init_app(app)  # after assets: its answers are put in the page's language before they are gzipped
+    public.init_app(app)  # after language: a visitor's 404 for an owner page is in their language too
     app.jinja_env.globals["speculation_rules"] = security.register_inline_script(
         "speculation_rules", _speculation_rules(mount)
     )

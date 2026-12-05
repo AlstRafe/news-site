@@ -10,7 +10,7 @@ from flask import abort, current_app, jsonify, render_template, request, url_for
 
 from newsreader.library import status, stories
 from newsreader.services import images as image_service
-from newsreader.web.pages import _kept_title, db_path, image_url
+from newsreader.web.pages import _kept_title, db_path, image_url, reader_lead
 from newsreader.web.routing import Routes
 
 routes = Routes()
@@ -100,6 +100,7 @@ def stories_page():
     result["english_query"] = english
     disputes = facts_watch.disputed(db_path(), [story["key"] for story in result["stories"]])
     for story in result["stories"]:
+        reader_lead(story)
         story["disputes"] = disputes.get(story["key"], [])
         _with_thumbs(story["members"])
         # One picture per group: the lead's, else the newest member's that has one.
@@ -134,6 +135,7 @@ def digest_page():
     ]
     disputes = facts_watch.disputed(db_path(), [g["key"] for g in groups])
     for group in groups:
+        reader_lead(group)
         group["disputes"] = disputes.get(group["key"], [])
         firsts: dict[str, dict] = {}
         for member in sorted(group["members"], key=lambda m: m["published"] or ""):
@@ -210,6 +212,7 @@ def story_page(key: str):
     story = stories.get_story(db_path(), key[:32])
     if story is None:
         abort(404)
+    reader_lead(story)
     _with_thumbs(story["members"])
     from newsreader.library import facts_watch
 

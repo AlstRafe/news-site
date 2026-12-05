@@ -2334,20 +2334,9 @@ h1 .story-gloss {
   .reading-head span {
     margin-bottom: 8px;
   }
-  .reading-head .hint-long {
-    display: none;
-  }
   .lead-image figcaption.full {
     display: block;
     -webkit-line-clamp: unset;
-  }
-}
-.reading-head .hint-short {
-  display: none;
-}
-@media (max-width: 650px) {
-  .reading-head .hint-short {
-    display: inline;
   }
 }
 /* Word card: meanings by part of speech (Azure dictionary) */

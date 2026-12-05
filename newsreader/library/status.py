@@ -103,10 +103,10 @@ def ago(iso_utc: str) -> str:
     if minutes < 1:
         return _say("たった今")
     if minutes < 60:
-        return _say("{n}分前", n=minutes)
+        return _say("{n} 分前", n=minutes)
     if minutes < 48 * 60:
-        return _say("{n}時間前", n=minutes // 60)
-    return _say("{n}日前", n=minutes // (24 * 60))
+        return _say("{n} 時間前", n=minutes // 60)
+    return _say("{n} 日前", n=minutes // (24 * 60))
 
 
 def _say(ja: str, **values) -> str:
@@ -152,5 +152,5 @@ def badge(data: dict | None = None, collects: bool = True) -> dict:
         "label": _say("取得 {when}", when=ago(finished)),
         "tone": tone,
         "title": _say("前回の自動取得で {count} 件保存", count=saved)
-        + (_say("（3時間以上更新がありません）") if tone == "warn" else ""),
+        + (_say("（3 時間以上更新がありません）") if tone == "warn" else ""),
     }

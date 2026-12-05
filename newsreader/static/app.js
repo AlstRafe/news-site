@@ -66,7 +66,7 @@
       versionNotice = document.createElement("button");
       versionNotice.type = "button";
       versionNotice.className = "version-notice";
-      versionNotice.textContent = T("新しい版になりました。タップで再読み込み");
+      versionNotice.textContent = T("新しい版になりました。押すと再読み込み");
       versionNotice.addEventListener("click", () => location.reload());
       document.body.appendChild(versionNotice);
     } catch (_) {
@@ -318,8 +318,8 @@
     set(readLocal(GLOSS_KEY) !== "0");
   }
 
-  // 3c. 前回からの新着: on the plain list (first page, no filter), a line under the articles that
-  //     came in since this device last looked at it. "Last looked" is the newest article shown,
+  // 3c. 前回からの新着: on the plain list (first page, no filter), a 新着 mark on each article and a line
+  //     under the articles that came in since this device last looked at it. "Last looked" is the newest article shown,
   //     remembered when the page is left; the visit's starting point is held for the tab, so a
   //     reload or a trip to an article and back keeps the line where it was.
   const grid = document.querySelector(".card-grid");
@@ -342,6 +342,14 @@
     }
     const fresh = seen ? cardsHere.filter((c) => c.dataset.published > seen) : [];
     const firstOld = cardsHere.find((c) => c.dataset.published && c.dataset.published <= seen);
+    // each new card carries the mark too, so it is seen while scrolling, not only at the line
+    fresh.forEach((card) => {
+      card.classList.add("is-new");
+      const mark = document.createElement("span");
+      mark.className = "new-mark";
+      mark.textContent = T("新着");
+      card.querySelector(".card-meta")?.prepend(mark);
+    });
     if (fresh.length) {
       const line = document.createElement("p");
       line.className = "new-since";

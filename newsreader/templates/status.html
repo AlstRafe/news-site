@@ -3,7 +3,7 @@
 {% block main_class %} status-page{% endblock %}
 {% block content %}<h1>状態</h1>
 <section class="panel"><h2>自動取得</h2>
-{% if not collector %}<p class="empty">まだ記録がありません。次回の自動取得（毎時）の後に表示されます。</p>
+{% if not collector %}<p class="empty">まだ記録がありません。次回の自動取得（1 時間ごと）の後に表示されます。</p>
 {% else %}
 <dl class="facts">
 <dt>前回</dt><dd>{% if collector.running %}実行中…{% else %}{{ collector.finished|localtime }}（{{ collector_ago }}）{% endif %}</dd>

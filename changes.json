@@ -1,6 +1,33 @@
 {
   "changes": [
     {
+      "day": "2026-12-06",
+      "kind": "new",
+      "pr": [23],
+      "ja": "記事を途中まで読んで閉じても、次に開いたときに「続きから読む」で読んでいた段落へ戻れます（位置はこの端末だけに残ります）。一覧の前回からの新着には、記事ごとに「新着」が付きます。",
+      "ko": "기사를 읽다가 닫아도 다음에 열면 '이어서 읽기'로 읽던 단락으로 돌아갈 수 있습니다(위치는 이 기기에만 남습니다). 목록에서 지난번 이후 새 기사에는 기사마다 '새 기사' 표시가 붙습니다.",
+      "en-GB": "Close an article halfway and “Continue reading” takes you back to the paragraph you were on next time (the place is kept on this device only). New articles since your last visit are each marked “New” on the list.",
+      "zh-TW": "文章讀到一半關掉，下次開啟時可用「繼續閱讀」回到讀到的段落（位置只留在這台裝置上）。列表中上次以來的新文章會各自標上「最新」。"
+    },
+    {
+      "day": "2026-12-06",
+      "kind": "better",
+      "pr": [23],
+      "ja": "読み比べの見出しは、読んでいる言語の記事があればその見出しを使います（英語なら BBC、繁体字中国語なら中央社）。4 言語で言葉づかいをそろえました。",
+      "ko": "비교 읽기의 제목은 읽고 있는 언어의 기사가 있으면 그 제목을 씁니다(한국어라면 연합뉴스). 네 언어의 표현을 통일했습니다.",
+      "en-GB": "A comparison is headed by an article in your language when there is one (the BBC's headline in English). Wording is now consistent across all four languages.",
+      "zh-TW": "比較閱讀的標題，若有你所用語言的文章就採用該文章的標題（繁體中文為中央社）。四種語言的用詞已統一。"
+    },
+    {
+      "day": "2026-12-06",
+      "kind": "fix",
+      "pr": [23],
+      "ja": "公開ページの見つからないページが日本語で出ていたのを、選んだ言語で出すようにしました。幅の狭いスマホでトップが横にはみ出す問題と、媒体くらべの英語の単数形を直しました。",
+      "ko": "공개 페이지에서 찾을 수 없는 페이지가 일본어로 나오던 것을 선택한 언어로 나오게 했습니다. 폭이 좁은 스마트폰에서 첫 화면이 옆으로 넘치던 문제와 매체 비교의 영어 단수형을 고쳤습니다.",
+      "en-GB": "“Page not found” on the public site now comes in your language. Fixed the front page spilling sideways on narrow phones and “1 articles” on Outlets compared.",
+      "zh-TW": "公開頁面的「找不到頁面」原本以日文顯示，現在會以所選語言顯示。修正了窄螢幕手機上首頁向側邊溢出的問題，以及媒體比較的英文單數形。"
+    },
+    {
       "day": "2026-11-30",
       "kind": "fix",
       "pr": [19, 20],

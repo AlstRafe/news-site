@@ -91,7 +91,7 @@ class TopicTests(unittest.TestCase):
         card = home[home.index('data-topic-card="台湾"') : home.index("本すべて")].replace("<wbr>", "")
         self.assertIn("Taiwan holds drills", card)
         self.assertIn("台灣舉行軍演", card)  # Chinese headline, found through its English pivot
-        self.assertIn("24時間で 2 本", card)  # the Korean one is older than a day
+        self.assertIn("24 時間で 2 本", card)  # the Korean one is older than a day
         self.assertNotIn("Football", card)
         self.assertIn('lang="zh-Hant"', card)
 

@@ -494,7 +494,7 @@ class WebTests(StoryTestCase):
 
     def test_list_cards_mark_articles_reported_by_several_outlets(self):
         html = self.client.get("/", headers=H).get_data(as_text=True)
-        self.assertEqual(html.count("読み比べ 2媒体"), 3)  # the two BBC Nobel articles and the CNA one
+        self.assertEqual(html.count("読み比べ 2 媒体"), 3)  # the two BBC Nobel articles and the CNA one
         self.assertEqual(stories.badges(self.db, [self.id_of("BBC", "o.html")]), {})
         self.assertEqual(stories.badges(self.db, []), {})
 

@@ -349,7 +349,7 @@ class CompareApiTests(unittest.TestCase):
         self.assertEqual(page.count('class="chart-dot"'), 2)  # 報道のタイムライン: one dot per article
         self.assertIn('cx="3.0%"', page)  # the first report at the left edge
         self.assertIn('cx="97.0%"', page)  # the last at the right
-        self.assertIn('<span class="lag" title="最初の報道から">+4時間20分</span>', page)  # BBC 16:20
+        self.assertIn('<span class="lag" title="最初の報道から">+4 時間 20 分</span>', page)  # BBC 16:20
 
 
 if __name__ == "__main__":
