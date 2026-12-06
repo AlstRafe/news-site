@@ -666,13 +666,13 @@ _body_cache: dict[tuple[int, str], tuple[str, dict[str, float]]] = {}
 _arc_cache: dict[tuple[str, str], tuple[tuple, list[dict]]] = {}
 
 
-def _body_terms(db_path: Path, article: dict) -> tuple[str, dict[str, float]]:
-    """(language, term -> 1 + log count) of the opening paragraphs."""
+def _body_terms(db_path: Path, article: dict, content: dict | None = None) -> tuple[str, dict[str, float]]:
+    """(language, term -> 1 + log count) of the opening paragraphs (``content``: already read)."""
     key = (article["id"], article["published"] or "")
     if key not in _body_cache:
         if len(_body_cache) > 4000:
             _body_cache.clear()
-        content = index.get_content(db_path, article["id"]) or {"paragraphs": []}
+        content = content or index.get_content(db_path, article["id"]) or {"paragraphs": []}
         lang = core.detect_lang(article["title"])
         counts = core.body_terms("\n".join(content["paragraphs"][:ARC_PARAGRAPHS]), lang)
         # 語は intern、重みは回数ごとに 1 つの float を使い回す: 20 日分（約 4000 本）を持つと、
@@ -695,7 +695,10 @@ def _weight(count: int) -> float:
 def _body_vectors(db_path: Path, articles: list[dict]) -> dict[int, tuple[str, dict[str, float]]]:
     """Opening paragraphs as unit tf-idf vectors, idf over the given articles in the same language
     ("했다", "表示" are in every Korean / Chinese article, rare among all)."""
-    terms = {a["id"]: _body_terms(db_path, a) for a in articles}
+    # まだ持っていない本文は 1 回の接続でまとめて読む（記事ごとに接続すると 1,500 本で 0.4 秒）
+    missing = [a["id"] for a in articles if (a["id"], a["published"] or "") not in _body_cache]
+    contents = index.get_contents(db_path, missing) if missing else {}
+    terms = {a["id"]: _body_terms(db_path, a, contents.get(a["id"])) for a in articles}
     df: dict[str, Counter] = {}
     docs: Counter = Counter()
     for lang, tf in terms.values():

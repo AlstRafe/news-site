@@ -1,6 +1,33 @@
 {
   "changes": [
     {
+      "day": "2026-12-07",
+      "kind": "new",
+      "pr": [24],
+      "ja": "公開ページでも「この話題を追う」が使えます（話題はこのブラウザーだけに残ります）。開いたままの一覧には、あとから入った記事の数が「新着 N 件」と出ます。一覧の「既読を隠す」で、開いた記事を外して読めます。",
+      "ko": "공개 페이지에서도 '이 주제 팔로우'를 쓸 수 있습니다(주제는 이 브라우저에만 남습니다). 열어 둔 목록에는 나중에 들어온 기사 수가 '새 기사 N건'으로 표시됩니다. 목록의 '읽음 숨기기'로 열어 본 기사를 빼고 읽을 수 있습니다.",
+      "en-GB": "“Follow this topic” now works on the public site too (your topics stay in this browser). A list left open shows how many articles have come in since (“N new”). “Hide read” on the list leaves out the articles you have opened.",
+      "zh-TW": "公開頁面也能使用「追蹤這個話題」（話題只留在這個瀏覽器）。開著的列表會以「最新 N 篇」顯示之後進來的文章數。列表的「隱藏已讀」可以把開過的文章拿掉再讀。"
+    },
+    {
+      "day": "2026-12-07",
+      "kind": "better",
+      "pr": [24],
+      "ja": "媒体くらべの表示が約 10 倍速くなりました。記事ページの続報の計算と、再起動直後の最初の表示も速くなりました。",
+      "ko": "매체 비교 표시가 약 10배 빨라졌습니다. 기사 페이지의 후속 보도 계산과 재시작 직후 첫 표시도 빨라졌습니다.",
+      "en-GB": "Outlets compared opens about ten times faster. Working out follow-up stories on an article page, and the first page after a restart, are faster too.",
+      "zh-TW": "媒體比較的顯示快了約 10 倍。文章頁的後續報導計算，以及重新啟動後的第一次顯示也變快了。"
+    },
+    {
+      "day": "2026-12-07",
+      "kind": "fix",
+      "pr": [24],
+      "ja": "検索で記事が見つからないときの案内が単語の途中で改行されていたのを直し、すべての記事へ戻るリンクを付けました。",
+      "ko": "검색 결과가 없을 때의 안내를 다듬고 모든 기사로 돌아가는 링크를 붙였습니다.",
+      "en-GB": "When a search finds nothing, the note now links back to all articles.",
+      "zh-TW": "搜尋找不到文章時的說明不再在詞語中間換行，並加上回到所有文章的連結。"
+    },
+    {
       "day": "2026-12-06",
       "kind": "new",
       "pr": [23],

@@ -162,6 +162,35 @@ def front_stories(db: Path) -> list[dict]:
     return found
 
 
+#: 訪問者が追う話題: その人のブラウザーのクッキー（JSON の配列を encodeURIComponent したもの）。
+#: 持ち主の話題（設定）は訪問者には見せない。
+VISITOR_TOPICS_COOKIE = "newsbridge-topics"
+VISITOR_TOPICS = 6
+
+
+def visitor_topics() -> list[str]:
+    """The topics a visitor follows, from their browser's cookie; [] when missing or unreadable."""
+    import json
+    from urllib.parse import unquote
+
+    from newsreader.services.settings import MAX_TOPIC_CHARS
+
+    raw = request.cookies.get(VISITOR_TOPICS_COOKIE, "")
+    try:
+        value = json.loads(unquote(raw)) if raw else []
+    except ValueError:
+        return []
+    if not isinstance(value, list):
+        return []
+    out: list[str] = []
+    for topic in value:
+        if isinstance(topic, str):
+            topic = " ".join(topic.split())
+            if 0 < len(topic) <= MAX_TOPIC_CHARS and topic.casefold() not in {t.casefold() for t in out}:
+                out.append(topic)
+    return out[:VISITOR_TOPICS]
+
+
 def _list_filters() -> tuple[str, str, str]:
     """The article list's own filters from the address: outlet, kind of news and search words."""
     from newsreader.library import genres
@@ -219,7 +248,7 @@ def index_page():
     from newsreader.services.settings import collects_hourly
     from newsreader.services.settings import topics as followed_topics
 
-    followed = followed_topics()
+    followed = visitor_topics() if public.is_visitor() else followed_topics()
     topic_cards = [] if narrowed else [topic_digest(db, t) for t in followed[:6]]
     state = index.sync_state(db)
     indexing = bool(state.get("running")) and not result["total"] and not source and not query and not genre

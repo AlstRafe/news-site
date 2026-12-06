@@ -12,7 +12,7 @@ import time
 from datetime import datetime
 from pathlib import Path
 
-from flask import current_app, jsonify, render_template
+from flask import current_app, jsonify, render_template, request
 
 from newsreader import paths
 from newsreader.library import index, status, stories
@@ -82,9 +82,18 @@ def init_app(app) -> None:
         return {"status_badge": status.badge(status_data(), collects=collects_hourly())}
 
 
+_ISO_TIME = re.compile(r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ")
+
+
 @routes.get("/api/version", "app_version")
 def app_version():
-    response = jsonify({"version": current_app.config.get("APP_VERSION", "")})
+    """{"version"} — and with ``?since=<ISO time>`` (the newest article an open list shows), also
+    {"fresh": how many articles came in after it}, for the list's 「新着 N 件」 notice."""
+    body: dict = {"version": current_app.config.get("APP_VERSION", "")}
+    since = request.args.get("since", "")
+    if _ISO_TIME.fullmatch(since):
+        body["fresh"] = index.count_newer(current_app.config["LIBRARY_DB"], since)
+    response = jsonify(body)
     response.headers["Cache-Control"] = "no-store"
     return response
 

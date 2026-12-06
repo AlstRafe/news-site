@@ -844,6 +844,30 @@ def get_content(db_path: Path, article_id: int) -> dict | None:
     return decode_content(row["content"], row)
 
 
+def count_newer(db_path: Path, since: str) -> int:
+    """How many readable articles were published after ``since`` (ISO, UTC)."""
+    with closing(connect(db_path)) as db:
+        return db.execute("SELECT COUNT(*) FROM articles WHERE error = '' AND published > ?", (since,)).fetchone()[0]
+
+
+def get_contents(db_path: Path, article_ids: list[int]) -> dict[int, dict]:
+    """``get_content`` for many articles over one connection (ids without content are left out)."""
+    out: dict[int, dict] = {}
+    with closing(connect(db_path)) as db:
+        for start in range(0, len(article_ids), 500):
+            chunk = article_ids[start : start + 500]
+            rows = db.execute(
+                "SELECT id, title, url, published, content FROM articles WHERE error = '' AND content IS NOT NULL "
+                "AND id IN (%s)" % ",".join("?" * len(chunk)),
+                tuple(chunk),
+            )
+            for row in rows:
+                content = decode_content(row["content"], row)
+                if content is not None:
+                    out[row["id"]] = content
+    return out
+
+
 def find_by_file(db_path: Path, source: str, filename: str) -> dict | None:
     with closing(connect(db_path)) as db:
         row = db.execute(
