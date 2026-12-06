@@ -1740,8 +1740,12 @@ main.front-page > .alert:first-child {
 .list-head .feed-here ~ .follow-topic {
   margin-left: auto;
 }
-.list-head .feed-here ~ .follow-topic ~ .gloss-toggle {
+.list-head .feed-here ~ .follow-topic ~ .gloss-toggle,
+.list-head .hide-read-toggle:not([hidden]) ~ .gloss-toggle {
   margin-left: 0;
+}
+.list-head .hide-read-toggle[hidden] {
+  display: none !important;
 }
 .search-note {
   max-width: var(--text);
@@ -2299,6 +2303,33 @@ main.article > .more-images {
 }
 :root[data-text-size="l"] .reading.bilingual > p:not(.bi-tr) {
   font-size: 1.05rem !important;
+}
+.card-grid.hide-read > .card.is-read {
+  display: none;
+}
+/* 新着 N 件: an open list learns of articles that came in since it was loaded (app.js 3c) */
+.fresh-notice {
+  position: fixed;
+  z-index: 21;
+  top: calc(var(--nav) + 0.75rem);
+  left: 50%;
+  translate: -50% 0;
+  width: max-content !important;
+  max-width: calc(100vw - 2rem);
+  min-height: 2.75rem;
+  padding: 0.6rem 1.25rem;
+  border: 0;
+  border-radius: 99px !important;
+  background: var(--link);
+  color: #fff;
+  font-size: 0.875rem;
+  font-weight: 600;
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fresh-notice {
+    animation: arrive 0.6s var(--settle) both;
+  }
 }
 /* 続きから読む: a pill at the bottom left (the 対訳 switch floats at the right), and the paragraph it leads to
    marked for a moment */

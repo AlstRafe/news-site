@@ -13,7 +13,7 @@ import threading
 import time
 from pathlib import Path
 
-from newsreader.library import compare, facts_watch, index, status, stories, stories_core
+from newsreader.library import compare, facts_watch, index, provenance, status, stories, stories_core
 
 log = logging.getLogger("newsreader.pipeline")
 
@@ -78,18 +78,28 @@ def after_sync(result: dict, db_path: Path, status_path: Path) -> dict | None:
     return refresh_stories(db_path, status_path)
 
 
-def keep_warm(db_path: Path, interval: float = 60.0) -> threading.Thread:
+def keep_warm(db_path: Path, interval: float = 60.0, templates=None) -> threading.Thread:
     """In the web server: prepare what the pages ask for whenever the groups change (the
     collector regroups in its own process, so this looks rather than waits to be told). Each
-    round is cheap when nothing changed (stories.arc keeps its results per state)."""
+    round is cheap when nothing changed (stories.arc keeps its results per state).
+
+    templates: the app's Jinja environment, compiled once at the start so that the first visitor
+    after a restart does not wait for it (about 0.3 s per page on a fast PC, seconds on the VM)."""
 
     def loop() -> None:
+        if templates is not None:
+            for name in templates.list_templates(extensions=["html"]):
+                try:
+                    templates.get_template(name)
+                except Exception:
+                    log.exception("Compiling %s failed", name)
         warmed: tuple | None = None
         while True:
             now = index.db_stamp(db_path)  # unchanged index: nothing to prepare (no query at all)
             if now != warmed:
                 try:
                     stories.warm_arcs(db_path)
+                    provenance.profiles(db_path)  # 媒体くらべ
                     warmed = now
                 except Exception:
                     log.exception("Preparing 続報 failed")

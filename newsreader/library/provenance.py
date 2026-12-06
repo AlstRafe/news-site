@@ -12,6 +12,7 @@ verb counts as cited; a name without one ("CNN was barred from the White House")
 
 from __future__ import annotations
 
+import copy
 import re
 import threading
 from collections import OrderedDict
@@ -114,10 +115,17 @@ def _triggers(pattern: str) -> tuple[str, ...]:
 
 
 _SCAN = [(org.key, _triggers(org.pattern), re.compile(org.pattern)) for org in ORGS]
+# 全組織の手がかりを 1 つの正規表現に: 大半の段落はどの組織の名前も含まないので、まずこれで
+# 調べて、含むときだけ組織ごとに調べる（媒体くらべ 7 日分で 1 回 1.5 秒かかっていた、2026-12-07）
+_ANY_TRIGGER = re.compile(
+    "|".join(re.escape(t) for t in sorted({t for _, ts, _ in _SCAN for t in ts}, key=len, reverse=True))
+)
 
 
 def _mentions(paragraph: str):
     """(key, start, end) of every organisation named in the paragraph, in text order."""
+    if not _ANY_TRIGGER.search(paragraph):
+        return []
     found = []
     for key, triggers, regex in _SCAN:
         if any(t in paragraph for t in triggers):
@@ -773,11 +781,34 @@ def story(db_path: Path, members: list[dict]) -> dict:
     }
 
 
+#: (database, days, hour) -> (index stamp, result): 媒体くらべ is worked out again only after the
+#: index changes or the hour turns (the window moves), not on every visit.
+_PROFILES: dict[tuple, tuple] = {}
+
+
 def profiles(db_path: Path, days: int = 7, now: datetime | None = None) -> dict[str, dict]:
     """媒体くらべ: per outlet, how its articles were reported and whom they cite most."""
     from newsreader.library import index
 
-    now = (now or datetime.now(UTC)).replace(tzinfo=None)
+    if now is not None:
+        return _profiles(db_path, days, now)
+    now = datetime.now(UTC)
+    key = (str(db_path), days, now.strftime("%Y%m%d%H"))
+    stamp = index.db_stamp(db_path)
+    hit = _PROFILES.get(key)
+    if hit is not None and hit[0] == stamp and stamp:
+        return copy.deepcopy(hit[1])
+    value = _profiles(db_path, days, now)
+    if len(_PROFILES) > 16:
+        _PROFILES.clear()
+    _PROFILES[key] = (stamp, value)
+    return copy.deepcopy(value)
+
+
+def _profiles(db_path: Path, days: int, now: datetime) -> dict[str, dict]:
+    from newsreader.library import index
+
+    now = now.replace(tzinfo=None)
     since = (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     with closing(index.connect(db_path)) as db:
         rows = db.execute(

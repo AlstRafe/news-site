@@ -175,5 +175,5 @@ def create_app(
                 result, app.config["LIBRARY_DB"], app.config["STATUS_PATH"]
             ),
         )
-        pipeline.keep_warm(app.config["LIBRARY_DB"], sync_interval)
+        pipeline.keep_warm(app.config["LIBRARY_DB"], sync_interval, templates=app.jinja_env)
     return app

@@ -366,6 +366,31 @@
         grid.before(line);
       }
     }
+    // 開いたままの一覧に、あとから入った記事の数を出す（見られている間だけ 5 分ごと＋タブに戻ったとき）
+    let freshNotice = null;
+    const checkFresh = async () => {
+      if (!newest || document.visibilityState !== "visible") return;
+      try {
+        const response = await fetch(`${base}/api/version?since=${encodeURIComponent(newest)}`, {
+          cache: "no-store",
+          credentials: "same-origin",
+        });
+        const { fresh } = await response.json();
+        if (!fresh) return;
+        if (!freshNotice) {
+          freshNotice = document.createElement("button");
+          freshNotice.type = "button";
+          freshNotice.className = "fresh-notice";
+          freshNotice.addEventListener("click", () => location.reload());
+          document.body.appendChild(freshNotice);
+        }
+        freshNotice.textContent = T("新着 {count} 件・押すと表示", { count: fresh });
+      } catch (_) {
+        /* offline: try again later */
+      }
+    };
+    setInterval(checkFresh, 5 * 60 * 1000);
+    document.addEventListener("visibilitychange", checkFresh);
     const remember = () => {
       if (newest)
         try {
@@ -381,23 +406,45 @@
   }
 
   // 話題を追う (D-61): follow a search from its results; stop following from the home page.
+  //   A visitor's topics are kept in a cookie of their own browser (6 at most).
+  const TOPICS_COOKIE = "newsbridge-topics";
+  const VISITOR_TOPICS = 6;
+  const visitorTopics = () => {
+    const raw = document.cookie.split("; ").find((c) => c.startsWith(TOPICS_COOKIE + "="));
+    try {
+      const list = raw ? JSON.parse(decodeURIComponent(raw.slice(TOPICS_COOKIE.length + 1))) : [];
+      return Array.isArray(list) ? list.filter((t) => typeof t === "string") : [];
+    } catch (_) {
+      return [];
+    }
+  };
   document.addEventListener("click", async (event) => {
     const button = event.target.closest?.("[data-topic-follow]");
     if (!button) return;
     const follow = button.getAttribute("aria-pressed") !== "true";
     button.disabled = true;
     try {
-      const response = await fetch(base + "/api/topics", {
-        method: "POST",
-        credentials: "same-origin",
-        headers: {
-          "Content-Type": "application/json",
-          "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content || "",
-        },
-        body: JSON.stringify({ topic: button.dataset.topicFollow, follow }),
-      });
-      const payload = await response.json().catch(() => ({}));
-      if (!response.ok) throw new Error(payload.error || T("保存できませんでした。"));
+      if (visitor) {
+        // 訪問者の話題はその人のブラウザー（クッキー）に。サーバーはトップページを作るときに読むだけ
+        const topic = button.dataset.topicFollow.split(/\s+/).join(" ").trim();
+        const others = visitorTopics().filter((t) => t.toLowerCase() !== topic.toLowerCase());
+        if (follow && others.length >= VISITOR_TOPICS)
+          throw new Error(T("追える話題は {count} 件までです。どれかを外してください。", { count: VISITOR_TOPICS }));
+        const next = follow ? [topic, ...others] : others;
+        document.cookie = `${TOPICS_COOKIE}=${encodeURIComponent(JSON.stringify(next))}; path=${base || "/"}; max-age=${next.length ? 31536000 : 0}; samesite=lax`;
+      } else {
+        const response = await fetch(base + "/api/topics", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: {
+            "Content-Type": "application/json",
+            "X-CSRF-Token": document.querySelector('meta[name="csrf-token"]')?.content || "",
+          },
+          body: JSON.stringify({ topic: button.dataset.topicFollow, follow }),
+        });
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.error || T("保存できませんでした。"));
+      }
       const card = button.closest("[data-topic-card]");
       if (card && !follow) {
         const section = card.closest(".topics");
@@ -486,6 +533,45 @@
     document.querySelectorAll("a.card[data-id]").forEach((card) => {
       if (read.has(Number(card.dataset.id))) markRead(card);
     });
+  }
+  // 5b. 既読を隠す: the list without the articles already read (this device's choice); the button
+  //     shows only when the page has a read article. A day heading with nothing left under it hides too.
+  const hideRead = document.getElementById("hide-read");
+  const cardGrid = document.querySelector(".card-grid");
+  if (hideRead && cardGrid && cardGrid.querySelector(".card.is-read")) {
+    const HIDE_KEY = "newsbridge-hide-read";
+    const apply = (on) => {
+      cardGrid.classList.toggle("hide-read", on);
+      hideRead.textContent = on ? T("既読も表示") : T("既読を隠す");
+      let heading = null;
+      let shown = 0;
+      const close = () => heading && heading.toggleAttribute("hidden", on && !shown);
+      for (const node of cardGrid.children) {
+        if (node.classList.contains("day-sep")) {
+          close();
+          heading = node;
+          shown = 0;
+        } else if (node.matches("a.card") && !node.classList.contains("is-read")) shown += 1;
+      }
+      close();
+    };
+    hideRead.hidden = false;
+    hideRead.addEventListener("click", () => {
+      const on = !cardGrid.classList.contains("hide-read");
+      apply(on);
+      try {
+        localStorage.setItem(HIDE_KEY, on ? "1" : "0");
+      } catch (_) {
+        /* optional */
+      }
+    });
+    let saved = null;
+    try {
+      saved = localStorage.getItem(HIDE_KEY);
+    } catch (_) {
+      /* optional */
+    }
+    apply(saved === "1");
   }
   const localSaved = document.getElementById("local-saved");
   if (localSaved) {
