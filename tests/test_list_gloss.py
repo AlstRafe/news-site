@@ -91,6 +91,15 @@ class ListGlossTests(unittest.TestCase):
         self.assertEqual(response.status_code, 503)
         self.assertIn("上限", response.get_json()["error"])
 
+    def test_a_page_asking_by_itself_gets_what_is_kept_not_an_error(self):
+        # no key (or the service down): headlines already translated still come, the rest stay as they are
+        self.post({"ids": self.ids[:1], "target": "ja"})
+        with mock.patch.object(ts, "_translate_batch", side_effect=ts.TranslationError("キーが未設定です")):
+            response = self.post({"ids": self.ids, "target": "ja", "auto": True})
+            self.assertEqual(response.status_code, 200)
+            self.assertEqual(list(response.get_json()["translations"]), [str(self.ids[0])])
+            self.assertEqual(self.post({"ids": self.ids, "target": "ja"}).status_code, 503)  # a button says why
+
     def test_list_page_offers_the_toggle(self):
         html = self.client.get("/", headers=H).get_data(as_text=True)
         self.assertIn('id="gloss-toggle"', html)

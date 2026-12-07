@@ -426,8 +426,15 @@ def translate_titles(titles: list[str], target: str, *, kind: str = "title", max
     missing = [i for i, value in enumerate(results) if not isinstance(value, str)]
     if missing:
         fresh: list[str] = []
-        for batch in _batches([cleaned[i] for i in missing]):
-            fresh.extend(_translate_batch(provider, batch, target))
+        try:
+            for batch in _batches([cleaned[i] for i in missing]):
+                fresh.extend(_translate_batch(provider, batch, target))
+        except TranslationError:
+            # A page asking by itself (headlines, captions, openings) shows what is already kept and leaves
+            # the rest in its own language: no key, the month's guide reached or the service down is no
+            # error for a reader who pressed nothing. A button still says why.
+            if not (_AUTOMATIC.get() or visitor_translations.get()):
+                raise
         for i, text in zip(missing, fresh):
             results[i] = text = _finished(kind, target, cleaned[i], text)
             cache_put(kind, keys[i], text, max_entries=TITLE_CACHE_ENTRIES)
