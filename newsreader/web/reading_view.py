@@ -64,7 +64,7 @@ def article_cards():
     from newsreader.phrases import chunks
     from newsreader.services import translation
 
-    ids = list(dict.fromkeys(int(part) for part in request.args.get("ids", "").split(",") if part.isdigit()))
+    ids = list(dict.fromkeys(int(part) for part in request.args.get("ids", "").split(",") if part.isdecimal()))
     records = [r for r in (index.get(db_path(), i) for i in ids[:MAX_CARDS]) if r is not None]
     kept = translation.cached_titles([r.get("title") or "" for r in records], page_target())
     items = []

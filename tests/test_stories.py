@@ -487,7 +487,7 @@ class WebTests(StoryTestCase):
         bbc, cna = self.id_of("BBC", "a.html"), self.id_of("CNA", "z.html")
         html = self.client.get(f"/a/{bbc}", headers=H).get_data(as_text=True)
         self.assertIn(f"/stories/{self.key}?align=en", html)
-        self.assertIn("ほかの記事をEnglishにそろえて比べる", html)
+        self.assertIn("ほかの記事を英語にそろえて比べる", html)  # the language named in the page's words
         self.assertIn(
             f"/stories/{self.key}?align=zh-hant", self.client.get(f"/a/{cna}", headers=H).get_data(as_text=True)
         )

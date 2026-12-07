@@ -100,7 +100,9 @@ def monthly_translation_usage() -> dict:
                 "metered_chars": int(metered or 0),
                 "requests": int(requests or 0),
             }
-    return {"month": f"{now.year}年{now.month}月", "providers": totals}
+    from newsreader import i18n
+
+    return {"month": i18n.month(now), "providers": totals}
 
 
 def get(kind: str, key: str):

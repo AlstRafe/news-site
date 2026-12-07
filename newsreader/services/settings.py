@@ -12,7 +12,7 @@ from pathlib import Path
 import keyring
 from keyring.errors import PasswordDeleteError
 
-from newsreader import paths
+from newsreader import i18n, paths
 from newsreader.netpolicy import is_allowed_bind_address
 
 SETTINGS_PATH = paths.SETTINGS_PATH
@@ -185,11 +185,11 @@ def save_topic(topic: str, follow: bool) -> list[str]:
     """Add (``follow``) or remove one topic; the newest added comes first."""
     topic = " ".join(str(topic).split())
     if not topic or len(topic) > MAX_TOPIC_CHARS:
-        raise ValueError(f"話題は1〜{MAX_TOPIC_CHARS}文字で指定してください。")
+        raise ValueError(i18n.text("話題は 1〜{n} 文字で指定してください。", n=MAX_TOPIC_CHARS))
     current = [t for t in topics() if t.casefold() != topic.casefold()]
     if follow:
         if len(current) >= MAX_TOPICS:
-            raise ValueError(f"追える話題は{MAX_TOPICS}件までです。どれかを外してください。")
+            raise ValueError(i18n.text("追える話題は {n} 件までです。どれかを外してください。", n=MAX_TOPICS))
         current.insert(0, topic)
     _write_merged({"topics": current})
     return current
@@ -228,11 +228,14 @@ def save_glossary_entry(source: str, target: str, lang: str) -> list[dict]:
     entry = _glossary_entry(source, target, lang)
     if entry is None:
         raise ValueError(
-            f'原語と訳語は1〜{MAX_GLOSSARY_CHARS}文字（< > " & は使えません）、翻訳先は一覧から選んでください。'
+            i18n.text(
+                '原語と訳語は 1〜{n} 文字（< > " & は使えません）、翻訳先は一覧から選んでください。',
+                n=MAX_GLOSSARY_CHARS,
+            )
         )
     current = [e for e in glossary() if not (e["source"] == entry["source"] and e["lang"] == entry["lang"])]
     if len(current) >= MAX_GLOSSARY:
-        raise ValueError(f"訳語の指定は{MAX_GLOSSARY}件までです。")
+        raise ValueError(i18n.text("訳語の指定は {n} 件までです。", n=MAX_GLOSSARY))
     _write_merged({"glossary": [entry] + current})
     return [entry] + current
 
@@ -258,7 +261,9 @@ def save_start_at_logon(enabled: bool) -> None:
 def save_story_settings(enabled: bool, daily_chars: int) -> None:
     low, high = STORY_DAILY_RANGE
     if not isinstance(daily_chars, int) or not low <= daily_chars <= high:
-        raise ValueError(f"1日の翻訳上限は{low:,}〜{high:,}文字で指定してください。")
+        raise ValueError(
+            i18n.text("1 日の翻訳上限は {low}〜{high} 文字で指定してください。", low=f"{low:,}", high=f"{high:,}")
+        )
     _write_merged({"stories_enabled": bool(enabled), "stories_daily_chars": daily_chars})
 
 

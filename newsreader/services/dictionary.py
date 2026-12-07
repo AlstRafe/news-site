@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import http.client
 import json
 import re
 import ssl
@@ -132,10 +133,10 @@ def lookup_chinese(text: str) -> dict:
                             for definition in definitions[:6]
                         ]
                     break
-            except (OSError, ValueError, ssl.SSLError, urllib.error.URLError):
+            except (OSError, http.client.HTTPException, ValueError, ssl.SSLError, urllib.error.URLError):
                 answered = False  # the entry page did not answer: its definition is asked for again
             break
-    except (OSError, ValueError, ssl.SSLError, urllib.error.URLError):
+    except (OSError, http.client.HTTPException, ValueError, ssl.SSLError, urllib.error.URLError):
         answered = False
     if answered:
         cache_put("moedict", cache_key, output, ttl=7 * 24 * 3600, max_entries=1000)
@@ -213,7 +214,7 @@ def _query_korean(word: str, key: str) -> list[dict]:
                     other_hanja, other_meaning = _hanja_and_meaning(entry[0])
                     hanja = other_hanja
                     meaning = meaning or other_meaning
-            except (OSError, ValueError, ssl.SSLError, urllib.error.URLError, TypeError):
+            except (OSError, http.client.HTTPException, ValueError, ssl.SSLError, urllib.error.URLError, TypeError):
                 pass
         if not hanja:
             continue
@@ -255,7 +256,7 @@ def lookup_korean_hanja(text: str) -> dict:
         else:
             try:
                 found = _query_korean(term, key)
-            except (OSError, ValueError, ssl.SSLError, urllib.error.URLError, TypeError):
+            except (OSError, http.client.HTTPException, ValueError, ssl.SSLError, urllib.error.URLError, TypeError):
                 found = []  # offline or refused for now: asked again next time, not kept as "no entry"
             else:
                 cache_put("stdict", cache_key, found, ttl=30 * 24 * 3600, max_entries=1000)

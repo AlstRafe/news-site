@@ -14,7 +14,7 @@ from pathlib import Path
 
 from flask import current_app, jsonify, render_template, request
 
-from newsreader import paths
+from newsreader import i18n, paths
 from newsreader.library import index, status, stories
 from newsreader.services.cache import monthly_translation_usage
 from newsreader.web.assets import CACHE_LIST
@@ -121,7 +121,7 @@ def status_page():
             stories_ago=status.ago((data.get("stories") or {}).get("refreshed", "")),
             sync=index.sync_state(db),
             usage=monthly_translation_usage(),
-            version=local_version(paths.deployed_version()) or "（開発版）",
+            version=local_version(paths.deployed_version()) or i18n.text("（開発版）"),
             python=platform.python_version(),
             started=time.strftime("%Y-%m-%d %H:%M", time.localtime(_STARTED)),
             logon_task=paths.LOGON_TASK_RECORD.is_file(),

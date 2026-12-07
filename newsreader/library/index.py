@@ -379,7 +379,9 @@ def sync(root: Path, db_path: Path, force: bool = False) -> dict:
                 db_path,
                 running=False,
                 finished=time.time(),
-                error=str(exc) if isinstance(exc, ReaderError) else f"索引の更新に失敗しました（{type(exc).__name__}）",
+                error=str(exc)
+                if isinstance(exc, ReaderError)
+                else "索引の更新に失敗しました。",  # shown in the page's language (|tr)
             )
             raise
         result["seconds"] = round(time.perf_counter() - started, 3)
@@ -797,8 +799,16 @@ def list_articles(
     return {"items": [dict(r) for r in rows], "total": total, "page": page, "pages": max(1, -(-total // per_page))}
 
 
+def _storable(article_id) -> bool:
+    """Whether an id fits SQLite's INTEGER (a bigger number in an address or a request is no article,
+    not an OverflowError)."""
+    return isinstance(article_id, int) and -(2**63) <= article_id < 2**63
+
+
 def neighbours(db_path: Path, article_id: int) -> dict:
     """The articles just before ("newer") and after ("older") this one in its outlet's list."""
+    if not _storable(article_id):
+        return {"newer": None, "older": None}
     with closing(connect(db_path)) as db:
         row = db.execute("SELECT source FROM articles WHERE id = ?", (article_id,)).fetchone()
         if row is None:
@@ -824,6 +834,8 @@ def neighbours(db_path: Path, article_id: int) -> dict:
 
 def get(db_path: Path, article_id: int) -> dict | None:
     """The list-card fields of one article (no body)."""
+    if not _storable(article_id):
+        return None
     with closing(connect(db_path)) as db:
         row = db.execute(f"SELECT {_LIST_COLUMNS} FROM articles WHERE id = ?", (article_id,)).fetchone()
     return dict(row) if row else None
@@ -835,6 +847,8 @@ def get_content(db_path: Path, article_id: int) -> dict | None:
     None when the row is missing or its content is not (yet) available — a row
     migrated from v3 before its first background parse, for example.
     """
+    if not _storable(article_id):
+        return None
     with closing(connect(db_path)) as db:
         row = db.execute(
             "SELECT title, url, published, content FROM articles WHERE id = ? AND error = ''", (article_id,)
@@ -853,6 +867,7 @@ def count_newer(db_path: Path, since: str) -> int:
 def get_contents(db_path: Path, article_ids: list[int]) -> dict[int, dict]:
     """``get_content`` for many articles over one connection (ids without content are left out)."""
     out: dict[int, dict] = {}
+    article_ids = [i for i in article_ids if _storable(i)]
     with closing(connect(db_path)) as db:
         for start in range(0, len(article_ids), 500):
             chunk = article_ids[start : start + 500]

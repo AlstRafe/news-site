@@ -2,6 +2,15 @@
   "changes": [
     {
       "day": "2026-12-07",
+      "kind": "fix",
+      "pr": [25],
+      "ja": "韓国語・英語・中国語で開いたとき、取得の状況と設定のページ、保存時のエラー、言語の名前などに残っていた日本語をなくしました。翻訳が使えないときも、訳してある見出しはそのまま出ます。とても大きな記事番号や通信の途中切断でエラー画面になることもなくなりました。",
+      "ko": "한국어·영어·중국어로 열었을 때 수집 상황과 설정 페이지, 저장할 때의 오류, 언어 이름 등에 남아 있던 일본어를 없앴습니다. 번역을 쓸 수 없을 때도 이미 번역된 제목은 그대로 나옵니다. 아주 큰 기사 번호나 통신이 도중에 끊겨 오류 화면이 나오는 일도 없어졌습니다.",
+      "en-GB": "Pages opened in Korean, English or Chinese no longer show leftover Japanese on the fetch status and settings pages, in save errors or in language names. When translation is unavailable, headlines already translated still appear. A very large article number or a dropped connection no longer leads to an error page.",
+      "zh-TW": "以韓文、英文、中文開啟時，擷取狀況與設定頁面、儲存時的錯誤、語言名稱等處殘留的日文已全部移除。無法翻譯時，已翻譯的標題仍會照常顯示。極大的文章編號或連線中途中斷也不會再出現錯誤畫面。"
+    },
+    {
+      "day": "2026-12-07",
       "kind": "new",
       "pr": [24],
       "ja": "公開ページでも「この話題を追う」が使えます（話題はこのブラウザーだけに残ります）。開いたままの一覧には、あとから入った記事の数が「新着 N 件」と出ます。一覧の「既読を隠す」で、開いた記事を外して読めます。",

@@ -129,6 +129,13 @@ def chosen(cookie: str, accept_language: str) -> str:
     return cookie if cookie in LANGS else from_browser(accept_language or "")
 
 
+def target_name(code: str) -> str:
+    """A translation target (services.translation.TARGETS) named in the page's language, for a sentence
+    ("into Traditional Chinese"); the 翻訳先 menu keeps each language in its own words."""
+    names = {"ja": text("日本語"), "en": text("英語"), "ko": text("韓国語"), "zh-hant": text("中国語（繁体字）")}
+    return names.get(code, code)
+
+
 def menu(lang: str) -> Markup:
     """The language menu every site of the PC shows in its header: a <details> that needs no script
     (each choice is a link with ?lang=), the current language marked."""
@@ -181,6 +188,16 @@ def day(moment: datetime, lang: str | None = None) -> str:
     if lang == "ko":
         return f"{moment.month}월 {moment.day}일{_weekday(lang, moment)}"
     return f"{moment.month}月{moment.day}日{_weekday(lang, moment)}"
+
+
+def month(moment: datetime, lang: str | None = None) -> str:
+    """2026年12月 / 2026년 12월 / December 2026 / 2026年12月."""
+    lang = lang or current()
+    if lang == "en-GB":
+        return f"{_EN_MONTHS[moment.month - 1]} {moment.year}"
+    if lang == "ko":
+        return f"{moment.year}년 {moment.month}월"
+    return f"{moment.year}年{moment.month}月"
 
 
 def date_time(moment: datetime, lang: str | None = None) -> str:

@@ -10,7 +10,7 @@ import os
 
 from flask import current_app, render_template, request
 
-from newsreader import paths
+from newsreader import i18n, paths
 from newsreader.services.cache import monthly_translation_usage
 from newsreader.services.settings import (
     SECRET_NAMES,
@@ -35,6 +35,7 @@ from newsreader.services.settings import (
     validate_library_dir,
     validate_network_settings,
 )
+from newsreader.web.pages import page_target
 from newsreader.web.routing import Routes
 from newsreader.web.security import DEFAULT_BIND_HOST, DEFAULT_PORT, csrf_token
 
@@ -45,8 +46,12 @@ def _story_daily(raw: str) -> int:
     """Accept "8000", "8,000" or full-width digits; anything else (or out of range) is a ValueError."""
     low, high = STORY_DAILY_RANGE
     text = raw.strip().translate(str.maketrans("０１２３４５６７８９", "0123456789")).replace(",", "").replace("，", "")
-    if not text.isdigit() or not low <= int(text) <= high:
-        raise ValueError(f"見出し英訳の1日の上限は{low:,}〜{high:,}文字で指定してください。")
+    if not text.isdecimal() or not low <= int(text) <= high:
+        raise ValueError(
+            i18n.text(
+                "見出し英訳の 1 日の上限は {low}〜{high} 文字で指定してください。", low=f"{low:,}", high=f"{high:,}"
+            )
+        )
     return int(text)
 
 
@@ -68,22 +73,22 @@ def translation_settings():
         from newsreader.services import relay
 
         if action.startswith("revoke_token:"):
-            message = "合言葉を無効にしました。" if relay.revoke(action.split(":", 1)[1]) else ""
-            error = "" if message else "その合言葉は見つかりませんでした。"
+            message = i18n.text("合言葉を無効にしました。") if relay.revoke(action.split(":", 1)[1]) else ""
+            error = "" if message else i18n.text("その合言葉は見つかりませんでした。")
         elif action == "issue_relay_token":
             issued_token = relay.issue_token("テスト版")
-            message = "合言葉を発行しました。テスト版の設定画面（または配布物）に入れてください。"
+            message = i18n.text("合言葉を発行しました。テスト版の設定画面（または配布物）に入れてください。")
         else:
-            message = f"合言葉 {relay.revoke_all()} 件を無効にしました。"
+            message = i18n.text("合言葉 {count} 件を無効にしました。", count=relay.revoke_all())
     elif action.startswith("remove_topic:"):  # 話題を追う (D-61)
         try:
             followed = topics()
             index = _position(action)
             if 0 <= index < len(followed):
                 save_topic(followed[index], False)
-                message = f"「{followed[index]}」を追うのをやめました。"
+                message = i18n.text("「{topic}」を追うのをやめました。", topic=followed[index])
         except ValueError as exc:
-            error = str(exc)
+            error = i18n.text(str(exc))
     elif action == "add_glossary" or action.startswith("remove_glossary:"):  # 訳語の指定 (D-63)
         try:
             if action == "add_glossary":
@@ -92,12 +97,14 @@ def translation_settings():
                     request.form.get("glossary_target", ""),
                     request.form.get("glossary_lang", ""),
                 )
-                message = "訳語を登録しました。これからの翻訳で使います（訳し済みの文章は次に訳すときから）。"
+                message = i18n.text(
+                    "訳語を登録しました。これからの翻訳で使います（訳し済みの文章は次に訳すときから）。"
+                )
             else:
                 remove_glossary_entry(_position(action))
-                message = "訳語の指定を外しました。"
+                message = i18n.text("訳語の指定を外しました。")
         except ValueError as exc:
-            error = str(exc)
+            error = i18n.text(str(exc))
     elif request.method == "POST":  # CSRF already verified centrally
         azure_region = request.form.get("azure_region", "").strip()
         network_bind_host = request.form.get("network_bind_host", "")
@@ -132,30 +139,37 @@ def translation_settings():
                     request.form["glossary_target"],
                     request.form.get("glossary_lang", ""),
                 )
-            message = "設定を保存しました。APIキーはこのPCの資格情報ストアに保存されています。接続IPまたはポートの変更はアプリ再起動後に反映されます。"
+            message = i18n.text(
+                "設定を保存しました。APIキーはこのPCの資格情報ストアに保存されています。接続IPまたはポートの変更はアプリ再起動後に反映されます。"
+            )
             if action == "check_relay":
                 from newsreader.services import relay
 
                 try:
                     allowance = relay.ping()
                     left = max(0, allowance["daily_chars"] - allowance["used_today"])
-                    message = f"設定を保存し、中継先に接続できました（今日あと {left:,} 文字まで翻訳できます）。"
+                    message = i18n.text(
+                        "設定を保存し、中継先に接続できました（今日あと {chars} 文字まで翻訳できます）。",
+                        chars=f"{left:,}",
+                    )
                 except relay.RelayError as exc:
-                    error = f"設定は保存しました。ただし{exc}"
+                    error = i18n.text("設定は保存しました。ただし{reason}", reason=i18n.text(str(exc)))
         except Exception as exc:
             # Never log the exception text: it could echo a submitted key.
             current_app.logger.warning("Could not save translation settings (%s)", type(exc).__name__)
             error = (
-                str(exc)
+                i18n.text(str(exc))
                 if isinstance(exc, ValueError)
-                else "設定を保存できませんでした。APIキーを確認し、Windows資格情報ストアが利用できる状態で再試行してください。"
+                else i18n.text(
+                    "設定を保存できませんでした。APIキーを確認し、Windows資格情報ストアが利用できる状態で再試行してください。"
+                )
             )
     secret_store_error = ""
     try:
         secret_status = configured_secrets()
     except SecretStoreError:
         secret_status = {name: False for name in SECRET_NAMES}
-        secret_store_error = (
+        secret_store_error = i18n.text(
             "Windows資格情報ストアにアクセスできません。アプリを通常のWindowsユーザーとして起動し直してください。"
         )
     usage = monthly_translation_usage()
@@ -186,6 +200,7 @@ def translation_settings():
         first_run=request.args.get("first_run") == "1",
         active_bind_host=os.environ.get("NEWS_BIND_HOST", DEFAULT_BIND_HOST),
         active_port=os.environ.get("NEWS_PORT", str(DEFAULT_PORT)),
+        page_target=page_target(),
     )
 
 

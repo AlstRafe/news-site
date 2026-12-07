@@ -12,6 +12,7 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from contextlib import closing
+from http.client import HTTPException
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 from urllib.error import HTTPError, URLError
@@ -235,7 +236,7 @@ def _fetch_robots(origin: str) -> RobotFileParser | None:
         else:
             _log.warning("robots.txt unavailable for %s (HTTP %s); skipping host", origin, exc.code)
             parser = None
-    except (URLError, OSError, TimeoutError, ValueError) as exc:
+    except (URLError, OSError, TimeoutError, ValueError, HTTPException) as exc:
         _log.warning("robots.txt unavailable for %s (%s); skipping host", origin, type(exc).__name__)
         parser = None
 
@@ -471,7 +472,7 @@ def fetch_cycle(
         )
         try:
             links = _article_links(source)
-        except (HTTPError, URLError, OSError, TimeoutError, ValueError) as exc:
+        except (HTTPError, URLError, OSError, TimeoutError, ValueError, HTTPException) as exc:
             _log.warning("%s discovery failed (%s)", source["name"], type(exc).__name__)
             site["error"] = f"一覧の取得に失敗（{type(exc).__name__}）"
             totals[source["name"]] = 0
@@ -482,7 +483,7 @@ def fetch_cycle(
         for number, feed in enumerate(source.get("section_feeds", ()), start=1):
             try:
                 queue += [(link, number) for link in _article_links(source, feed)]
-            except (HTTPError, URLError, OSError, TimeoutError, ValueError) as exc:
+            except (HTTPError, URLError, OSError, TimeoutError, ValueError, HTTPException) as exc:
                 _log.warning("%s section feed failed (%s): %s", source["name"], type(exc).__name__, feed)
         saved_from: dict[int, int] = {}
         queued: set[str] = set()
@@ -504,7 +505,7 @@ def fetch_cycle(
                 continue
             try:
                 result = _fetch_article(source, link, directory)
-            except (HTTPError, URLError, OSError, TimeoutError, ValueError) as exc:
+            except (HTTPError, URLError, OSError, TimeoutError, ValueError, HTTPException) as exc:
                 _log.warning("%s article fetch failed (%s): %s", source["name"], type(exc).__name__, link)
                 failed += 1
                 continue

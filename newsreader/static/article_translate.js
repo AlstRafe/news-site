@@ -195,6 +195,8 @@
     a.target = "_blank";
     a.rel = "noopener noreferrer";
     a.textContent = `${label || T("辞書で確認")}`;
+    // the dictionary's own name, in its own language (screen readers, and not read as the page's words)
+    if (label) a.lang = /[가-힣]/.test(label) ? "ko" : "zh-Hant";
     p.appendChild(a);
     container.appendChild(p);
   }

@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import hmac
+import http.client
 import json
 import secrets
 import sqlite3
@@ -23,6 +24,7 @@ import urllib.request
 from contextlib import closing
 from datetime import datetime
 
+from newsreader import i18n
 from newsreader.services import cache
 from newsreader.services.settings import _write_merged, get_secret, get_settings, stored
 
@@ -174,8 +176,12 @@ def _post(path: str, body: dict) -> dict:
             429: "中継先の本日の翻訳量の上限に達しました。明日もう一度お試しください。",
             503: "中継先で翻訳できませんでした。時間を置いて再試行してください。",
         }
-        raise RelayError(messages.get(exc.code, f"中継先がエラーを返しました（HTTP {exc.code}）。")) from None
-    except (urllib.error.URLError, TimeoutError, OSError, ValueError, UnicodeDecodeError):
+        raise RelayError(
+            i18n.text(messages[exc.code])
+            if exc.code in messages
+            else i18n.text("中継先がエラーを返しました（HTTP {code}）。", code=exc.code)
+        ) from None
+    except (OSError, http.client.HTTPException, ValueError):
         raise RelayError(
             "翻訳の中継先に接続できませんでした。配布元の NewsBridge が起動しているか確認してください。"
         ) from None
