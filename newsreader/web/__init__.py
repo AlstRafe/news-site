@@ -142,10 +142,12 @@ def create_app(
     # an outlet's name stays the key (filters, links, data-lang); only what is shown changes.
     from markupsafe import escape
 
-    from newsreader.library import compare
+    from newsreader.library import compare, status
 
     app.add_template_filter(lambda name: i18n.text(name) if name else name, "outlet")
     app.add_template_filter(lambda ja: i18n.text(ja) if ja else ja, "tr")
+    app.add_template_filter(i18n.target_name, "lang_name")
+    app.add_template_filter(status.say_stored, "stored")
     app.add_template_filter(lambda text: compare.say_fact(text, i18n.current()), "fact")
     app.add_template_filter(lambda value: Markup("<strong>%s</strong>") % escape(value), "strong")
     app.add_template_filter(phrases, "phrases")

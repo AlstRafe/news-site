@@ -19,6 +19,7 @@ import tempfile
 import threading
 import time
 import urllib.request
+from http.client import HTTPException
 from pathlib import Path
 from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
@@ -160,6 +161,6 @@ def cached_or_fetch(source: str, media_dir: Path, referer: str = "") -> Path:
                     os.unlink(temporary)
             _failures.pop(key, None)
             return target
-        except (ImageUnavailable, HTTPError, URLError, OSError, TimeoutError, ValueError) as exc:
+        except (ImageUnavailable, HTTPError, URLError, OSError, TimeoutError, ValueError, HTTPException) as exc:
             _failures[key] = time.monotonic() + FAILURE_TTL_SECONDS
             raise ImageUnavailable(type(exc).__name__) from None

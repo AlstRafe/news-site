@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import tempfile
 import threading
 import time
@@ -113,6 +114,33 @@ def _say(ja: str, **values) -> str:
     from newsreader import i18n
 
     return i18n.text(ja, **values)
+
+
+#: Messages the collector and the index keep in status.json with a detail filled in: said in the page's
+#: language when shown (``say_stored``), the detail kept as it is.
+STORED = (
+    "自動取得が失敗しました（{name}）",
+    "一覧の取得に失敗（{name}）",
+    "記事数の上限（{n} 本）に達しているため取得していません",
+    "解析できませんでした（{name}）",
+    "翻訳サービスがエラーを返しました（HTTP {code}）。設定または時間を置いた再試行をご確認ください。",
+    "中継先がエラーを返しました（HTTP {code}）。",
+)
+_STORED = [(re.compile(re.sub(r"\\\{(\w+)\\\}", r"(?P<\1>.+?)", re.escape(template))), template) for template in STORED]
+
+
+def say_stored(message):
+    """A message kept in Japanese (status.json, the index's state) in the page's language."""
+    if not isinstance(message, str) or not message:
+        return message
+    said = _say(message)
+    if said != message:
+        return said
+    for pattern, template in _STORED:
+        found = pattern.fullmatch(message)
+        if found:
+            return _say(template, **found.groupdict())
+    return message
 
 
 def badge(data: dict | None = None, collects: bool = True) -> dict:

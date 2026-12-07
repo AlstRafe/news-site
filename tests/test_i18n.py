@@ -33,8 +33,6 @@ JP = re.compile(r"[぀-ヿ㐀-鿿]")
 KANA = re.compile(r"[ぁ-ゖァ-ヺ]")
 HOLE = re.compile(r"\{(\w+)\}")
 OTHERS = ("ko", "en-GB", "zh-TW")
-#: The owner's own pages (this PC only): kept in Japanese.
-OWNER_TEMPLATES = ("settings.html", "status.html")
 #: Python files whose messages reach a page or a script (errors shown as they are).
 MESSAGE_FILES = (
     "web/*.py",
@@ -94,8 +92,7 @@ def template_texts() -> set[str]:
     call = re.compile(r"""\b_m?\(\s*('(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*")""")
     out = set()
     for path in sorted((PACKAGE / "templates").glob("*.html")):
-        if path.name not in OWNER_TEMPLATES:
-            out |= {ast.literal_eval(lit) for lit in call.findall(path.read_text(encoding="utf-8"))}
+        out |= {ast.literal_eval(lit) for lit in call.findall(path.read_text(encoding="utf-8"))}
     return out
 
 
@@ -113,9 +110,9 @@ def code_texts() -> set[str]:
 def data_texts() -> set[str]:
     """What the library keeps in Japanese and the pages show through _() / |tr / |outlet."""
     from newsreader import branding
-    from newsreader.library import compare, genres, provenance
+    from newsreader.library import compare, genres, provenance, status
 
-    out = {"未分類", "その他", branding.APP_TAGLINE}
+    out = {"未分類", "その他", "テスト版", branding.APP_TAGLINE} | set(status.STORED)
     out |= set(genres.LABELS.values()) | set(compare.LABELS.values())
     out |= (
         {org.label for org in provenance.ORGS} | set(provenance.PLACES.values()) | set(provenance.KIND_LABELS.values())
@@ -257,7 +254,7 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(i18n.from_browser("de;q=0.9,ko;q=0.8"), "ko")
 
 
-from test_stories import NOBEL_A, NOBEL_B, NOBEL_ZH, NOBEL_ZH_EN, FakeTranslator, StoryTestCase
+from test_stories import NOBEL_A, NOBEL_B, NOBEL_ZH, NOBEL_ZH_EN, OTHER, FakeTranslator, StoryTestCase
 
 H = {"Host": "localhost"}
 VISITOR = {"Host": "haruxera.tail1234.ts.net"}
@@ -265,6 +262,12 @@ VISITOR = {"Host": "haruxera.tail1234.ts.net"}
 _NOT_THE_SITE = re.compile(
     r"<(script|style|title)\b.*?</\1>|<meta\b[^>]*>|<[^>]*\slang=\"(?:ja|zh-Hant|ko|en)\"[^>]*>.*?</", re.S
 )
+
+
+#: An element in another language than the page's (a headline, the language menu): left out as a whole.
+_OWN_LANGUAGE = re.compile(r'<(?!html\b)(\w+)\b[^>]*\slang="[^"]+"[^>]*>.*?</\1>', re.S)
+#: A piece of text or an attribute's value.
+_PIECE = re.compile(r'[^<>"]+')
 
 
 class PageTests(StoryTestCase):
@@ -370,6 +373,35 @@ class PageTests(StoryTestCase):
                         site = re.sub(r'<p class="foot-outlets">.*?</p>', "", site, flags=re.S)  # outlet names
                         left = sorted({m.group(0) for m in re.finditer(r"[^<>\"]*[ぁ-ゖァ-ヺ][^<>\"]*", site)})
                         self.assertEqual(left, [])
+
+    def test_no_japanese_is_left_on_any_page_owner_pages_titles_and_labels_included(self):
+        # Korean and British English pages carry no Japanese at all (kana or kanji), a Traditional Chinese
+        # one no kana: in the text, the <title>, the description and every label a reader can meet
+        # (title=, aria-label=, placeholder=); the news itself and words marked with their own lang= aside.
+        news = (NOBEL_A, NOBEL_B, NOBEL_ZH, OTHER, "本文。")
+        pages = [*self.pages(), "/status", "/translation-settings", "/changes", "/translation-settings?first_run=1"]
+        for lang in OTHERS:
+            left_over = re.compile(r"[ぁ-ゖァ-ヺ]" if lang == "zh-TW" else r"[ぁ-ゖァ-ヺ㐀-鿿]")
+            for headers in (H, VISITOR):
+                self.client.set_cookie("lang", lang, domain=headers["Host"])
+            for path in pages:
+                for headers in (H, VISITOR):
+                    response = self.client.get(path, headers=headers)
+                    if response.status_code == 404 and headers is VISITOR and path != "/no-such-page":
+                        continue  # the owner's page: a visitor gets the 404 already checked above
+                    with self.subTest(lang=lang, path=path, visitor=headers is VISITOR):
+                        html = response.get_data(as_text=True)
+                        for headline in news:
+                            html = html.replace(headline, "")
+                        html = re.sub(r"<(script|style)\b.*?</\1>", "", html, flags=re.S)
+                        html = re.sub(
+                            r'<meta name="translation-targets"[^>]*>', "", html
+                        )  # data: each in its own words
+                        html = re.sub(r'<p class="foot-outlets">.*?</p>', "", html, flags=re.S)
+                        html = _OWN_LANGUAGE.sub("", html)
+                        self.assertEqual(
+                            sorted({m.group(0) for m in _PIECE.finditer(html) if left_over.search(m.group(0))}), []
+                        )
 
     def test_api_messages_come_in_the_language(self):
         self.client.set_cookie("lang", "en-GB")

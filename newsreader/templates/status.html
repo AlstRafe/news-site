@@ -1,48 +1,48 @@
 {% extends "base.html" %}
-{% block head %}<title>状態 | {{ app_name }}</title>{% endblock %}
+{% block head %}<title>{{ _('状態') }} | {{ app_name }}</title>{% endblock %}
 {% block main_class %} status-page{% endblock %}
-{% block content %}<h1>状態</h1>
-<section class="panel"><h2>自動取得</h2>
-{% if not collector %}<p class="empty">まだ記録がありません。次回の自動取得（1 時間ごと）の後に表示されます。</p>
+{% block content %}<h1>{{ _('状態') }}</h1>
+<section class="panel"><h2>{{ _('自動取得') }}</h2>
+{% if not collector %}<p class="empty">{{ _('まだ記録がありません。次回の自動取得（1 時間ごと）の後に表示されます。') }}</p>
 {% else %}
 <dl class="facts">
-<dt>前回</dt><dd>{% if collector.running %}実行中…{% else %}{{ collector.finished|localtime }}（{{ collector_ago }}）{% endif %}</dd>
-<dt>結果</dt><dd>{% if collector.running %}—{% elif collector.ok %}<span class="tone-ok">正常</span>{% else %}<span class="tone-bad">{{ collector.error or '失敗' }}</span>{% endif %}</dd>
-{% if collector.seconds is defined %}<dt>所要</dt><dd>{{ collector.seconds }} 秒</dd>{% endif %}
-{% if collector.elsewhere %}<dt>記録</dt><dd class="note-path">記事フォルダ側の収集タスク（{{ collector.elsewhere }}）</dd>{% endif %}
+<dt>{{ _('前回') }}</dt><dd>{% if collector.running %}{{ _('実行中…') }}{% else %}{{ _('{when}（{ago}）', when=collector.finished|localtime, ago=collector_ago) }}{% endif %}</dd>
+<dt>{{ _('結果') }}</dt><dd>{% if collector.running %}—{% elif collector.ok %}<span class="tone-ok">{{ _('正常') }}</span>{% else %}<span class="tone-bad">{{ collector.error|stored or _('失敗') }}</span>{% endif %}</dd>
+{% if collector.seconds is defined %}<dt>{{ _('所要') }}</dt><dd>{{ _('{n} 秒', n=collector.seconds) }}</dd>{% endif %}
+{% if collector.elsewhere %}<dt>{{ _('記録') }}</dt><dd class="note-path">{{ _('記事フォルダ側の収集タスク（{path}）', path=collector.elsewhere) }}</dd>{% endif %}
 </dl>
-{% if sites %}<div class="table-wrap"><table class="stats"><thead><tr><th>サイト</th><th>保存</th><th>既存</th><th>対象外</th><th>失敗</th><th>注記</th></tr></thead><tbody>
-{% for s in sites %}<tr><th scope="row">{{ s.name }}</th><td>{{ s.saved }}</td><td>{{ s.duplicates }}</td><td>{{ s.skipped }}</td><td>{{ s.failed }}</td><td>{{ s.error }}</td></tr>{% endfor %}
+{% if sites %}<div class="table-wrap"><table class="stats"><thead><tr><th>{{ _('サイト') }}</th><th>{{ _('保存') }}</th><th>{{ _('既存') }}</th><th>{{ _('対象外') }}</th><th>{{ _('失敗') }}</th><th>{{ _('注記') }}</th></tr></thead><tbody>
+{% for s in sites %}<tr><th scope="row">{{ s.name|outlet }}</th><td>{{ s.saved }}</td><td>{{ s.duplicates }}</td><td>{{ s.skipped }}</td><td>{{ s.failed }}</td><td>{{ s.error|stored }}</td></tr>{% endfor %}
 </tbody></table></div>{% endif %}
-<p class="hint">「対象外」は動画のみのページなど本文を抽出できない記事（同じページは1日のあいだ再取得しません）、「既存」は保存済みの記事です。1回の取得で各サイト最大3件を保存します。</p>
+<p class="hint">{{ _('「対象外」は動画のみのページなど本文を抽出できない記事（同じページは 1 日のあいだ再取得しません）、「既存」は保存済みの記事です。1 回の取得で各サイト最大 3 件を保存します。') }}</p>
 {% endif %}</section>
-<section class="panel"><h2>記事ライブラリ</h2>
-<div class="table-wrap"><table class="stats"><thead><tr><th>サイト</th><th>記事</th><th>最新の公開日時</th><th>容量</th><th>解析不可</th></tr></thead><tbody>
-{% for s in sources %}<tr><th scope="row">{{ s.name or '未分類' }}</th><td>{{ s.ok }}</td><td>{{ s.newest|localtime }}</td><td>{{ (s.bytes / 1048576)|round(1) }} MB</td><td>{{ s.errors }}</td></tr>{% else %}<tr><td colspan="5">記事はまだありません。</td></tr>{% endfor %}
+<section class="panel"><h2>{{ _('記事ライブラリ') }}</h2>
+<div class="table-wrap"><table class="stats"><thead><tr><th>{{ _('サイト') }}</th><th>{{ _('記事') }}</th><th>{{ _('最新の公開日時') }}</th><th>{{ _('容量') }}</th><th>{{ _('解析不可') }}</th></tr></thead><tbody>
+{% for s in sources %}<tr><th scope="row">{{ (s.name or '未分類')|outlet }}</th><td>{{ s.ok }}</td><td>{{ s.newest|localtime }}</td><td>{{ (s.bytes / 1048576)|round(1) }} MB</td><td>{{ s.errors }}</td></tr>{% else %}<tr><td colspan="5">{{ _('記事はまだありません。') }}</td></tr>{% endfor %}
 </tbody></table></div>
 <dl class="facts">
-<dt>記事フォルダ</dt><dd class="path">{{ library_root }}</dd>
-<dt>索引</dt><dd>{{ index_stats.total }} 件{% if index_stats.pending %}（本文の索引化待ち {{ index_stats.pending }} 件）{% endif %} · {{ (index_stats.bytes / 1024)|round|int }} KB</dd>
-<dt>索引の更新</dt><dd>{% if sync.running %}実行中（{{ sync.progress[0] }} / {{ sync.progress[1] }}）{% elif sync.finished %}{{ sync.result.added if sync.result else 0 }} 件追加 · {{ sync.result.removed if sync.result else 0 }} 件削除{% else %}未実行{% endif %}</dd>
-{% if sync.error %}<dt>エラー</dt><dd class="tone-bad">{{ sync.error }}</dd>{% endif %}
-{% if sync.warning %}<dt>注意</dt><dd class="tone-warn">{{ sync.warning }}</dd>{% endif %}
-{% if library.synced %}<dt>収集後の更新</dt><dd>{{ library.synced|localtime }}{% if library.result %} · {{ library.result.added }} 件追加 · {{ library.result.updated }} 件再解析{% endif %}</dd>{% endif %}
+<dt>{{ _('記事フォルダ') }}</dt><dd class="path">{{ library_root }}</dd>
+<dt>{{ _('索引') }}</dt><dd>{{ _('{count} 件', count=index_stats.total) }}{% if index_stats.pending %}{{ _('（本文の索引化待ち {count} 件）', count=index_stats.pending) }}{% endif %} · {{ (index_stats.bytes / 1024)|round|int }} KB</dd>
+<dt>{{ _('索引の更新') }}</dt><dd>{% if sync.running %}{{ _('実行中（{done} / {total}）', done=sync.progress[0], total=sync.progress[1]) }}{% elif sync.finished %}{{ _('{count} 件追加', count=sync.result.added if sync.result else 0) }} · {{ _('{count} 件削除', count=sync.result.removed if sync.result else 0) }}{% else %}{{ _('未実行') }}{% endif %}</dd>
+{% if sync.error %}<dt>{{ _('エラー') }}</dt><dd class="tone-bad">{{ sync.error|stored }}</dd>{% endif %}
+{% if sync.warning %}<dt>{{ _('注意') }}</dt><dd class="tone-warn">{{ sync.warning|stored }}</dd>{% endif %}
+{% if library.synced %}<dt>{{ _('収集後の更新') }}</dt><dd>{{ library.synced|localtime }}{% if library.result %} · {{ _('{count} 件追加', count=library.result.added) }} · {{ _('{count} 件再解析', count=library.result.updated) }}{% endif %}</dd>{% endif %}
 </dl></section>
-<section class="panel"><h2>読み比べ</h2>
-{% if not stories_info %}<p class="empty">まだ集計していません。次回の自動取得の後、または<a href="{{ url_for('stories_page') }}">読み比べ</a>の「今すぐ更新」で集計します。</p>
+<section class="panel"><h2>{{ _('読み比べ') }}</h2>
+{% if not stories_info %}<p class="empty">{{ _m('まだ集計していません。次回の自動取得の後、または{page}の「今すぐ更新」で集計します。', page=('<a href="%s">%s</a>'|format(url_for('stories_page'), _('読み比べ')|e))|safe) }}</p>
 {% else %}<dl class="facts">
-<dt>前回の集計</dt><dd>{{ stories_info.refreshed|localtime }}（{{ stories_ago }}）{% if stories_info.seconds is defined %} · {{ stories_info.seconds }} 秒{% endif %}</dd>
-<dt>グループ</dt><dd>{{ stories_info.groups }} 件（複数の媒体 {{ stories_info.multi_outlet }} 件）</dd>
-{% if facts_info %}<dt>数字の比較</dt><dd>前回 {{ facts_info.compared }} 件を比較（食い違い {{ facts_info.differs }} 件）{% if facts_info.chars %} · 英訳 {{ "{:,}".format(facts_info.chars) }} 文字{% endif %}{% if facts_info.skipped_budget %} · 1日の上限などで保留 {{ facts_info.skipped_budget }} 件{% endif %}</dd>{% endif %}
-<dt>見出しの英訳</dt><dd>{% if not stories_info.enabled %}オフ（英語の見出しだけで照合）{% elif not stories_info.key_configured %}翻訳キー未設定（英語の見出しだけで照合）{% else %}本日 {{ "{:,}".format(stories_info.chars_today) }} / {{ "{:,}".format(stories_info.daily_limit) }} 文字{% endif %}{% if stories_info.pending %} · 英訳待ち {{ stories_info.pending }} 件{% endif %}</dd>
-{% if stories_info.error %}<dt>英訳エラー</dt><dd class="tone-bad">{{ stories_info.error }}</dd>{% endif %}
+<dt>{{ _('前回の集計') }}</dt><dd>{{ _('{when}（{ago}）', when=stories_info.refreshed|localtime, ago=stories_ago) }}{% if stories_info.seconds is defined %} · {{ _('{n} 秒', n=stories_info.seconds) }}{% endif %}</dd>
+<dt>{{ _('グループ') }}</dt><dd>{{ _('{count} 件（複数の媒体 {multi} 件）', count=stories_info.groups, multi=stories_info.multi_outlet) }}</dd>
+{% if facts_info %}<dt>{{ _('数字の比較') }}</dt><dd>{{ _('前回 {count} 件を比較（食い違い {differs} 件）', count=facts_info.compared, differs=facts_info.differs) }}{% if facts_info.chars %} · {{ _('英訳 {chars} 文字', chars="{:,}".format(facts_info.chars)) }}{% endif %}{% if facts_info.skipped_budget %} · {{ _('1 日の上限などで保留 {count} 件', count=facts_info.skipped_budget) }}{% endif %}</dd>{% endif %}
+<dt>{{ _('見出しの英訳') }}</dt><dd>{% if not stories_info.enabled %}{{ _('オフ（英語の見出しだけで照合）') }}{% elif not stories_info.key_configured %}{{ _('翻訳キー未設定（英語の見出しだけで照合）') }}{% else %}{{ _('本日 {used} / {limit} 文字', used="{:,}".format(stories_info.chars_today), limit="{:,}".format(stories_info.daily_limit)) }}{% endif %}{% if stories_info.pending %} · {{ _('英訳待ち {count} 件', count=stories_info.pending) }}{% endif %}</dd>
+{% if stories_info.error %}<dt>{{ _('英訳エラー') }}</dt><dd class="tone-bad">{{ stories_info.error|stored }}</dd>{% endif %}
 </dl>{% endif %}
-{% if story_exclusions %}<p class="hint">「別のニュース」で外した組: {{ story_exclusions }} 組 <button type="button" class="link-button" data-action="stories-clear-exclusions" data-clear-url="/api/stories/exclusions/clear">すべて取り消して集計し直す</button><span class="refresh-state" role="status" aria-live="polite"></span></p>{% endif %}
-{% if story_joins %}<p class="hint">「同じニュース」でまとめた組: {{ story_joins }} 組 <button type="button" class="link-button" data-action="stories-clear-exclusions" data-clear-url="/api/stories/joins/clear">すべて取り消して集計し直す</button><span class="refresh-state" role="status" aria-live="polite"></span></p>{% endif %}
+{% if story_exclusions %}<p class="hint">{{ _('「別のニュース」で外した組: {count} 組', count=story_exclusions) }} <button type="button" class="link-button" data-action="stories-clear-exclusions" data-clear-url="/api/stories/exclusions/clear">{{ _('すべて取り消して集計し直す') }}</button><span class="refresh-state" role="status" aria-live="polite"></span></p>{% endif %}
+{% if story_joins %}<p class="hint">{{ _('「同じニュース」でまとめた組: {count} 組', count=story_joins) }} <button type="button" class="link-button" data-action="stories-clear-exclusions" data-clear-url="/api/stories/joins/clear">{{ _('すべて取り消して集計し直す') }}</button><span class="refresh-state" role="status" aria-live="polite"></span></p>{% endif %}
 </section>
-<section class="panel"><h2>翻訳の利用量（{{ usage.month }}）</h2>
-<dl class="facts"><dt>Azure</dt><dd>{{ "{:,}".format(usage.providers.azure.metered_chars) }} 文字 · {{ usage.providers.azure.requests }} 回{% if usage.providers.azure.metered_chars >= auto_limit %}（自動の翻訳は今月の目安に達したため停止中）{% endif %}</dd></dl></section>
-<section class="panel"><h2>アプリ</h2>
-<dl class="facts"><dt>バージョン</dt><dd>{{ version }}</dd><dt>起動</dt><dd>{{ started }}</dd>
-<dt>自動起動</dt><dd>{% if logon_task %}ログオン時に起動（Windows タスク登録済み）{% else %}未登録（Windows 以外、または設定でオフ）{% endif %}</dd><dt>Python</dt><dd>{{ python }}</dd></dl></section>
+<section class="panel"><h2>{{ _('翻訳の利用量（{month}）', month=usage.month) }}</h2>
+<dl class="facts"><dt>Azure</dt><dd>{{ _('{chars} 文字', chars="{:,}".format(usage.providers.azure.metered_chars)) }} · {{ _('{count} 回', count=usage.providers.azure.requests) }}{% if usage.providers.azure.metered_chars >= auto_limit %}{{ _('（自動の翻訳は今月の目安に達したため停止中）') }}{% endif %}</dd></dl></section>
+<section class="panel"><h2>{{ _('アプリ') }}</h2>
+<dl class="facts"><dt>{{ _('バージョン') }}</dt><dd>{{ version }}</dd><dt>{{ _('起動') }}</dt><dd>{{ started }}</dd>
+<dt>{{ _('自動起動') }}</dt><dd>{% if logon_task %}{{ _('ログオン時に起動（Windows タスク登録済み）') }}{% else %}{{ _('未登録（Windows 以外、または設定でオフ）') }}{% endif %}</dd><dt>Python</dt><dd>{{ python }}</dd></dl></section>
 {% endblock %}

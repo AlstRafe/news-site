@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import contextvars
 import hashlib
+import http.client
 import json
 import re
 import ssl
@@ -13,6 +14,7 @@ import urllib.request
 
 import truststore
 
+from newsreader import i18n
 from newsreader.services.cache import get as cache_get
 from newsreader.services.cache import put as cache_put
 from newsreader.services.cache import record_translation_usage
@@ -206,15 +208,16 @@ def _post_json(url: str, headers: dict[str, str], data: bytes, provider: str) ->
         elif exc.code == 403:
             message = "翻訳サービスで利用が拒否されました。APIキー、課金、API有効化、利用上限を確認してください。"
         else:
-            message = (
-                f"翻訳サービスがエラーを返しました（HTTP {exc.code}）。設定または時間を置いた再試行をご確認ください。"
+            message = i18n.text(
+                "翻訳サービスがエラーを返しました（HTTP {code}）。設定または時間を置いた再試行をご確認ください。",
+                code=exc.code,
             )
         if provider == "azure" and exc.code in (401, 403):
             code = _azure_code(exc)
             if code:
-                message += f"（Azure のエラー番号 {code}）"
+                message = i18n.text(message) + i18n.text("（Azure のエラー番号 {code}）", code=code)
         raise TranslationError(message) from None
-    except (urllib.error.URLError, TimeoutError, ssl.SSLError, json.JSONDecodeError, UnicodeDecodeError):
+    except (OSError, http.client.HTTPException, json.JSONDecodeError, UnicodeDecodeError):
         raise TranslationError(
             "翻訳サービスに接続できませんでした。ネットワークとAPI設定を確認してください。"
         ) from None
@@ -526,7 +529,7 @@ def translate_text(text: str, target: str, *, limit: int) -> str:
     if not text:
         raise TranslationError("翻訳する文章がありません。")
     if len(text) > limit:
-        raise TranslationError(f"翻訳できる文字数を超えています（上限 {limit:,} 文字）。")
+        raise TranslationError(i18n.text("翻訳できる文字数を超えています（上限 {limit} 文字）。", limit=f"{limit:,}"))
     provider = active_provider()
     digest = hashlib.sha256((_key_prefix(provider, target) + "\0" + target + "\0" + text).encode("utf-8")).hexdigest()
     cached = cache_get("translation", digest)
@@ -550,7 +553,7 @@ def translate_paragraphs(paragraphs: list[str], target: str, *, limit: int) -> l
     if not any(cleaned):
         raise TranslationError("翻訳する文章がありません。")
     if sum(len(text) for text in cleaned) > limit:
-        raise TranslationError(f"翻訳できる文字数を超えています（上限 {limit:,} 文字）。")
+        raise TranslationError(i18n.text("翻訳できる文字数を超えています（上限 {limit} 文字）。", limit=f"{limit:,}"))
     provider = active_provider()
     pieces: list[str] = []
     owners: list[int] = []
