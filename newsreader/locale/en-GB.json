@@ -169,6 +169,10 @@
   "「対象外」は動画のみのページなど本文を抽出できない記事（同じページは 1 日のあいだ再取得しません）、「既存」は保存済みの記事です。1 回の取得で各サイト最大 3 件を保存します。": "“Skipped” are pages with no article text to extract, such as video-only pages (the same page is not fetched again for a day); “Already saved” are articles kept before. Each fetch saves up to 3 articles per site.",
   "「最初に報じた」は複数の媒体が報じたニュースのうち、その媒体の記事がいちばん早かった件数（その媒体が報じた件数のうち）。「遅れの中央値」は最初の報道から、その媒体の最初の記事までの時間。「数字の食い違い」はホームに出した食い違い（よく一致したグループのみ）に関わった件数です。「取材のかたち」は本文の書き出し（発信地）から、「独自取材の跡」は「told the BBC」「接受中央社訪問」などの表現から、「他社を出典に」は本文で他の報道機関を引用している記事の数です。媒体ごとに収集を始めた時期が違う間は、遅れが大きく出ることがあります。": "“First to report” counts the stories reported by more than one outlet in which this outlet's article came first (out of those it reported). “Median delay” is the time from the first report to this outlet's first article. “Conflicting figures” counts the figure conflicts shown on the home page (well-matched groups only) it was part of. “How it was reported” is judged from the article's opening (the dateline), “Signs of own reporting” from phrases such as “told the BBC” or “接受中央社訪問”, and “Cites other outlets” counts the articles that quote other news organisations. While outlets started being collected at different times, delays can look large.",
   "「配布元に頼む」を選ぶと、翻訳する文章は中継先の NewsBridge に送られ、そこで翻訳されます（このPCに翻訳キーは要りません）。": "With “Ask the original copy”, the text to translate is sent to the relay NewsBridge and translated there (this PC needs no translation key).",
+  "あと {count} 日": {
+   "one": "{count} day left",
+   "other": "{count} days left"
+  },
   "うまく開けませんでした": "Couldn't open this",
   "このPCの Azure Translator キーを使う": "Use this PC's Azure Translator key",
   "このPCのAPIキーはこの画面から登録してください。設定はこのPCに保存され、次回以降、起動時に初回案内は表示されません。あとから変更する場合も、記事一覧の「設定」からこの画面を開けます。": "Register this PC's API keys on this page. Settings are kept on this PC, and the first-run guide won't appear at start-up again. To change them later, open this page from “Settings” on the article list.",
@@ -430,6 +434,10 @@
   "保存": "Saved",
   "保存した記事": "Saved articles",
   "保存して接続を確認": "Save and test the connection",
+  "保存は {count} 日で消えます。保存中の記事は残り、ほかの記事は取得から {days} 日で消えます。": {
+   "one": "A save is removed after {count} day. Saved articles stay; other articles are deleted {days} days after they were fetched.",
+   "other": "A save is removed after {count} days. Saved articles stay; other articles are deleted {days} days after they were fetched."
+  },
   "保存済み": "Saved",
   "健康・医療": "Health",
   "元の記事を開く": "Open the original article",
@@ -778,6 +786,10 @@
   "記事の終わり": "End of article",
   "記事の著作権は各配信元に帰属します。訳文は機械翻訳（Microsoft Translator）によるもので、誤りを含むことがあります。正確な内容は原文でご確認ください。": "Copyright in the articles belongs to their publishers. Translations are machine translations (Microsoft Translator) and may contain errors; check the original for the exact wording.",
   "記事はまだありません。": "No articles yet.",
+  "記事は取得から {count} 日でサイトから消え、この一覧からも外れます。": {
+   "one": "Articles are deleted from the site {count} day after they were fetched, and then leave this list too.",
+   "other": "Articles are deleted from the site {count} days after they were fetched, and then leave this list too."
+  },
   "記事または翻訳先の指定が不正です。": "Invalid article or target language.",
   "記事を検索": "Search articles",
   "記事を検索して「この話題を追う」を押すと、こことホームに表示されます。日本語の語でも、英語・中国語・韓国語の記事をまとめて探します。": "Search for articles and press “Follow this topic” to show it here and on the home page. A Japanese word also finds English, Chinese and Korean articles.",

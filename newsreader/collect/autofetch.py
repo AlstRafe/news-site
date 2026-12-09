@@ -389,6 +389,15 @@ def _filename_for(source: dict, url: str) -> str:
     return f"{source['directory'].lower().replace(' ', '_')}_{slug or 'article'}_{digest}.html"
 
 
+def _too_old(published: str) -> bool:
+    from newsreader.library import retention
+
+    days = retention.keep_days()
+    if not published or not days:
+        return False
+    return published < time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
+
+
 def _fetch_article(source: dict, url: str, destination: Path) -> str:
     """Canonical URL when saved; "duplicate"; "skipped" (robots, size: try again next time);
     "unreadable" (not a readable article: remembered for a day, see SkipMemory)."""
@@ -414,6 +423,10 @@ def _fetch_article(source: dict, url: str, destination: Path) -> str:
     skip_title = source.get("skip_title")
     if skip_title and re.search(skip_title, article.get("title", "")):
         _log.info("Not news (%s); skipped %s", article.get("title", "")[:40], url)
+        return "unreadable"
+    if _too_old(article.get("published") or ""):
+        # 保存してもすぐ期限（library/retention.py）で消える: 消しては取り直すことにならないように
+        _log.info("Older than the keep period; skipped %s", url)
         return "unreadable"
     canonical = _normalize_url(article.get("url", ""), keep)
     if not canonical or not _host_allowed(canonical, source["article_hosts"]):

@@ -1,6 +1,24 @@
 {
   "changes": [
     {
+      "day": "2026-12-09",
+      "kind": "better",
+      "pr": [26],
+      "ja": "一覧と記事の写真を表示に合う大きさに縮めて送るようにし、トップを開くときの通信量が約 10 分の 1 になりました。",
+      "ko": "목록과 기사의 사진을 화면에 맞는 크기로 줄여 보내도록 해서, 첫 페이지를 열 때의 통신량이 약 10분의 1이 되었습니다.",
+      "en-GB": "Photos on lists and articles are now sent at the size they are shown, so opening the front page downloads about a tenth as much.",
+      "zh-TW": "列表與文章的照片改為縮成顯示所需的大小再傳送，開啟首頁時的傳輸量約減為十分之一。"
+    },
+    {
+      "day": "2026-12-09",
+      "kind": "new",
+      "pr": [26],
+      "ja": "記事は取得から 14 日、「保存」は 30 日で自動で消えるようになりました。保存中の記事は消えません。「保存」のページに残りの日数が出ます。",
+      "ko": "기사는 수집 후 14일, '저장'은 30일이 지나면 자동으로 삭제됩니다. 저장 중인 기사는 삭제되지 않습니다. '저장' 페이지에 남은 일수가 표시됩니다.",
+      "en-GB": "Articles are now deleted 14 days after they were fetched, and saves after 30 days. Articles you have saved stay while saved. The Saved page shows the days left.",
+      "zh-TW": "文章在擷取後 14 天、「儲存」在 30 天後會自動刪除。儲存中的文章不會刪除。「儲存」頁面會顯示剩餘天數。"
+    },
+    {
       "day": "2026-12-07",
       "kind": "fix",
       "pr": [25],

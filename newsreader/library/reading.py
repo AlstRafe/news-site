@@ -143,3 +143,21 @@ def words(path: Path) -> list[dict]:
         return []
     with closing(_connect(path)) as db:
         return [dict(row) for row in db.execute("SELECT * FROM words ORDER BY added DESC, id DESC")]
+
+
+def expire(path: Path, saved_before: str, read_before: str) -> dict:
+    """期限切れの「保存」と「既読」を消す（時刻は _now() と同じ ISO 形式）。単語帳は消さない。"""
+    if not Path(path).exists():
+        return {"saves": 0, "reads": 0}
+    with _lock, closing(_connect(path)) as db, db:
+        saves = db.execute(
+            "UPDATE marks SET saved_at = '' WHERE saved_at != '' AND saved_at < ?", (saved_before,)
+        ).rowcount
+        reads = db.execute("UPDATE marks SET read_at = '' WHERE read_at != '' AND read_at < ?", (read_before,)).rowcount
+        db.execute("DELETE FROM marks WHERE read_at = '' AND saved_at = ''")
+    return {"saves": saves, "reads": reads}
+
+
+def saved_keys(path: Path) -> set[str]:
+    """保存中の記事（``source/filename``）。期限で記事を消すとき、これだけは残す。"""
+    return {row["key"] for row in saved(path)}

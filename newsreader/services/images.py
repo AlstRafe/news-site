@@ -164,3 +164,58 @@ def cached_or_fetch(source: str, media_dir: Path, referer: str = "") -> Path:
         except (ImageUnavailable, HTTPError, URLError, OSError, TimeoutError, ValueError, HTTPException) as exc:
             _failures[key] = time.monotonic() + FAILURE_TTL_SECONDS
             raise ImageUnavailable(type(exc).__name__) from None
+
+
+# ---- 縮小版（一覧のサムネイル・記事の写真） ------------------------------------------------------
+#: 記事の元の写真は 1 枚 0.2〜0.8 MB あり、一覧 24 枚で 4 MB を超えていた（2026-12-09 計測）。
+#: 一覧は幅 480 px、記事は 1200 px の WebP に縮めて返す。作るのは最初の 1 回だけで、元画像の隣に置く。
+VARIANT_WIDTHS = {"s": 480, "m": 1200}
+VARIANT_QUALITY = 74
+#: 縮小は CPU を使うので同時に 2 枚まで（VM は 1/8 OCPU）。
+_resize_slots = threading.BoundedSemaphore(2)
+
+
+def variant_path(original: Path, size: str) -> Path:
+    return original.with_name(f"{original.stem}.w{VARIANT_WIDTHS[size]}.webp")
+
+
+def variant(original: Path, size: str) -> Path:
+    """``original`` を幅 VARIANT_WIDTHS[size] 以下に縮めた WebP。小さくならないとき・Pillow が無いとき・
+    GIF（動くことがある）は元のファイルを返す。"""
+    width = VARIANT_WIDTHS.get(size)
+    if width is None or original.suffix.lower() == ".gif":
+        return original
+    target = variant_path(original, size)
+    try:
+        if not target.is_file():
+            with _resize_slots, _lock_for(str(target)):
+                if not target.is_file() and not _make_variant(original, target, width):
+                    return original
+        return target if target.stat().st_size < original.stat().st_size else original
+    except OSError:
+        return original
+
+
+def _make_variant(original: Path, target: Path, width: int) -> bool:
+    try:
+        from PIL import Image, ImageOps
+    except ImportError:  # Pillow の無い PC でも画像はそのまま出る
+        return False
+    try:
+        with Image.open(original) as image:
+            image.draft("RGB", (width, width * 4))  # JPEG は縮小しながら読む（速く、メモリも少ない）
+            picture = ImageOps.exif_transpose(image)
+            if picture.mode not in ("RGB", "RGBA"):
+                picture = picture.convert("RGBA" if "transparency" in picture.info else "RGB")
+            picture.thumbnail((width, width * 4), Image.Resampling.LANCZOS)
+            fd, temporary = tempfile.mkstemp(prefix=".img-", dir=target.parent)
+            try:
+                with os.fdopen(fd, "wb") as handle:
+                    picture.save(handle, "WEBP", quality=VARIANT_QUALITY, method=4)
+                os.replace(temporary, target)
+            finally:
+                if os.path.exists(temporary):
+                    os.unlink(temporary)
+        return True
+    except (OSError, ValueError, Image.DecompressionBombError):
+        return False

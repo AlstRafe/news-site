@@ -136,3 +136,16 @@ def put(kind: str, key: str, value, ttl: int | None = None, max_entries: int = 5
     except (OSError, sqlite3.Error, TypeError, ValueError):
         # Caching is an optimization; provider results remain usable if SQLite is unavailable.
         return
+
+
+def expire(before: float, usage_before: float) -> int:
+    """``before`` より前に書いた翻訳・辞書のキャッシュと、``usage_before`` より前の利用量の記録を消す。"""
+    if not CACHE_PATH.exists():
+        return 0
+    try:
+        with closing(_connect()) as db, db:
+            removed = db.execute("DELETE FROM cache WHERE updated < ?", (before,)).rowcount
+            db.execute("DELETE FROM translation_usage WHERE created < ?", (usage_before,))
+        return removed
+    except (OSError, sqlite3.Error):
+        return 0

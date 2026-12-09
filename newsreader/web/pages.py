@@ -69,14 +69,16 @@ def load_article(record: dict) -> dict:
     return extract_article(article_file(record).read_bytes())
 
 
-def image_url(article_id: int, n: int, source: str) -> str:
-    return url_for("image", article_id=article_id, n=n, k=image_service.image_key(source)[:_KEY_CHARS])
+def image_url(article_id: int, n: int, source: str, size: str = "s") -> str:
+    """``size``: "s" 一覧のサムネイル（幅 480）、"m" 記事の写真（幅 1200）、"" 元の画像。"""
+    params = {"s": size} if size in image_service.VARIANT_WIDTHS else {}
+    return url_for("image", article_id=article_id, n=n, k=image_service.image_key(source)[:_KEY_CHARS], **params)
 
 
 def image_entries(article_id: int, article: dict) -> list[dict]:
     """Images the page may show: only those on the allowed hosts (as in v3), each via /img."""
     return [
-        {**image, "url": image_url(article_id, n, image["src"])}
+        {**image, "url": image_url(article_id, n, image["src"], "m")}
         for n, image in enumerate(article["images"][: image_service.MAX_IMAGE_COUNT])
         if image_service.allowed_image_url(image["src"])
     ]
@@ -157,7 +159,7 @@ def front_stories(db: Path) -> list[dict]:
     lead["thumb"] = ""
     for member in sorted(lead["members"], key=lambda m: m.get("id") != lead["lead_id"]):
         if image_service.allowed_image_url(member.get("thumb_src") or ""):
-            lead["thumb"] = image_url(member["id"], 0, member["thumb_src"])
+            lead["thumb"] = image_url(member["id"], 0, member["thumb_src"], "m")
             break
     return found
 
@@ -557,10 +559,11 @@ def image(article_id: int, n: int):
         current = image_service.image_key(source)[:_KEY_CHARS]
         if requested and requested != current:
             # The article was re-saved with a different image: send the browser to the new URL.
-            return redirect(image_url(article_id, n, source))
+            return redirect(image_url(article_id, n, source, request.args.get("s", "")))
         path = image_service.cached_or_fetch(
             source, image_service.media_dir_for(article_file(record)), referer=article.get("url", "")
         )
+        path = image_service.variant(path, request.args.get("s", ""))
     except (ReaderError, OSError, image_service.ImageUnavailable):
         response = current_app.make_response(("", 404))
         response.headers["Cache-Control"] = "no-store"

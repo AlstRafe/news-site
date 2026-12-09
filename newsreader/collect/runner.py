@@ -82,6 +82,17 @@ def update_library_index(library_root: Path) -> dict | None:
 OTHER_COLLECTOR_MINUTES = 90
 
 
+def expire_old(library_root: Path) -> dict:
+    """期限を過ぎた記事・保存・キャッシュを消す（library/retention.py）。失敗しても収集は止めない。"""
+    from newsreader.library import retention
+
+    try:
+        return retention.sweep(library_root, Path(library.DEFAULT_DB_PATH))
+    except Exception:
+        logging.getLogger("news_autofetch").exception("Expiring old data failed")
+        return {}
+
+
 def collected_elsewhere(library_root: Path) -> bool:
     """True when the installation that owns ``library_root`` (its instance/status.json beside the
     folder) collected into it successfully within the last OTHER_COLLECTOR_MINUTES: this copy's
@@ -147,6 +158,7 @@ def main() -> int:
             db_path=library.DEFAULT_DB_PATH,
         )
         log.info("Standalone scheduled collection complete: %s", totals)
+        expired = expire_old(library_root)
         status.update(
             "collector",
             {
@@ -157,10 +169,15 @@ def main() -> int:
                 "seconds": round(time.perf_counter() - started, 1),
                 "sites": report,
                 "library_root": str(library_root),
+                "expired": expired,
             },
             path=status_path(),
         )
         update_library_index(library_root)
+        if expired.get("articles"):
+            from newsreader.library import retention
+
+            retention.compact(Path(library.DEFAULT_DB_PATH))
         from newsreader.library import pipeline  # imported late: translation/keyring only when needed
 
         pipeline.refresh_stories(library.DEFAULT_DB_PATH, status_path())
