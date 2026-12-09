@@ -94,7 +94,7 @@ class NoParsingNoNetworkTests(WebTestCase):
         self.assertEqual(page.status_code, 200)
         html = page.get_data(as_text=True)
         self.assertIn("First CNA paragraph.", html)
-        self.assertRegex(html, rf'<img src="/img/{self.cna}/0\?k=[0-9a-f]{{12}}"')
+        self.assertRegex(html, rf'<img src="/img/{self.cna}/0\?k=[0-9a-f]{{12}}&amp;s=m"')
 
     def test_row_without_body_falls_back_to_parsing_once(self):
         with index.connect(self.db) as db:
@@ -310,7 +310,7 @@ class _FakeResponse(io.BytesIO):
 class ImageTests(WebTestCase):
     def image_url(self):
         html = self.client.get(f"/a/{self.cna}", headers=H).get_data(as_text=True)
-        return re.search(rf'src="(/img/{self.cna}/0\?k=[0-9a-f]+)"', html).group(1)
+        return re.search(rf'src="(/img/{self.cna}/0\?k=[0-9a-f]+)(?:&amp;s=m)?"', html).group(1)
 
     def test_first_request_downloads_once_then_serves_from_disk_forever(self):
         calls = []

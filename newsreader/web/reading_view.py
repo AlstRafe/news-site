@@ -6,9 +6,12 @@ this PC's lists."""
 
 from __future__ import annotations
 
+import math
+from datetime import UTC, datetime
+
 from flask import abort, current_app, jsonify, render_template, request, url_for
 
-from newsreader.library import index, reading
+from newsreader.library import index, reading, retention
 from newsreader.services import images as image_service
 from newsreader.services.translation import TARGETS
 from newsreader.web import public
@@ -93,13 +96,28 @@ def article_cards():
     return response
 
 
+def _days_left(saved_at: str, days: int) -> int | None:
+    """保存が消えるまでの日数（端数は切り上げ、最小 1）。期限なしなら None。"""
+    if not days:
+        return None
+    try:
+        moment = datetime.strptime(saved_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+    except ValueError:
+        return None
+    left = days * 86400 - (datetime.now(UTC) - moment).total_seconds()
+    return max(1, math.ceil(left / 86400))
+
+
 @routes.get("/saved", "saved_page")
 def saved_page():
     if public.is_visitor():  # their list is in their browser: the page fills itself (app.js)
-        response = current_app.make_response(render_template("saved.html", items=[], local=True))
+        response = current_app.make_response(
+            render_template("saved.html", items=[], local=True, keep_days=retention.keep_days())
+        )
         response.headers["Cache-Control"] = "no-cache"
         return response
     items = []
+    saved_days = retention.saved_days()
     for mark in reading.saved(reader_db()):
         record = index.find_by_file(db_path(), mark["source"], mark["filename"])
         if record is None:  # the file is gone: still listed, without a link
@@ -110,6 +128,7 @@ def saved_page():
             {
                 **record,
                 "saved_at": mark["saved_at"],
+                "left": _days_left(mark["saved_at"], saved_days),
                 "read": mark["read"],
                 "thumb": image_url(record["id"], 0, thumb) if image_service.allowed_image_url(thumb) else "",
             }
@@ -118,7 +137,9 @@ def saved_page():
 
     for item, ja in zip(items, translation.cached_titles([i.get("title") or "" for i in items], page_target())):
         item["ja"] = ja
-    response = current_app.make_response(render_template("saved.html", items=items))
+    response = current_app.make_response(
+        render_template("saved.html", items=items, keep_days=retention.keep_days(), saved_days=saved_days)
+    )
     response.headers["Cache-Control"] = "no-cache"
     return response
 

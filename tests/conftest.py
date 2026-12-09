@@ -6,6 +6,7 @@ fixture points all of them at a temporary directory before any test runs, and th
 test-suite-level check at the end proves nothing was created in the project's instance/.
 """
 
+import os
 import shutil
 import sys
 import tempfile
@@ -15,6 +16,9 @@ import pytest
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
+# 試験用の記事は日付が古い（2026-10 など）ので、保存期限（library/retention.py）では消さない。
+# 期限そのものは tests/test_retention.py が日数を指定して確かめる。
+os.environ["NEWS_KEEP_DAYS"] = "0"
 
 
 @pytest.fixture(scope="session", autouse=True)
