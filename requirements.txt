@@ -1,9 +1,9 @@
-Flask>=3.1,<4
-beautifulsoup4>=4.12,<5
-keyring>=25,<27
-truststore>=0.10,<1
-waitress>=3.0,<4
+Flask>=3.1.3,<4
+beautifulsoup4>=4.15,<5
+keyring>=25.7,<27
+truststore>=0.10.5,<1
+waitress>=3.0.2,<4
 phonemizer-fork>=3.3.2,<4
 espeakng-loader>=0.2.4,<1
-janome>=0.5,<0.6
-Pillow>=11,<14
+janome>=0.5.3,<0.6
+Pillow>=13,<14

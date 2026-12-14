@@ -181,7 +181,7 @@ def _post(path: str, body: dict) -> dict:
             if exc.code in messages
             else i18n.text("中継先がエラーを返しました（HTTP {code}）。", code=exc.code)
         ) from None
-    except (OSError, http.client.HTTPException, ValueError):
+    except OSError, http.client.HTTPException, ValueError:
         raise RelayError(
             "翻訳の中継先に接続できませんでした。配布元の NewsBridge が起動しているか確認してください。"
         ) from None

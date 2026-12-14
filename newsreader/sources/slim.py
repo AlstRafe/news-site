@@ -65,6 +65,6 @@ def slim_if_equivalent(html: bytes, extracted: dict | None = None) -> tuple[byte
         slim = slim_html(html)
         if len(slim) >= len(html) or extract_article(slim) != before:
             return html, False
-    except (ReaderError, ValueError, RecursionError):
+    except ReaderError, ValueError, RecursionError:
         return html, False
     return slim, True

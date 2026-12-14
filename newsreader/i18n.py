@@ -46,7 +46,7 @@ def table(lang: str) -> dict:
     if lang not in _tables:
         try:
             loaded = json.loads((LOCALE_DIR / f"{lang}.json").read_text(encoding="utf-8")) if lang != DEFAULT else {}
-        except (OSError, ValueError):
+        except OSError, ValueError:
             loaded = {}
         _tables[lang] = {"pages": loaded.get("pages", {}), "scripts": loaded.get("scripts", {})}
     return _tables[lang]

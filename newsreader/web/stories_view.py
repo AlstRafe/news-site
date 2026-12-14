@@ -31,7 +31,7 @@ def timeline_chart(story: dict) -> dict | None:
     for member in story["members"]:
         try:
             dated.append((member, datetime.strptime(member["published"], "%Y-%m-%dT%H:%M:%SZ")))
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
     if len({m["source"] for m, _ in dated}) < 2:
         return None

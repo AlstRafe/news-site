@@ -593,7 +593,7 @@ def _moment(stamp: str):
 
     try:
         return datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ")
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 

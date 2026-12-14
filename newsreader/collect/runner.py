@@ -28,7 +28,7 @@ def get_library_root() -> Path:
     try:
         settings = json.loads(COLLECTOR_SETTINGS.read_text(encoding="utf-8"))
         configured = settings.get("library_root", "") if isinstance(settings, dict) else ""
-    except (OSError, ValueError, TypeError):
+    except OSError, ValueError, TypeError:
         configured = ""
     # The collector takes its library root from collector.json (written by launcher.py), not
     # from HTML_DIRECTORY (which only the web app reads); then the settings-page folder.
@@ -54,7 +54,7 @@ def acquire_process_lock():
             import fcntl
 
             fcntl.flock(lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except (ImportError, OSError):
+    except ImportError, OSError:
         lock_file.close()
         return None
     return lock_file

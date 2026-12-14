@@ -114,7 +114,7 @@ def _local(iso_utc: str) -> datetime | None:
     """A stored UTC timestamp in the server's own timezone (no hard-coded zone)."""
     try:
         return datetime.strptime(iso_utc, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).astimezone()
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return None
 
 
@@ -130,7 +130,7 @@ def lag_filter(iso_utc: str, first_iso: str) -> str:
     try:
         moment = datetime.strptime(iso_utc, "%Y-%m-%dT%H:%M:%SZ")
         first = datetime.strptime(first_iso, "%Y-%m-%dT%H:%M:%SZ")
-    except (ValueError, TypeError):
+    except ValueError, TypeError:
         return ""
     minutes = int((moment - first).total_seconds() // 60)
     return "+" + i18n.minutes(minutes) if minutes >= 1 else ""

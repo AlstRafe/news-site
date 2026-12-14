@@ -66,7 +66,7 @@ def hosted() -> dict:
     """Where another server serves News Site (``{"url": ..., "port": ...}``), or {}."""
     try:
         value = json.loads(HOSTED_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return {}
     return value if isinstance(value, dict) else {}
 

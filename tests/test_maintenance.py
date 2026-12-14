@@ -119,7 +119,7 @@ class SlimTests(MaintenanceTestCase):
         outside.write_bytes(FAT)
         try:
             (self.root / "BBC" / "link.html").symlink_to(outside)
-        except (OSError, NotImplementedError):
+        except OSError, NotImplementedError:
             self.skipTest("symlinks not available")
         maintenance.slim(self.root, apply=True, backup=self.backup)
         self.assertEqual(outside.read_bytes(), FAT)
@@ -134,7 +134,7 @@ class SlimTests(MaintenanceTestCase):
         link = self.tmp / "lib-link"
         try:
             link.symlink_to(self.root, target_is_directory=True)
-        except (OSError, NotImplementedError):
+        except OSError, NotImplementedError:
             self.skipTest("symlinks not available")
         self.assertEqual(maintenance.main(["slim", "--apply", "--root", str(link)]), 2)
         self.assertEqual((self.root / "BBC" / "fat.html").read_bytes(), FAT)
@@ -162,7 +162,7 @@ class PruneTests(MaintenanceTestCase):
         (target / "keep.txt").write_text("x")
         try:
             (self.root / "BBC" / "other_files").symlink_to(target, target_is_directory=True)
-        except (OSError, NotImplementedError):
+        except OSError, NotImplementedError:
             self.skipTest("symlinks not available")
         maintenance.prune(self.root, apply=True, backup=None, delete=True)
         self.assertTrue((target / "keep.txt").exists())

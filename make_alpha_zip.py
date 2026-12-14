@@ -57,7 +57,7 @@ README = """NewsBridge テスト版（{version}）
 ■ 動かし方（Windows）
 1. この ZIP を好きな場所に展開する（「すべて展開」。ZIP の中から直接は起動できません）。
 2. 展開したフォルダーの start_windows.bat をダブルクリック。
-   Python 3.10 以上が無い PC では、公式の Python を自動でダウンロードして入れます（このユーザーだけ、検証付き）。
+   Python 3.15 以上が無い PC では、公式の Python を自動でダウンロードして入れます（このユーザーだけ、検証付き）。
    初回は部品の準備に数分かかります。インターネット接続が必要です。
 3. ブラウザーが開きます（http://127.0.0.1:{port}/ ）。このPCの中だけで動き、ほかの機器からは見えません。
 {token_step}
@@ -81,7 +81,7 @@ def library_root() -> Path:
         configured = json.loads((PROJECT_ROOT / "instance" / "collector.json").read_text(encoding="utf-8")).get(
             "library_root", ""
         )
-    except (OSError, ValueError, TypeError, AttributeError):
+    except OSError, ValueError, TypeError, AttributeError:
         configured = ""
     return Path(configured) if configured else PROJECT_ROOT / "articles"
 
@@ -166,7 +166,7 @@ def default_relay_url() -> str:
     try:
         web = json.loads((PROJECT_ROOT / "instance" / "status.json").read_text(encoding="utf-8"))["web"]
         urls = [str(web["url"])] + [str(u) for u in web.get("also") or []]
-    except (OSError, ValueError, TypeError, KeyError, AttributeError):
+    except OSError, ValueError, TypeError, KeyError, AttributeError:
         return ""
     for url in urls:
         try:
