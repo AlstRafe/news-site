@@ -255,7 +255,7 @@ class IncrementalSyncTests(IndexTestCase):
         try:
             (self.root / "Linked").symlink_to(self.root / "BBC", target_is_directory=True)
             (self.root / "BBC" / "link.html").symlink_to(self.root / "BBC" / "a.html")
-        except (OSError, NotImplementedError):
+        except OSError, NotImplementedError:
             pass  # symlinks may need privileges on Windows; the asset-folder part still runs
         found = index.scan_library(self.root)
         self.assertEqual(sorted(found), sorted(FIXTURES))

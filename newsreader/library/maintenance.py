@@ -160,12 +160,12 @@ def slim(root: Path, *, apply: bool, backup: Path | None, limit: int = 0) -> Out
         try:
             raw = path.read_bytes()
             article = extract_article(raw)
-        except (OSError, ReaderError):
+        except OSError, ReaderError:
             continue  # unreadable or not an article: never touched
         try:
             small = slim_html(raw)
             equal = len(small) < len(raw) and extract_article(small) == article
-        except (ReaderError, ValueError, RecursionError):
+        except ReaderError, ValueError, RecursionError:
             small, equal = raw, False
         if not equal:
             same += 1

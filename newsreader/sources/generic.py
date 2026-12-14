@@ -43,7 +43,7 @@ def _json_ld_body(soup: BeautifulSoup) -> list[str]:
     for script in soup.select('script[type="application/ld+json"]'):
         try:
             data = json.loads(script.string or "")
-        except (ValueError, TypeError):
+        except ValueError, TypeError:
             continue
         stack = data if isinstance(data, list) else [data]
         while stack:

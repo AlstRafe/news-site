@@ -47,7 +47,7 @@ def read(path: Path | None = None) -> dict:
         data = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(data, dict):
             data = {}
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return cached[1] if cached else {}  # half-written or corrupt: keep the last good view
     with _cache_lock:
         _cache[key] = (mtime, data)
@@ -61,7 +61,7 @@ def update(section: str, values: dict, path: Path | None = None) -> dict:
         current = json.loads(path.read_text(encoding="utf-8"))
         if not isinstance(current, dict):
             current = {}
-    except (OSError, ValueError):
+    except OSError, ValueError:
         current = {}
     previous = current.get(section)
     merged = {**(previous if isinstance(previous, dict) else {}), **values}
@@ -91,7 +91,7 @@ def update(section: str, values: dict, path: Path | None = None) -> dict:
 def minutes_since(iso_utc: str) -> int | None:
     try:
         moment = datetime.strptime(iso_utc, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
     return max(0, int((datetime.now(UTC) - moment).total_seconds() // 60))
 

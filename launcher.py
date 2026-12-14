@@ -21,8 +21,8 @@ from xml.etree import ElementTree
 
 APP_CONFIG = {
     "name": "NewsHtmlReader",
-    "minimum_python": (3, 10),
-    "bootstrap_python": "3.13.16",
+    "minimum_python": (3, 15),
+    "bootstrap_python": "3.15.3",
     "default_bind_host": "127.0.0.1",
     "port_range": (5000, 5100),
     "pip_timeout_seconds": 10,
@@ -67,7 +67,7 @@ CREATE_NO_WINDOW = 0x08000000
 def read_settings() -> dict[str, object]:
     try:
         settings = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
+    except OSError, ValueError, TypeError:
         return {}
     return settings if isinstance(settings, dict) else {}
 
@@ -87,14 +87,14 @@ def apply_preset() -> bool:
     page are kept). Returns whether this copy is a preset build (then no first-run questions)."""
     try:
         preset = json.loads(PRESET_SETTINGS_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
+    except OSError, ValueError, TypeError:
         return False
     if not isinstance(preset, dict):
         return False
     preset_id = str(preset.get("preset_id", ""))
     try:
         applied = json.loads(PRESET_RECORD_PATH.read_text(encoding="utf-8")).get("preset_id")
-    except (OSError, ValueError, TypeError, AttributeError):
+    except OSError, ValueError, TypeError, AttributeError:
         applied = None
     if applied != preset_id:
         values = {key: value for key, value in preset.items() if key in PRESET_KEYS}
@@ -161,7 +161,7 @@ def detect_tailscale() -> tuple[str | None, str | None]:
         host = next((item for item in addresses if is_tailscale_ip(item)), None)
         dns_name = str(self_status.get("DNSName", "")).rstrip(".") or None
         return host, dns_name
-    except (OSError, subprocess.SubprocessError, ValueError, TypeError):
+    except OSError, subprocess.SubprocessError, ValueError, TypeError:
         return None, None
 
 
@@ -280,7 +280,7 @@ def find_runtime_python() -> Path:
     for candidate in (project_runtime, local_runtime, *repairs):
         if candidate.is_file():
             version_probe = subprocess.run(
-                [str(candidate), "-c", "import sys; raise SystemExit(sys.version_info < (3, 10))"],
+                [str(candidate), "-c", "import sys; raise SystemExit(sys.version_info < (3, 15))"],
                 capture_output=True,
             )
             pip_probe = subprocess.run([str(candidate), "-m", "pip", "--version"], capture_output=True)
@@ -405,7 +405,7 @@ def ensure_hourly_collector_task(runtime_python: Path, library_root: Path) -> bo
     }
     try:
         previous = json.loads(TASK_REGISTRATION_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
+    except OSError, ValueError, TypeError:
         previous = {}
     query = subprocess.run(
         [scheduler, "/Query", "/TN", task_name],
@@ -522,7 +522,7 @@ def ensure_logon_task(runtime_python: Path, enabled: bool) -> bool:
         return False
     try:
         previous = json.loads(LOGON_REGISTRATION_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
+    except OSError, ValueError, TypeError:
         previous = {}
     if not isinstance(previous, dict):  # a damaged record: as if none
         previous = {}
@@ -746,7 +746,7 @@ def hosted_url() -> str:
     """Where another server (the Home Page project's) serves this copy, when it answers now; else ""."""
     try:
         hosted = json.loads(HOSTED_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return ""
     url, port = (hosted.get("url"), hosted.get("port")) if isinstance(hosted, dict) else (None, None)
     if not isinstance(url, str) or not url or not isinstance(port, int):
@@ -762,7 +762,7 @@ def main(argv: list[str] | None = None) -> int:
     argv = sys.argv[1:] if argv is None else argv
     background = "--background" in argv  # started by the logon task: no window, no browser, no questions
     if not is_supported_python():
-        print(f"Python 3.10 or newer is required; found {platform.python_version()}.", file=sys.stderr)
+        print(f"Python 3.15 or newer is required; found {platform.python_version()}.", file=sys.stderr)
         return 1
     preset_build = apply_preset()
     settings = read_settings()

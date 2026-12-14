@@ -57,7 +57,7 @@ def configured_library_dir() -> str:
 
     try:
         value = json.loads(SETTINGS_PATH.read_text(encoding="utf-8")).get("library_dir", "")
-    except (OSError, ValueError, TypeError, AttributeError):
+    except OSError, ValueError, TypeError, AttributeError:
         return ""
     return value.strip() if isinstance(value, str) else ""
 
@@ -104,5 +104,5 @@ def same_path(a: Path | str, b: Path | str) -> bool:
         return os.path.normcase(str(Path(a).expanduser().resolve())) == os.path.normcase(
             str(Path(b).expanduser().resolve())
         )
-    except (OSError, RuntimeError):
+    except OSError, RuntimeError:
         return False

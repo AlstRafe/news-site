@@ -72,7 +72,7 @@ def _title_preview(path: Path) -> str:
         if meta and meta.get("content"):
             return str(meta["content"]).strip()
         return soup.title.get_text(" ", strip=True) if soup.title else ""
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return ""
 
 
@@ -103,7 +103,7 @@ def validate_directory(directory: str | Path) -> Path:
         raise ReaderError("ディレクトリのパスを入力してください。")
     try:
         path = Path(text).expanduser().resolve(strict=True)
-    except (OSError, RuntimeError):
+    except OSError, RuntimeError:
         raise ReaderError("指定したディレクトリが見つかりません。") from None
     if not path.is_dir():
         raise ReaderError("指定したパスはディレクトリではありません。")

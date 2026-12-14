@@ -57,7 +57,7 @@ class SkipMemory:
                 self.entries = {
                     str(url): float(at) for url, at in data.items() if self.now - float(at) < SKIP_REMEMBER_SECONDS
                 }
-            except (OSError, ValueError, TypeError, AttributeError):
+            except OSError, ValueError, TypeError, AttributeError:
                 self.entries = {}
 
     def __contains__(self, url: str) -> bool:

@@ -75,7 +75,7 @@ def record_translation_usage(provider: str, target: str, source_chars: int, mete
                     now,
                 ),
             )
-    except (OSError, sqlite3.Error):
+    except OSError, sqlite3.Error:
         # Usage reporting must never turn a successful translation into an error.
         return
 
@@ -90,7 +90,7 @@ def monthly_translation_usage() -> dict:
                 "SELECT provider, SUM(source_chars), SUM(metered_chars), COUNT(*) FROM translation_usage WHERE created >= ? GROUP BY provider",
                 (start,),
             ).fetchall()
-    except (OSError, sqlite3.Error):
+    except OSError, sqlite3.Error:
         rows = []
     totals = {"azure": {"source_chars": 0, "metered_chars": 0, "requests": 0}}
     for provider, source, metered, requests in rows:
@@ -115,7 +115,7 @@ def get(kind: str, key: str):
                 db.execute("DELETE FROM cache WHERE kind=? AND cache_key=?", (kind, key))
                 return None
             return json.loads(row[0])
-    except (OSError, sqlite3.Error, ValueError, TypeError):
+    except OSError, sqlite3.Error, ValueError, TypeError:
         return None
 
 
@@ -133,7 +133,7 @@ def put(kind: str, key: str, value, ttl: int | None = None, max_entries: int = 5
                 "DELETE FROM cache WHERE rowid IN (SELECT rowid FROM cache WHERE kind=? ORDER BY updated DESC LIMIT -1 OFFSET ?)",
                 (kind, max_entries),
             )
-    except (OSError, sqlite3.Error, TypeError, ValueError):
+    except OSError, sqlite3.Error, TypeError, ValueError:
         # Caching is an optimization; provider results remain usable if SQLite is unavailable.
         return
 
@@ -147,5 +147,5 @@ def expire(before: float, usage_before: float) -> int:
             removed = db.execute("DELETE FROM cache WHERE updated < ?", (before,)).rowcount
             db.execute("DELETE FROM translation_usage WHERE created < ?", (usage_before,))
         return removed
-    except (OSError, sqlite3.Error):
+    except OSError, sqlite3.Error:
         return 0

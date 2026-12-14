@@ -108,7 +108,7 @@ def query_in_english(query: str) -> str:
         if not translation.provider_ready():
             return ""
         return translation.translate_titles_to_english([query])[0].strip()
-    except (translation.TranslationError, SecretStoreError):
+    except translation.TranslationError, SecretStoreError:
         return ""
 
 
@@ -564,7 +564,7 @@ def image(article_id: int, n: int):
             source, image_service.media_dir_for(article_file(record)), referer=article.get("url", "")
         )
         path = image_service.variant(path, request.args.get("s", ""))
-    except (ReaderError, OSError, image_service.ImageUnavailable):
+    except ReaderError, OSError, image_service.ImageUnavailable:
         response = current_app.make_response(("", 404))
         response.headers["Cache-Control"] = "no-store"
         return response
@@ -598,7 +598,7 @@ def legacy_article_image():
         ):
             abort(404)
         return send_file(image_path, conditional=True)
-    except (ReaderError, OSError, ValueError):
+    except ReaderError, OSError, ValueError:
         abort(404)
 
 

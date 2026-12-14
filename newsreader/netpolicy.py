@@ -29,7 +29,7 @@ def lan_address() -> str | None:
         with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as probe:
             probe.connect(("192.0.2.1", 9))  # no packet is sent: this only asks the routing table
             address = ipaddress.ip_address(probe.getsockname()[0])
-    except (OSError, ValueError):
+    except OSError, ValueError:
         return None
     if address.is_private and not address.is_loopback and address not in TAILSCALE:
         return str(address)
@@ -69,7 +69,7 @@ def tailscale_address() -> str | None:
             found = next((ours(line.strip()) for line in output.splitlines() if ours(line.strip())), None)
             if found:
                 return found
-        except (OSError, subprocess.SubprocessError):
+        except OSError, subprocess.SubprocessError:
             pass
     try:
         for result in socket.getaddrinfo(socket.gethostname(), None, socket.AF_INET):

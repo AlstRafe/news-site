@@ -249,7 +249,7 @@ def decode_content(blob: bytes, row) -> dict | None:
             "images": data["images"],
             "published": row["published"],
         }
-    except (zlib.error, ValueError, KeyError, TypeError, UnicodeDecodeError):
+    except zlib.error, ValueError, KeyError, TypeError, UnicodeDecodeError:
         return None
 
 

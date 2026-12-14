@@ -40,7 +40,7 @@ def stored() -> dict:
     """settings.json as saved; {} when it is missing, unreadable or not an object."""
     try:
         value = json.loads(SETTINGS_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError, TypeError):
+    except OSError, ValueError, TypeError:
         return {}
     return value if isinstance(value, dict) else {}
 

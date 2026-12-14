@@ -75,7 +75,7 @@ class LibraryDirTests(unittest.TestCase):
         link = self.tmp / "link"
         try:
             link.symlink_to(self.library, target_is_directory=True)
-        except (OSError, NotImplementedError):
+        except OSError, NotImplementedError:
             return
         with self.assertRaises(ValueError):
             settings.validate_library_dir(str(link))

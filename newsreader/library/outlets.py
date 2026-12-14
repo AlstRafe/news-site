@@ -23,7 +23,7 @@ SCOOPS_SHOWN = 3
 def _parse(stamp: str) -> datetime | None:
     try:
         return datetime.strptime(stamp, _FORMAT)
-    except (TypeError, ValueError):
+    except TypeError, ValueError:
         return None
 
 

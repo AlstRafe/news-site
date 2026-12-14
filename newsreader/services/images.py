@@ -217,5 +217,5 @@ def _make_variant(original: Path, target: Path, width: int) -> bool:
                 if os.path.exists(temporary):
                     os.unlink(temporary)
         return True
-    except (OSError, ValueError, Image.DecompressionBombError):
+    except OSError, ValueError, Image.DecompressionBombError:
         return False

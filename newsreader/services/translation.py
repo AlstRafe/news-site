@@ -180,7 +180,7 @@ def _azure_code(exc: urllib.error.HTTPError) -> int | None:
     try:
         error = json.loads(exc.read(4096)).get("error")
         code = error.get("code") if isinstance(error, dict) else None
-    except (OSError, ValueError, AttributeError):
+    except OSError, ValueError, AttributeError:
         return None
     return code if isinstance(code, int) and not isinstance(code, bool) else None
 
@@ -217,7 +217,7 @@ def _post_json(url: str, headers: dict[str, str], data: bytes, provider: str) ->
             if code:
                 message = i18n.text(message) + i18n.text("（Azure のエラー番号 {code}）", code=code)
         raise TranslationError(message) from None
-    except (OSError, http.client.HTTPException, json.JSONDecodeError, UnicodeDecodeError):
+    except OSError, http.client.HTTPException, json.JSONDecodeError, UnicodeDecodeError:
         raise TranslationError(
             "翻訳サービスに接続できませんでした。ネットワークとAPI設定を確認してください。"
         ) from None
