@@ -1,6 +1,33 @@
 {
   "changes": [
     {
+      "day": "2026-12-15",
+      "kind": "better",
+      "pr": [29],
+      "ja": "言語メニューの言語名から括弧書きを外しました（English・中文）。",
+      "ko": "언어 메뉴의 영어와 중국어 이름에서 괄호 부분을 없앴습니다.",
+      "en-GB": "The language menu no longer puts brackets after the English and Chinese names.",
+      "zh-TW": "語言選單的語言名稱不再加括號：English、中文。"
+    },
+    {
+      "day": "2026-12-15",
+      "kind": "fix",
+      "pr": [29],
+      "ja": "サイト一覧の NewsBridge のカードには、読んでいる言語の見出しだけを出すようにしました（訳がまだの見出しは出しません）。",
+      "ko": "사이트 목록의 NewsBridge 카드에는 읽고 있는 언어로 된 제목만 표시합니다(아직 번역되지 않은 제목은 표시하지 않습니다).",
+      "en-GB": "The NewsBridge card on the site list now shows only headlines in the language you're reading in, not ones still waiting for a translation.",
+      "zh-TW": "網站列表上的 NewsBridge 卡片現在只顯示你目前語言的標題（尚未翻譯的標題不顯示）。"
+    },
+    {
+      "day": "2026-12-15",
+      "kind": "fix",
+      "pr": [29],
+      "ja": "中国語の画面に残っていた日本語の中黒「・」を、中国語の区切りに直しました。",
+      "ko": "중국어 화면에 남아 있던 일본어 가운뎃점을 중국어 구분 기호로 고쳤습니다.",
+      "en-GB": "Japanese-style middle dots left on the Chinese pages are now Chinese punctuation.",
+      "zh-TW": "中文畫面中殘留的日文中點已改為中文標點。"
+    },
+    {
       "day": "2026-12-09",
       "kind": "better",
       "pr": [26],
@@ -183,10 +210,10 @@
     {
       "day": "2026-10-27",
       "kind": "new",
-      "ja": "韓国語・英語（英国）・中国語（台湾）でも表示できるようにしました。翻訳先の言語も、表示している言語に合わせます。",
-      "ko": "한국어·영어(영국)·중국어(대만)로도 표시할 수 있습니다. 번역할 언어도 보고 있는 언어에 맞춥니다.",
-      "en-GB": "NewsBridge is now in Korean, English (UK) and Chinese (Taiwan) too, and articles are translated into the language you are reading in.",
-      "zh-TW": "NewsBridge 也提供韓文、英文（英國）與中文（台灣），翻譯的目標語言也會配合目前的顯示語言。"
+      "ja": "韓国語・英語・中国語でも表示できるようにしました。翻訳先の言語も、表示している言語に合わせます。",
+      "ko": "한국어·영어·중국어로도 표시할 수 있습니다. 번역할 언어도 보고 있는 언어에 맞춥니다.",
+      "en-GB": "NewsBridge is now in Korean, English and Chinese too, and articles are translated into the language you are reading in.",
+      "zh-TW": "NewsBridge 也提供韓文、英文與中文，翻譯的目標語言也會配合目前的顯示語言。"
     }
   ]
 }

@@ -31,6 +31,17 @@ from newsreader import i18n
 
 JP = re.compile(r"[぀-ヿ㐀-鿿]")
 KANA = re.compile(r"[ぁ-ゖァ-ヺ]")
+_HAN = re.compile(r"[㐀-鿿]")
+
+
+def _in_big5(char: str) -> bool:
+    try:
+        char.encode("cp950")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 HOLE = re.compile(r"\{(\w+)\}")
 OTHERS = ("ko", "en-GB", "zh-TW")
 #: Python files whose messages reach a page or a script (errors shown as they are).
@@ -209,13 +220,16 @@ class TranslationTests(unittest.TestCase):
                 self.assertEqual(gaps, {"pages": [], "scripts": []}, f"no translation in {lang}")
 
     def test_the_translations_keep_their_placeholders_and_have_no_kana(self):
+        # No Japanese middle dot either, and Traditional Chinese has only Big5 kanji (no Simplified or Japanese forms).
         for lang in OTHERS:
             for part, texts in i18n.table(lang).items():
                 for ja, said in texts.items():
                     for form in _forms(said):
                         with self.subTest(lang=lang, part=part, text=ja):
                             self.assertTrue(form.strip() or not ja.strip(), "empty")
-                            self.assertFalse(KANA.search(form), f"kana left in {form!r}")
+                            self.assertFalse(KANA.search(form) or "・" in form, f"Japanese left in {form!r}")
+                            if lang == "zh-TW":
+                                self.assertEqual([c for c in form if _HAN.match(c) and not _in_big5(c)], [], form)
                             self.assertEqual(sorted(set(HOLE.findall(form))), sorted(set(HOLE.findall(ja))), form)
 
     def test_no_translation_is_kept_for_a_text_no_longer_used(self):
@@ -345,7 +359,7 @@ class PageTests(StoryTestCase):
         page = self.client.get("/", headers={**H, "Accept-Language": "en-US,en;q=0.8"}).get_data(as_text=True)
         self.assertIn('<html lang="en-GB">', page)
         self.assertIn('<meta property="og:locale" content="en_GB">', page)
-        self.assertIn('aria-current="true">English (UK)</a>', page)
+        self.assertIn('aria-current="true">English</a>', page)
         self.assertNotIn("/i18n/", self.client.get("/", headers=H).get_data(as_text=True))  # Japanese needs no texts
 
     def test_the_scripts_texts(self):

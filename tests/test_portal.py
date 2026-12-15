@@ -206,10 +206,11 @@ class HostingTests(Library):
         self.assertEqual((made["name"], made["disallow"], made["legacy"]), ("NewsBridge", ("/api/",), ("/relay/",)))
         now = made["preview"]()
         self.assertEqual(now["title"], "新着記事")  # no 読み比べ groups in this library yet
-        self.assertEqual(now["items"][0][1], f"/a/{self.article}")
+        self.assertEqual(now["items"], [])  # the BBC headline is not in Japanese (and not translated yet)
+        self.assertEqual(made["preview"]("en-GB")["items"], [("Heavy snow closes Alpine passes", f"/a/{self.article}")])
         self.assertIsInstance(made["version"](), str)
 
-    def test_the_front_pages_preview_puts_translated_headlines_first(self):
+    def test_the_front_pages_preview_shows_only_headlines_in_the_language(self):
         stories = [{"lead_title": f"Headline {n}", "key": f"s{n}"} for n in range(1, 6)]
         kept = {"Headline 2": "見出し2", "Headline 4": "見出し4"}
         with (
@@ -221,9 +222,7 @@ class HostingTests(Library):
         ):
             now = hosting.news_now(self.app)
         self.assertEqual(now["title"], "各社が伝えた話題")
-        self.assertEqual(
-            now["items"], [("見出し2", "/stories/s2"), ("見出し4", "/stories/s4"), ("Headline 1", "/stories/s1")]
-        )
+        self.assertEqual(now["items"], [("見出し2", "/stories/s2"), ("見出し4", "/stories/s4")])
 
     def test_the_host_takes_over_the_start_at_logon(self):
         from newsreader.services import settings
