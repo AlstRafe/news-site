@@ -104,9 +104,9 @@ def _remove_logon_task() -> None:
 
 
 def news_now(news_app, lang: str = i18n.DEFAULT) -> dict:
-    """The latest stories several outlets carried (or the newest articles), in the visitor's language
-    where the headline was translated already (or is in it), and when the collector last ran; paths
-    are under the site."""
+    """The latest stories several outlets carried (or the newest articles) whose headline is in the visitor's
+    language (translated already, or written in it), and when the collector last ran; paths are under the
+    site."""
     from flask import g
 
     from newsreader.library import index, status
@@ -134,7 +134,9 @@ def news_now(news_app, lang: str = i18n.DEFAULT) -> dict:
         badge = status.badge(status_data(), collects=collects_hourly())
         title = i18n.text("各社が伝えた話題" if stories else "新着記事")
     readable = lambda row, said: bool(said) or LANG_TARGETS.get(branding.source_language(row[2]), "") == target
-    shown = sorted(zip(rows, kept), key=lambda pair: not readable(*pair))[:PREVIEW]  # stable: newest first within each
+    # Only headlines in the visitor's language: an untranslated one would mix another language into the list
+    # (the host then shows the site's shortcuts instead).
+    shown = [pair for pair in zip(rows, kept) if readable(*pair)][:PREVIEW]
     return {
         "title": title,
         "note": badge["label"] if badge.get("tone") != "idle" else "",

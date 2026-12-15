@@ -28,7 +28,7 @@ from markupsafe import Markup, escape
 LANGS = ("ja", "ko", "en-GB", "zh-TW")
 DEFAULT = "ja"
 #: Each language in its own words (the menu).
-NAMES = {"ja": "日本語", "ko": "한국어", "en-GB": "English (UK)", "zh-TW": "中文（台灣）"}
+NAMES = {"ja": "日本語", "ko": "한국어", "en-GB": "English", "zh-TW": "中文"}
 #: og:locale
 LOCALES = {"ja": "ja_JP", "ko": "ko_KR", "en-GB": "en_GB", "zh-TW": "zh_TW"}
 #: The translation target (services.translation.TARGETS) that reads as the page's language.
