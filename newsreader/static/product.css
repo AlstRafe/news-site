@@ -3885,3 +3885,135 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
   margin: 0 0 0.5rem;
   font-size: 0.8125rem;
 }
+
+/* 要点（本文から抜き出し）and 前の記事との違い, above the article's text */
+.digest-box {
+  margin: 1.5rem 0;
+  padding: 1.25rem var(--gutter);
+  background: var(--alt);
+}
+.summary-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.digest-box h2 {
+  margin: 0;
+  font-size: 1.0625rem;
+}
+.summary-list {
+  margin: 0.75rem 0 0.5rem;
+  padding-left: 1.25rem;
+  line-height: 1.7;
+}
+.summary-list li + li {
+  margin-top: 0.4rem;
+}
+.summary-list a {
+  color: var(--ink);
+  text-decoration: none;
+}
+.summary-list a:hover {
+  text-decoration: underline;
+}
+.diff-note {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  margin-top: 0.75rem;
+}
+.diff-note p {
+  flex: 1 1 20rem;
+  margin: 0;
+}
+.reading.diff-on > p[data-new] {
+  box-shadow: inset 3px 0 0 var(--link);
+  padding-left: 0.85rem;
+}
+.reading > p.lit {
+  background: color-mix(in srgb, var(--link) 12%, transparent);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .reading > p.lit {
+    animation: lit-fade 2.4s var(--ease) forwards;
+  }
+}
+@keyframes lit-fade {
+  to {
+    background: transparent;
+  }
+}
+/* 単語帳の語に印 */
+mark.known-term {
+  padding: 0;
+  background: none;
+  color: inherit;
+  text-decoration: underline dotted var(--link) 2px;
+  text-underline-offset: 0.2em;
+}
+.known-note {
+  margin-top: 0.5rem;
+}
+/* この記事に出てくる名前 */
+.names-box {
+  margin: var(--space) 0 0;
+}
+.name-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem 1.5rem;
+  margin: 0.75rem 0;
+  padding: 0;
+  list-style: none;
+}
+.name-chips li {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.5rem;
+}
+.name-chips a:first-child {
+  font-weight: 700;
+}
+.name-count,
+.name-time {
+  font-size: 0.8125rem;
+}
+.name-count {
+  color: var(--soft);
+}
+/* 左右に並べる: the 対訳 in two columns on a wide screen */
+@media (min-width: 64rem) {
+  main.article > .reading.bilingual.side {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    column-gap: 2.5rem;
+    max-width: var(--wide);
+  }
+  .reading.bilingual.side > * {
+    grid-column: 1 / -1;
+  }
+  .reading.bilingual.side > p:not(.bi-tr) {
+    grid-column: 1;
+  }
+  .reading.bilingual.side > p.bi-tr:not(.num-check) {
+    grid-column: 2;
+    margin-top: 0;
+  }
+}
+/* a visitor's 単語帳 (読書の記録) */
+.local-word-list {
+  margin: 0.5rem 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+.local-word-list li {
+  display: grid;
+  grid-template-columns: minmax(6rem, 14rem) 1fr auto;
+  align-items: center;
+  gap: 1rem;
+  border-bottom: 1px solid var(--line);
+}

@@ -400,6 +400,37 @@
     });
   }
 
+  // ---- 単語帳 (a visitor's, in this browser; article_translate.js adds to it, article_extras.js marks its words) ----
+  const wordList = document.getElementById("local-words");
+  const drawWords = () => {
+    const kept = list("newsbridge-words").filter((w) => w && typeof w.w === "string");
+    document.getElementById("local-words-empty").hidden = kept.length > 0;
+    wordList.replaceChildren(
+      ...kept.map((word) => {
+        const li = document.createElement("li");
+        const term = document.createElement("strong");
+        term.textContent = word.w;
+        const meaning = document.createElement("span");
+        meaning.textContent = word.m || "";
+        const remove = document.createElement("button");
+        remove.type = "button";
+        remove.className = "pref-remove";
+        remove.setAttribute("aria-label", T("「{q}」を外す", { q: word.w }));
+        remove.textContent = "×";
+        remove.addEventListener("click", () => {
+          store.set(
+            "newsbridge-words",
+            list("newsbridge-words").filter((w) => !(w.w === word.w && w.t === word.t)),
+          );
+          drawWords();
+        });
+        li.append(term, meaning, remove);
+        return li;
+      }),
+    );
+  };
+  if (wordList) drawWords();
+
   // ---- 後で読む (a visitor's, in this browser) with the time of each change, so that devices agree ----
   const SAVED = "newsbridge-saved";
   const SAVED_MARKS = "newsbridge-saved-marks";

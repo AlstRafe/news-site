@@ -122,6 +122,10 @@
    "one": "Compare {n} outlet",
    "other": "Compare {n} outlets"
   },
+  "{n} 文": {
+   "one": "{n} sentence",
+   "other": "{n} sentences"
+  },
   "{n} 日": {
    "one": "{n} day",
    "other": "{n} days"
@@ -149,6 +153,7 @@
    "one": "{outlet}: {count} article",
    "other": "{outlet}: {count} articles"
   },
+  "{outlet}の前の記事（{when}）から、新しい文が {added} 増え、{dropped} 消えています。": "Since {outlet}'s earlier article ({when}), {added} new sentences have been added and {dropped} have gone.",
   "{place}の特派員": "Correspondent in {place}",
   "{place}の記者": "Reporter in {place}",
   "{source} の記事は、このグループの {cited} の報道を引用しています。": "The {source} article cites the reporting of {cited} in this group.",
@@ -214,6 +219,7 @@
   "この端末のブラウザーに残ります。ほかの端末と同じにするには「保存」ページの同期を使います。": "Kept in this device's browser. To have the same on other devices, use sync on the Saved page.",
   "この端末の同期をやめる": "Stop syncing this device",
   "この端末の同期コード": "This device's sync code",
+  "この記事に出てくる名前": "Names in this article",
   "この記事の画像": "Image from this article",
   "この記事はこのグループに入っていません。": "This article is not in this group.",
   "この話題を追う": "Follow this topic",
@@ -228,6 +234,10 @@
   "その合言葉は見つかりませんでした。": "That passphrase was not found.",
   "たった今": "just now",
   "ほか {count} 本": "{count} more",
+  "ほかに {count} 本": {
+   "one": "{count} other article",
+   "other": "{count} other articles"
+  },
   "ほかの PC で動くテスト版の NewsBridge に、このPCの翻訳キーで翻訳を提供します。テスト版には合言葉を渡します（合言葉は発行時に一度だけ表示し、このPCには照合用の値だけを保存します）。1 つの合言葉で 1 日に翻訳できる量に上限があります。": "Provides translation with this PC's translation key to test versions of NewsBridge running on other PCs. A test version is given a passphrase (shown once when issued; this PC stores only a value to check it against). Each passphrase has a daily translation limit.",
   "ほかのサイトのリリースノート": "Release notes of the other sites",
   "ほかの媒体の似た記事": "Similar articles from other outlets",
@@ -238,6 +248,7 @@
   "まだ何も載っていません。": "Nothing here yet.",
   "まだ保存した記事はありません。記事のページで「後で読む」を押すと、ここに並びます。": "No saved articles yet. Press “Read later” on an article and it will appear here.",
   "まだ単語はありません。記事の本文で単語を押し、訳の下の「単語帳に入れる」を押すと、ここに並びます。": "No words yet. Press a word in an article, then “Add to word list” under its translation, and it will appear here.",
+  "まだ単語帳に語はありません。": "Your word list is empty so far.",
   "まだ登録していません。記事で語を選んで出る「訳語を決める」からも登録できます。": "None set yet. You can also set one with “Set translation”, which appears when you select a word in an article.",
   "まだ見つかっていません。": "None found yet.",
   "まだ記録がありません。次回の自動取得（1 時間ごと）の後に表示されます。": "Nothing recorded yet. This appears after the next automatic fetch (hourly).",
@@ -249,6 +260,7 @@
   "もう一度つないでみる": "Try again",
   "やめる": "Unfollow",
   "よく出た名前": "Names in the news",
+  "よく出てくる語が多い文を、翻訳を使わずに本文から選んでいます。文を押すとその段落へ移ります。": "Sentences carrying the article's most frequent words, picked from the text without translating it. Tap a sentence to go to its paragraph.",
   "アクシオス": "Axios",
   "アテネ": "Athens",
   "アディスアベバ": "Addis Ababa",
@@ -455,6 +467,7 @@
   "事件・社会": "Crime & society",
   "京都": "Kyoto",
   "人名・地名などの訳を決めておくと、次の翻訳から使われます": "Set how names of people and places are translated; it applies from the next translation",
+  "人名・地名・組織名を本文（中国語・韓国語の記事は見出しの英訳）から拾い、ほかの記事の数を出しています。": "People, places and organisations picked from the text (from the English translation of the headline for Chinese and Korean articles), with how many other articles name them.",
   "人数": "People",
   "人民日報": "People's Daily",
   "仁川": "Incheon",
@@ -493,6 +506,7 @@
   "初回設定です。": "First-time setup.",
   "別のニュース": "Different story",
   "前の報道:": "Earlier report:",
+  "前の記事との違い": "What changed since the earlier article",
   "前の記事（新しい）": "Previous (newer)",
   "前回": "Last run",
   "前回 {count} 件を比較（食い違い {differs} 件）": {
@@ -506,6 +520,7 @@
   "前回の集計": "Last grouping",
   "前後 10 日の読み比べのうち、同じ言語の記事どうしは本文の書き出し、言語が違えば見出しの英訳と固有名詞が近いものです（新たな翻訳はしません）。": "From comparisons within ten days either side: articles in the same language with similar openings, or in other languages with similar English headline translations and proper nouns (nothing new is translated).",
   "割合": "Percentage",
+  "加わった段落に印を付ける（{count}）": "Mark the added paragraphs ({count})",
   "労働新聞": "Rodong Sinmun",
   "動画に添えられた文章": "Text accompanying the video",
   "務安": "Muan",
@@ -516,7 +531,9 @@
   "単語を押すとその語を、文章を選ぶとその範囲をすぐに翻訳します。": "Press a word to translate it, or select text to translate that passage straight away.",
   "単語帳": "Word list",
   "単語帳に入れる": "Add to word list",
+  "単語帳（この端末）": "Word list (this device)",
   "原文": "Original",
+  "原文と訳を左右に並べる（広い画面のとき）": "Original and translation in two columns (on a wide screen)",
   "原文と訳を段落ごとに（キーボード: B）": "Original and translation paragraph by paragraph (keyboard: B)",
   "原文の言語": "Language of the original",
   "原文をコピー": "Copy original",
@@ -599,6 +616,7 @@
   "小": "S",
   "小さく": "Smaller",
   "屏東": "Pingtung",
+  "左右に並べる": "Two columns",
   "平壌": "Pyongyang",
   "年齢": "Age",
   "広島": "Hiroshima",
@@ -824,6 +842,8 @@
   },
   "複数の媒体が報じたニュースはまだ見つかっていません。「すべてのグループ」も確認してください。": "No stories reported by more than one outlet found yet. Have a look at “All groups” too.",
   "複数の媒体が報道": "Reported by several outlets",
+  "要点の長さ": "Length of the key points",
+  "要点（本文から抜き出し）": "Key points (taken from the text)",
   "見出しか冒頭文にこの語がある記事を一覧に出しません（検索したときは出します）。": "Articles with the word in the headline or opening are kept off the lists (searches still find them).",
   "見出しだけ": "headlines only",
   "見出しの下に訳を表示（一度訳した見出しは保存して再送信しません）": "Show translations under headlines (headlines translated once are kept and not sent again)",
@@ -847,6 +867,7 @@
   "記事がまだありません。{folder} フォルダの下にサイト名のフォルダを作ってHTMLを入れるか、自動取得の実行を待ってください。": "No articles yet. Make a folder named after the site under {folder} and put HTML files in it, or wait for the automatic fetch to run.",
   "記事が見つかりません。": "Article not found.",
   "記事が見つかりませんでした。": "No articles found.",
+  "記事で単語を押して「単語帳に入れる」を選んだ語です。記事の中のこの語には印が付きます。": "Words you added with Add to word list in an article. They are marked wherever they appear in an article.",
   "記事の「後で読む」で保存した記事です。この PC のサーバーに保存するので、PC で保存した記事もスマホで読めます。": "Articles saved with “Read later”. They are stored on this PC's server, so articles saved on the PC can be read on your phone too.",
   "記事の「後で読む」で保存した記事です。この端末のブラウザーに保存しているので、ほかの端末やブラウザーには出ません。": "Articles saved with 'Read later'. They are kept in this browser on this device, so they don't appear on other devices or browsers.",
   "記事の単語を押して出る訳の「単語帳に入れる」で保存した語です。出てきた文と記事も一緒に残ります。": "Words saved with “Add to word list” from the translation shown when you press a word in an article. The sentence and article they came from are kept too.",
@@ -1071,6 +1092,10 @@
   "別のニュース": "Different story",
   "単語帳に入れました": "Added to word list",
   "単語帳に入れる": "Add to word list",
+  "単語帳の語 {count} 個に印を付けています（指すと訳が出ます）。": {
+   "one": "{count} word from your word list is marked (point at it for the translation).",
+   "other": "{count} words from your word list are marked (point at one for the translation)."
+  },
   "原文の見出しだけにする": "Original headlines only",
   "取り消しています…": "Undoing…",
   "取り消せませんでした": "Couldn't undo",

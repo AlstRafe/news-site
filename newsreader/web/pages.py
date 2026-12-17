@@ -443,9 +443,40 @@ def show_article(article_id: int):
             reading.mark_read(marks_db, record)
         except Exception:  # a read mark is a convenience; the page is shown regardless
             pass
+    # 要約の長さ・固有名詞・差分 (2026-12-17): worked out from the text once per file version
+    from newsreader.library import article_tools
+
+    language = source_language(record.get("source"))
+    paragraphs = article.get("paragraphs") or []
+    stamp = (str(db_path()), article_id, record.get("mtime"), record.get("size"))
+    summary = article_tools.kept(("summary", *stamp), lambda: article_tools.summary(paragraphs, language))
+    names = article_tools.kept(
+        ("names", *stamp, index.db_stamp(db_path())),
+        lambda: article_tools.related_names(db_path(), record, paragraphs, language),
+    )
+    earlier = article_tools.earlier_report(db_path(), record, related)
+    diff = None
+    if earlier:
+        earlier_content = index.get_content(db_path(), earlier["id"]) or {}
+        diff = article_tools.kept(
+            ("diff", *stamp, earlier["id"]),
+            lambda: article_tools.difference(paragraphs, earlier_content.get("paragraphs") or []),
+        )
+        diff = {**diff, "earlier": earlier} if diff["added"] else None
+    # 単語帳の語に印 (the owner's list; a visitor's is in their browser): only the words in this text
+    known = []
+    if not public.is_visitor():
+        text = " ".join(paragraphs).lower()
+        known = [{"w": w["word"], "m": w["meaning"]} for w in reading.words(marks_db) if w["word"].lower() in text][
+            :200
+        ]
     response = current_app.make_response(
         render_template(
             "article.html",
+            summary=summary,
+            names=names,
+            diff=diff,
+            known_words=known,
             article=article,
             record=record,
             article_id=article_id,
@@ -457,7 +488,7 @@ def show_article(article_id: int):
             prov_links=prov_links,
             similar=stories.similar(db_path(), article_id),
             title_ja=_kept_title(record.get("title") or ""),
-            minutes=reading_minutes(article.get("paragraphs") or [], source_language(record.get("source"))),
+            minutes=reading_minutes(paragraphs, language),
         )
     )
     response.headers["Cache-Control"] = CACHE_PAGE
