@@ -217,11 +217,21 @@ def story_page(key: str):
     from newsreader.library import facts_watch
 
     disputes = facts_watch.disputed(db_path(), [story["key"]]).get(story["key"], [])
+    # 国・地域ごと: the outlets of one country together, the first report and its headline on top
+    from newsreader.branding import OUTLET_COUNTRY
     from newsreader.library import provenance
 
+    countries: dict[str, dict] = {}
+    for member in story["timeline"]:
+        where = OUTLET_COUNTRY.get(member.get("source") or "", "")
+        entry = countries.setdefault(where, {"country": where, "outlets": [], "members": []})
+        if member.get("source") not in entry["outlets"]:
+            entry["outlets"].append(member.get("source"))
+        entry["members"].append(member)
     response = current_app.make_response(
         render_template(
             "story.html",
+            countries=list(countries.values()) if len(countries) > 1 else [],
             story=story,
             chart=timeline_chart(story),
             title_ja=_kept_title(story["lead_title"] or ""),

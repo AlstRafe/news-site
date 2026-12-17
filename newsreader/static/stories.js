@@ -124,7 +124,8 @@
   };
   if (segs.length) {
     segs.forEach((seg) => seg.addEventListener("click", () => setView(seg.dataset.view)));
-    setView(readLocal(VIEW_KEY) === "timeline" ? "timeline" : "outlets");
+    const saved = readLocal(VIEW_KEY);
+    setView(segs.some((seg) => seg.dataset.view === saved) ? saved : "outlets");
   }
 
   // 3. The opening of every article, in full and translated, to compare how each outlet tells it.
@@ -616,7 +617,10 @@
       return;
     }
     if (event.key.toLowerCase() === "t") {
-      const other = document.querySelector('.seg[data-view][aria-pressed="false"]');
+      // the next way of laying the group out (媒体ごと → 時系列 → 国・地域ごと → …)
+      const views = [...document.querySelectorAll(".seg[data-view]")];
+      const at = views.findIndex((seg) => seg.getAttribute("aria-pressed") === "true");
+      const other = views[(at + 1) % views.length];
       if (other) {
         event.preventDefault();
         other.click();

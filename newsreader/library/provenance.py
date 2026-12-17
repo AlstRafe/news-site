@@ -832,8 +832,32 @@ def _profiles(db_path: Path, days: int, now: datetime) -> dict[str, dict]:
             entry["cites"][cite["label"]] = entry["cites"].get(cite["label"], 0) + 1
     for entry in out.values():
         entry["top_cites"] = sorted(entry["cites"].items(), key=lambda kv: -kv[1])[:5]
+        entry["bias"] = bias(entry["cites"])
         entry["kind_rows"] = [(KIND_LABELS[k], entry["kinds"][k]) for k in KIND_LABELS if entry["kinds"].get(k)]
     return out
+
+
+#: 出典の偏り目安: at least this many citations before a lean is shown at all.
+BIAS_MIN_CITES = 5
+
+
+def bias(cites: dict[str, int]) -> dict | None:
+    """出典の偏り目安: how much an outlet's citations lean on one source. {"share": % of citations that
+    go to the most cited source, "top": its label, "level": "分散" | "やや偏り" | "偏りが大きい", "spread":
+    how many sources make up 80 % of the citations}; None with too few citations to say."""
+    total = sum(cites.values())
+    if total < BIAS_MIN_CITES:
+        return None
+    ranked = sorted(cites.items(), key=lambda kv: -kv[1])
+    share = round(100 * ranked[0][1] / total)
+    covered, spread = 0, 0
+    for _, n in ranked:
+        covered += n
+        spread += 1
+        if covered >= 0.8 * total:
+            break
+    level = "偏りが大きい" if share >= 50 else "やや偏り" if share >= 30 else "分散"
+    return {"share": share, "top": ranked[0][0], "level": level, "spread": spread}
 
 
 KIND_LABELS = {

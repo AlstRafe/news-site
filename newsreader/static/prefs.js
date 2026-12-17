@@ -274,6 +274,67 @@
     changed();
     location.reload();
   });
+  // ---- OPML を読み込む (/outlets): the reader's feed list is read here, never sent; the outlets of
+  // this site found in it (by the hosts in /feeds.opml) can become the only ones in the list ----
+  const hostsOf = (doc) =>
+    [...doc.querySelectorAll("outline")].flatMap((o) =>
+      ["xmlUrl", "htmlUrl"].map((key) => {
+        try {
+          return new URL(o.getAttribute(key) || "").hostname.replace(/^www\./, "");
+        } catch (_) {
+          return "";
+        }
+      }),
+    );
+  let opmlChosen = [];
+  document.addEventListener("change", async (event) => {
+    const input = event.target.closest?.("[data-opml-import]");
+    if (!input || !input.files?.[0]) return;
+    const box = document.querySelector("[data-opml-result]");
+    const found = document.querySelector("[data-opml-found]");
+    const apply = document.querySelector("[data-opml-apply]");
+    const parse = (text) => new DOMParser().parseFromString(text, "text/xml");
+    try {
+      const theirs = new Set(hostsOf(parse(await input.files[0].text())).filter(Boolean));
+      const ours = parse(await (await fetch(input.dataset.opmlUrl)).text());
+      const outlets = new Map();
+      for (const o of ours.querySelectorAll("outline[hosts]")) {
+        const name = o.getAttribute("text");
+        const hosts = [o.getAttribute("hosts"), o.getAttribute("xmlUrl")].join(" ").split(" ");
+        for (const h of hosts) {
+          let host = h;
+          try {
+            if (h.includes("/")) host = new URL(h).hostname;
+          } catch (_) {
+            host = "";
+          }
+          if (host) outlets.set(name, [...(outlets.get(name) || []), host.replace(/^www\./, "")]);
+        }
+      }
+      opmlChosen = [...outlets].filter(([, hosts]) => hosts.some((h) => theirs.has(h))).map(([name]) => name);
+      box.hidden = false;
+      found.textContent = opmlChosen.length
+        ? T("このサイトにある媒体: {names}", { names: opmlChosen.join(", ") })
+        : T("このサイトにある媒体は見つかりませんでした。");
+      apply.hidden = !opmlChosen.length;
+      apply.dataset.others = JSON.stringify([...outlets.keys()].filter((n) => !opmlChosen.includes(n)));
+    } catch (_) {
+      box.hidden = false;
+      found.textContent = T("OPML を読めませんでした。");
+      apply.hidden = true;
+    }
+    input.value = "";
+  });
+  document.addEventListener("click", (event) => {
+    const apply = event.target.closest?.("[data-opml-apply]");
+    if (!apply || !opmlChosen.length) return;
+    const mute = readMute();
+    mute.s = JSON.parse(apply.dataset.others || "[]");
+    writeMute(mute);
+    stamp("mute_sources");
+    changed();
+    location.href = apply.closest("[data-opml-result]").dataset.listUrl || "./";
+  });
   // 絞り込み: the choices left at すべて are not put in the address
   document.addEventListener("submit", (event) => {
     const form = event.target.closest?.("form[data-drop-empty]");

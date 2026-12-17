@@ -170,3 +170,101 @@ def timeline_page():
     )
     response.headers["Cache-Control"] = "no-cache"
     return response
+
+
+@routes.get("/map", "news_map_page")
+def news_map_page():
+    """ニュース地図: how many articles of the last days are about each country (a name or capital in
+    the headline or opening), as a shaded world map and a list; a country links to its search."""
+    from newsreader import i18n
+    from newsreader.library import places
+
+    try:
+        days = int(request.args.get("days", "7"))
+    except ValueError:
+        days = 7
+    if days not in places.MAP_DAYS:
+        days = 7
+    found = places.counts(db_path(), days)
+    lang = i18n.current()
+    shapes = []
+    for country, shape in places.outlines().items():
+        entry = found["countries"].get(country)
+        shapes.append(
+            {
+                "d": shape["d"],
+                "level": entry["level"] if entry else 0,
+                "count": entry["count"] if entry else 0,
+                "name": places.name(country, lang) if entry else "",
+                "q": places.BY_ID[country][2] if entry else "",
+            }
+        )
+    ranking = sorted(found["countries"].items(), key=lambda kv: -kv[1]["count"])
+    rows = [
+        {
+            "name": places.name(country, lang),
+            "q": places.BY_ID[country][2],
+            "count": entry["count"],
+            "level": entry["level"],
+            "sources": sorted(entry["sources"].items(), key=lambda kv: -kv[1])[:3],
+        }
+        for country, entry in ranking
+    ]
+    response = current_app.make_response(
+        render_template(
+            "map.html", shapes=shapes, rows=rows, days=days, day_choices=places.MAP_DAYS, total=found["total"]
+        )
+    )
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
+@routes.get("/feeds.opml", "feeds_opml")
+def feeds_opml():
+    """Every outlet as a feed list for a feed reader: this site's Atom feed per outlet, then the
+    outlet's own feeds (with the hosts its articles are on, so /outlets can match a reader's list)."""
+    from xml.etree import ElementTree as ET
+
+    from flask import url_for
+
+    from newsreader import branding, i18n
+    from newsreader.collect import autofetch
+
+    opml = ET.Element("opml", {"version": "2.0"})
+    head = ET.SubElement(opml, "head")
+    ET.SubElement(head, "title").text = branding.APP_NAME
+    body = ET.SubElement(opml, "body")
+    here = ET.SubElement(body, "outline", {"text": i18n.text("このサイトのフィード")})
+    original = ET.SubElement(body, "outline", {"text": i18n.text("媒体のフィード（原文）")})
+    for source in autofetch.SOURCES:
+        name = source["name"]
+        ET.SubElement(
+            here,
+            "outline",
+            {
+                "type": "rss",
+                "text": name,
+                "title": name,
+                "xmlUrl": url_for("atom_feed", source=name, _external=True),
+                "htmlUrl": url_for("index", source=name, _external=True),
+            },
+        )
+        for url in (source["url"], *source.get("section_feeds", ())):
+            ET.SubElement(
+                original,
+                "outline",
+                {
+                    "type": "rss",
+                    "text": name,
+                    "title": name,
+                    "xmlUrl": url,
+                    "htmlUrl": "https://" + sorted(source["article_hosts"])[0] + "/",
+                    "hosts": " ".join(sorted(source["article_hosts"])),
+                },
+            )
+    ET.indent(opml)
+    data = b'<?xml version="1.0" encoding="utf-8"?>\n' + ET.tostring(opml, encoding="utf-8")
+    response = current_app.response_class(data, mimetype="text/x-opml")
+    response.headers["Content-Disposition"] = 'inline; filename="newsbridge-feeds.opml"'
+    response.headers["Cache-Control"] = "public, max-age=3600"
+    return response

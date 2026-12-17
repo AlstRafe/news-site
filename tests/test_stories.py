@@ -306,8 +306,11 @@ class WebTests(StoryTestCase):
         detail = self.client.get(f"/stories/{self.key}", headers=H)
         self.assertEqual(detail.status_code, 200)
         text = detail.get_data(as_text=True)
-        self.assertEqual(text.count('class="story-column"'), 2)
-        self.assertEqual(text.count('class="text-button exclude-button"'), 6)  # 3 articles x (by outlet + timeline)
+        self.assertEqual(text.count('class="story-column"'), 4)  # by outlet (2) and by country (2)
+        self.assertIn('data-view="countries"', text)
+        self.assertEqual(
+            text.count('class="text-button exclude-button"'), 9
+        )  # 3 articles x (by outlet, timeline, by country)
         self.assertIn("最初の報道", text)
         self.assertEqual(detail.headers["Cache-Control"], "no-cache")
         self.assertEqual(self.client.get("/stories/s999999", headers=H).status_code, 404)
@@ -450,7 +453,7 @@ class WebTests(StoryTestCase):
         html = self.client.get(f"/stories/{self.key}", headers=H).get_data(as_text=True)
         self.assertIn('data-align="en"', html)
         self.assertIn('data-align="zh-hant"', html)
-        self.assertEqual(html.count('class="cmp-tr"'), 6)  # hidden until asked (3 articles x 2 views)
+        self.assertEqual(html.count('class="cmp-tr"'), 9)  # hidden until asked (3 articles x 3 views)
         calls = []
 
         def fake(provider, texts, target):

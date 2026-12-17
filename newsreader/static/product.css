@@ -4017,3 +4017,73 @@ mark.known-term {
   gap: 1rem;
   border-bottom: 1px solid var(--line);
 }
+
+/* ニュース地図: land in the alternate tone, countries in the news in 4 steps of the ink */
+.news-map {
+  margin: 1.5rem 0 2rem;
+}
+.news-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.news-map .land {
+  fill: var(--alt);
+  stroke: var(--bg);
+  stroke-width: 0.25;
+}
+.land.level-1,
+.map-swatch.level-1 {
+  fill: color-mix(in srgb, var(--link) 25%, var(--alt));
+  background: color-mix(in srgb, var(--link) 25%, var(--alt));
+}
+.land.level-2,
+.map-swatch.level-2 {
+  fill: color-mix(in srgb, var(--link) 45%, var(--alt));
+  background: color-mix(in srgb, var(--link) 45%, var(--alt));
+}
+.land.level-3,
+.map-swatch.level-3 {
+  fill: color-mix(in srgb, var(--link) 70%, var(--alt));
+  background: color-mix(in srgb, var(--link) 70%, var(--alt));
+}
+.land.level-4,
+.map-swatch.level-4 {
+  fill: var(--link);
+  background: var(--link);
+}
+.news-map a:hover .land,
+.news-map a:focus-visible .land {
+  fill: var(--ink);
+}
+.map-list {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(16rem, 1fr));
+  gap: 0 2rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.map-list a {
+  display: grid;
+  grid-template-columns: 0.75rem 1fr auto;
+  align-items: center;
+  gap: 0.25rem 0.75rem;
+  padding: 0.75rem 0;
+  border-bottom: 1px solid var(--edge);
+  color: var(--ink);
+  text-decoration: none;
+}
+.map-swatch {
+  width: 0.75rem;
+  height: 0.75rem;
+}
+.map-name {
+  font-weight: 600;
+}
+.map-src {
+  grid-column: 2 / -1;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.25rem;
+}
