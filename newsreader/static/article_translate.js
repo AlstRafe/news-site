@@ -143,6 +143,23 @@
     const button = event.currentTarget;
     if (!wordToKeep) return;
     button.disabled = true;
+    if (button.dataset.local) {
+      // a visitor's 単語帳 is kept in their browser (300 words, newest first); article_extras.js marks its words
+      try {
+        const words = JSON.parse(localStorage.getItem("newsbridge-words") || "[]");
+        const kept = (Array.isArray(words) ? words : []).filter(
+          (w) => !(w && w.w === wordToKeep.word && w.t === wordToKeep.target),
+        );
+        kept.unshift({ w: wordToKeep.word, m: wordToKeep.meaning, t: wordToKeep.target, s: wordToKeep.sentence });
+        localStorage.setItem("newsbridge-words", JSON.stringify(kept.slice(0, 300)));
+        button.textContent = T("単語帳に入れました");
+        document.dispatchEvent(new CustomEvent("newsbridge-words"));
+      } catch (_) {
+        button.textContent = T("入れられませんでした");
+        button.disabled = false;
+      }
+      return;
+    }
     try {
       const { ok, payload } = await postJson(base + "/api/words", { ...wordToKeep, id: articleId || undefined });
       button.textContent = ok ? T("単語帳に入れました") : payload.error || T("入れられませんでした");

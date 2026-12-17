@@ -11,5 +11,8 @@
 <section class="stat-block"><h2>{{ _('時間帯')|wbr }}</h2><ol class="stat-bars hours" data-chart="hours"></ol></section>
 </div>
 <p class="empty" id="reading-stats-empty" hidden>{{ _('まだ記録がありません。記事を開くと、ここに数が出ます。')|wbr }}</p>
+{% if visitor() %}<section class="stat-block local-words" aria-labelledby="local-words-head"><h2 id="local-words-head">{{ _('単語帳（この端末）')|wbr }}</h2>
+<p class="hint">{{ _('記事で単語を押して「単語帳に入れる」を選んだ語です。記事の中のこの語には印が付きます。')|wbr }}</p>
+<ul class="local-word-list" id="local-words"></ul><p class="empty" id="local-words-empty" hidden>{{ _('まだ単語帳に語はありません。') }}</p></section>{% endif %}
 <p><button type="button" class="text-button" id="reading-stats-clear">{{ _('記録を消す') }}</button></p>
 {% endblock %}
