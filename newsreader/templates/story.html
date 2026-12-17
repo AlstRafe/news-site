@@ -19,7 +19,7 @@
 <h1><span data-gloss-id="{{ story.lead_id }}"{{ story.lead_source|lang_attr }}>{{ story.lead_title|wbr }}</span></h1>
 <p class="story-summary">{% if story.first %}{{ _('最初の報道:') }} <span class="badge" data-lang="{{ story.first.source|src_lang }}">{{ story.first.source|outlet }}</span> {{ story.first.published|localtime }}{% endif %}{% if story.newest_time and story.newest_time != story.oldest %} · {{ _('最新: {when}', when=story.newest_time|localtime) }}{% endif %}{% if arc %} · <a href="#arc-title">{{ _('このニュースの流れ（ほか {count} 件）', count=arc|length - 1) }}</a>{% endif %}</p>
 <div class="story-tools">
-<div class="segmented" role="group" aria-label="{{ _('並べ方') }}"><button type="button" class="seg" data-view="outlets" aria-pressed="true">{{ _('媒体ごと') }}</button><button type="button" class="seg" data-view="timeline" aria-pressed="false">{{ _('時系列') }}</button></div>
+<div class="segmented" role="group" aria-label="{{ _('並べ方') }}"><button type="button" class="seg" data-view="outlets" aria-pressed="true">{{ _('媒体ごと') }}</button><button type="button" class="seg" data-view="timeline" aria-pressed="false">{{ _('時系列') }}</button>{% if countries %}<button type="button" class="seg" data-view="countries" aria-pressed="false">{{ _('国・地域ごと') }}</button>{% endif %}</div>
 <button type="button" class="secondary" id="translate-leads">{{ _('書き出しを訳して比べる') }}</button>
 <button type="button" class="gloss-toggle" id="story-gloss-toggle" aria-pressed="true">{{ _('訳を隠す') }}</button>
 <button type="button" class="text-button share-button" data-share>{{ _('共有') }}</button>
@@ -38,6 +38,10 @@
 {% for m in members %}{{ item(m, false) }}{% endfor %}
 </section>{% endfor %}</div></div>
 <div class="story-view" data-view-panel="timeline" hidden><ol class="story-timeline">{% for m in story.timeline %}<li>{{ item(m, true) }}</li>{% endfor %}</ol></div>
+{% if countries %}<div class="story-view" data-view-panel="countries" hidden><div class="story-columns country-columns">{% for c in countries %}
+<section class="story-column"><h2>{{ _(c.country) if c.country else _('そのほか') }} <span class="country-outlets">{% for o in c.outlets %}<span class="badge" data-lang="{{ o|src_lang }}">{{ o|outlet }}</span>{% endfor %}</span></h2>
+<p class="hint">{{ _('最初の報道: {when}', when=c.members[0].published|localtime_short) if c.members[0].published else '' }} · {{ _('{count} 本', count=c.members|length) }}</p>
+{% for m in c.members %}{{ item(m, true) }}{% endfor %}</section>{% endfor %}</div></div>{% endif %}
 {# The articles first; the comparisons follow, for whoever has read them. #}
 {% if story.columns|length > 1 %}<section class="insights" aria-labelledby="insights-title">
 <div class="insights-head"><h2 id="insights-title">{{ _('違いを見る')|wbr }}</h2><p class="hint">{{ _('媒体どうしで、数字や言葉づかいがどう違うか。押したときだけ翻訳します。') }}<span class="key-hint">{{ _('キー: F 数字・W 言葉・Q 発言・T 並べ方') }}</span></p>{% if disputes %}<span class="diff-flag">{{ _('{kinds}の数字が媒体で違います', kinds=disputes|map(attribute='label')|map('tr')|join(_('・'))) }}</span>{% endif %}</div>

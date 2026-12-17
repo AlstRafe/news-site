@@ -146,3 +146,92 @@
   }).observe(reader, { attributes: true, attributeFilter: ["class"] });
   syncSide();
 })();
+// 画像で共有: a 1200 x 630 card (headline in the reader's language when shown, the original headline,
+// outlet and date) drawn here, shared as a picture where the device can, otherwise downloaded.
+(() => {
+  "use strict";
+  const T = NR.t;
+  const button = document.querySelector("[data-share-card]");
+  const canvas = document.createElement("canvas");
+  if (!button || !canvas.getContext || !canvas.toBlob) return;
+  button.hidden = false;
+  const lines = (ctx, text, width, most) => {
+    // by word where there are spaces, by character in Japanese, Chinese and inside long words
+    const pieces =
+      text.match(/[\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]|[^\s\u3000-\u9fff\uac00-\ud7af\uff00-\uffef]+\s*|\s+/g) ||
+      [];
+    const out = [""];
+    for (const piece of pieces) {
+      const next = out[out.length - 1] + piece;
+      if (ctx.measureText(next.trimEnd()).width <= width || !out[out.length - 1]) out[out.length - 1] = next;
+      else if (out.length < most) out.push(piece.trimStart());
+      else {
+        out[out.length - 1] = out[out.length - 1].replace(/\s*\S?$/, "…");
+        break;
+      }
+    }
+    return out.map((l) => l.trim());
+  };
+  const draw = () => {
+    const style = getComputedStyle(document.documentElement);
+    const link = style.getPropertyValue("--link").trim() || "#1f5fd1";
+    const font = getComputedStyle(document.body).fontFamily;
+    canvas.width = 1200;
+    canvas.height = 630;
+    const ctx = canvas.getContext("2d");
+    ctx.fillStyle = "#fbfbfa";
+    ctx.fillRect(0, 0, 1200, 630);
+    ctx.fillStyle = link;
+    ctx.fillRect(0, 0, 16, 630);
+    const meta = document.querySelector(".article-meta > span")?.textContent.split(" · ").slice(0, 2).join(" · ") || "";
+    ctx.fillStyle = "#6e6e73";
+    ctx.font = `600 30px ${font}`;
+    ctx.fillText(meta, 80, 100);
+    const shown = document.getElementById("bi-title");
+    const original = document.querySelector("h1")?.textContent.trim() || document.title;
+    const main = shown && !shown.hidden && shown.textContent.trim() ? shown.textContent.trim() : original;
+    ctx.fillStyle = "#1d1d1f";
+    ctx.font = `700 60px ${font}`;
+    let y = 190;
+    for (const line of lines(ctx, main, 1040, 4)) {
+      ctx.fillText(line, 80, y);
+      y += 78;
+    }
+    if (main !== original) {
+      ctx.fillStyle = "#6e6e73";
+      ctx.font = `400 30px ${font}`;
+      for (const line of lines(ctx, original, 1040, 2)) {
+        ctx.fillText(line, 80, y + 10);
+        y += 42;
+      }
+    }
+    ctx.fillStyle = link;
+    ctx.font = `700 30px ${font}`;
+    ctx.fillText(document.querySelector('meta[property="og:site_name"]')?.content || "NewsBridge", 80, 570);
+    ctx.fillStyle = "#6e6e73";
+    ctx.font = `400 26px ${font}`;
+    ctx.textAlign = "right";
+    ctx.fillText(location.host, 1120, 570);
+  };
+  button.addEventListener("click", () => {
+    draw();
+    canvas.toBlob(async (blob) => {
+      if (!blob) return;
+      const file = new File([blob], "newsbridge-card.png", { type: "image/png" });
+      if (navigator.canShare?.({ files: [file] })) {
+        try {
+          await navigator.share({ files: [file], title: document.title, url: location.href.split("#")[0] });
+          return;
+        } catch (error) {
+          if (error?.name === "AbortError") return;
+        }
+      }
+      const a = document.createElement("a");
+      a.href = URL.createObjectURL(blob);
+      a.download = file.name;
+      a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+      button.textContent = T("画像を保存しました");
+    }, "image/png");
+  });
+})();

@@ -8,3 +8,5 @@ instance/
 package-lock.json
 # BudouX models, copied unchanged (newsreader/phrases, as home-page homepage/phrases).
 newsreader/phrases/*.json
+# World outlines (Natural Earth via world-atlas), generated and kept on one line.
+newsreader/library/data/

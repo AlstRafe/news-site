@@ -31,6 +31,19 @@ OUTLET_INTRO = (
 )
 
 
+#: Where each outlet reports from (国・地域ごとの読み比べ), as the footer says it.
+OUTLET_COUNTRY = {
+    "BBC": "英国",
+    "CNA": "台湾",
+    "Yonhap": "韓国",
+    "NAVER NEWS": "韓国",
+    "InfoQ": "米国",
+    "The New Stack": "米国",
+    "iThome": "台湾",
+    "ZDNet Korea": "韓国",
+}
+
+
 def source_language(source: str | None) -> str:
     return SOURCE_LANGUAGES.get(source or "", "")
 
