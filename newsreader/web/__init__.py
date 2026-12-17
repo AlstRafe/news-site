@@ -94,6 +94,7 @@ def create_app(
         settings_view,
         status_view,
         stories_view,
+        tools_view,
     )
 
     app = Flask("newsreader", template_folder=str(paths.TEMPLATES_DIR), static_folder=None)
@@ -162,7 +163,17 @@ def create_app(
         menu = translation.target_menu(get_settings()["provider"])
         return {"translation_targets": menu, "translation_targets_json": json.dumps(menu, ensure_ascii=False)}
 
-    for module in (pages, api, settings_view, status_view, stories_view, relay_view, compare_view, reading_view):
+    for module in (
+        pages,
+        api,
+        settings_view,
+        status_view,
+        stories_view,
+        relay_view,
+        compare_view,
+        reading_view,
+        tools_view,
+    ):
         module.routes.register(app)
     pages.register_error_handlers(app)
 

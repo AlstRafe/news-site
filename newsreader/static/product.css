@@ -3601,3 +3601,287 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
     animation-duration: 0.01ms !important;
   }
 }
+
+/* 絞り込み / 表示しない語・媒体と通知 (the article list): two folded rows under the kinds of news */
+.narrow,
+.list-prefs {
+  margin: 0.5rem 0 0.25rem;
+}
+.narrow > summary,
+.list-prefs > summary {
+  cursor: pointer;
+  width: max-content;
+  max-width: 100%;
+  min-height: 2.75rem;
+  padding: 0.6rem 0;
+  color: var(--link);
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+.narrow-on {
+  margin-left: 0.4rem;
+  color: var(--ink);
+  font-weight: 700;
+}
+.narrow-form {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.75rem 1.25rem;
+  padding: 0.25rem 0 0.75rem;
+}
+.narrow-form label {
+  display: grid;
+  gap: 0.25rem;
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.narrow-form label.check {
+  display: flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.75rem;
+  color: var(--ink);
+  font-size: 0.875rem;
+}
+.narrow-form select {
+  min-height: 2.75rem;
+}
+.narrow-clear {
+  align-self: center;
+  font-size: 0.875rem;
+}
+.prefs-body {
+  display: grid;
+  gap: 1.25rem;
+  padding: 0.25rem 0 1rem;
+}
+@media (min-width: 52rem) {
+  .prefs-body {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+  .prefs-body > .hint {
+    grid-column: 1 / -1;
+  }
+}
+.prefs-group h3 {
+  margin: 0 0 0.25rem;
+  font-size: 0.9375rem;
+}
+.pref-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+  margin: 0.5rem 0;
+  padding: 0;
+  list-style: none;
+}
+.pref-list:empty {
+  display: none;
+}
+.pref-list li {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.25rem;
+  padding-left: 0.6rem;
+  background: var(--alt);
+  border-radius: var(--r);
+}
+.pref-remove {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+  border: 0 !important;
+  background: none !important;
+  color: var(--soft) !important;
+  font-size: 1.1rem;
+}
+.pref-add {
+  display: flex;
+  gap: 0.5rem;
+}
+.pref-add input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+}
+.pref-sources {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+}
+.pref-sources label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  min-height: 2.75rem;
+}
+.muted-note {
+  margin: 0.25rem 0;
+}
+.alert-notice {
+  top: auto;
+  bottom: calc(1rem + env(safe-area-inset-bottom));
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+@media (max-width: 760px) {
+  .alert-notice {
+    bottom: calc(4.5rem + env(safe-area-inset-bottom));
+  }
+}
+
+/* 同期コード (保存 of a visitor) */
+.sync-box {
+  margin-top: var(--space);
+  padding: 1.5rem var(--gutter);
+  background: var(--alt);
+}
+.sync-box h2 {
+  margin-top: 0;
+}
+.sync-off {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.75rem 1.5rem;
+  align-items: center;
+}
+.sync-join {
+  display: flex;
+  gap: 0.5rem;
+  flex: 1 1 18rem;
+}
+.sync-join input {
+  flex: 1;
+  min-width: 0;
+  min-height: 2.75rem;
+  font-family: var(--mono);
+  letter-spacing: 0.08em;
+}
+.sync-code {
+  font-family: var(--mono);
+  font-size: 1.125rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  overflow-wrap: anywhere;
+}
+
+/* 読書の記録 */
+.stat-tiles {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(10rem, 1fr));
+  gap: 1px;
+  margin: 1.5rem 0;
+  background: var(--line);
+}
+.stat-tiles > div {
+  padding: 1rem;
+  background: var(--bg);
+}
+.stat-tiles dt {
+  color: var(--soft);
+  font-size: 0.8125rem;
+}
+.stat-tiles dd {
+  margin: 0.25rem 0 0;
+  font-size: 1.75rem;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.stat-block h2 {
+  font-size: 1.125rem;
+}
+.stat-bars {
+  display: grid;
+  gap: 0.35rem;
+  margin: 0 0 2rem;
+  padding: 0;
+  list-style: none;
+}
+.stat-bars li {
+  display: grid;
+  grid-template-columns: minmax(4.5rem, 9rem) 1fr 3rem;
+  align-items: center;
+  gap: 0.75rem;
+  font-size: 0.875rem;
+}
+.stat-label {
+  overflow: hidden;
+  color: var(--soft);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.stat-bar {
+  height: 0.75rem;
+  background: var(--alt);
+}
+.stat-fill {
+  display: block;
+  height: 100%;
+  background: var(--ink);
+}
+.stat-fill[data-lang="zh"] {
+  opacity: 0.65;
+}
+.stat-fill[data-lang="ko"] {
+  opacity: 0.4;
+}
+.stat-n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+/* 話題の時系列 */
+.tl-chart {
+  margin: 1.5rem 0 2rem;
+}
+.tl-bars {
+  display: grid;
+  gap: 0.25rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tl-bars a {
+  display: grid;
+  grid-template-columns: minmax(5rem, 9rem) 1fr 2.5rem;
+  align-items: center;
+  gap: 0.75rem;
+  min-height: 1.75rem;
+  color: var(--ink);
+  text-decoration: none;
+  font-size: 0.875rem;
+}
+.tl-day {
+  color: var(--soft);
+  white-space: nowrap;
+}
+.tl-bar {
+  display: block;
+  width: 100%;
+  height: 0.75rem;
+  background: var(--alt);
+}
+.tl-seg {
+  fill: var(--ink);
+}
+.tl-seg[data-lang="zh"] {
+  fill-opacity: 0.65;
+}
+.tl-seg[data-lang="ko"] {
+  fill-opacity: 0.4;
+}
+.tl-n {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.tl-days {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.tl-days .story-chip {
+  display: inline-block;
+  margin: 0 0 0.5rem;
+  font-size: 0.8125rem;
+}

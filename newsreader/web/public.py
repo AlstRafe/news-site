@@ -23,7 +23,8 @@ FUNNEL_SUFFIX = ".ts.net"
 HOST_VISITOR_KEY = "homepage.visitor"
 #: The one it sets instead on a public name's request from a device the owner signed in on.
 HOST_OWNER_KEY = "homepage.owner"
-#: What a visitor may send: translations and the read-only comparisons of a 読み比べ group.
+#: What a visitor may send: translations, the read-only comparisons of a 読み比べ group, and their own
+#: records under a sync code (they change nothing of this PC's).
 VISITOR_POSTS = frozenset(
     {
         "translate_selection",
@@ -37,6 +38,7 @@ VISITOR_POSTS = frozenset(
         "story_facts",
         "story_quotes",
         "story_words",
+        "sync_reading",
     }
 )
 #: The owner's pages (保存 is there for visitors too, with the list their browser keeps).
