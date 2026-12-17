@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block head %}<title>{{ _('読書の記録') }} | {{ app_name }}</title>{% endblock %}
+{% block main_class %} reading-stats-page{% endblock %}
+{% block content %}<nav class="chips my-tabs" aria-label="{{ _('自分の記録') }}"><a class="chip" href="{{ url_for('saved_page') }}">{{ _('保存した記事') }}</a><a class="chip active" aria-current="page" href="{{ url_for('reading_stats_page') }}">{{ _('読書の記録') }}</a>{% if not visitor() %}<a class="chip" href="{{ url_for('words_page') }}">{{ _('単語帳') }}</a>{% endif %}</nav>
+<div class="list-head"><h1>{{ _('読書の記録')|wbr }}</h1></div>
+<p class="hint my-note">{{ _('この端末で開いた記事から数えています。開いていた時間はページを見ていた間だけ数えます。記録はこのブラウザーの中にあり、サーバーには送りません（同期コードを使うときを除く）。')|wbr }}</p>
+<div id="reading-stats" data-outlets="{{ outlets|tojson|forceescape }}" aria-busy="true">
+<dl class="stat-tiles"><div><dt>{{ _('この 7 日に読んだ記事') }}</dt><dd data-stat="week">—</dd></div><div><dt>{{ _('この 7 日に読んだ時間') }}</dt><dd data-stat="minutes">—</dd></div><div><dt>{{ _('続けて読んだ日') }}</dt><dd data-stat="streak">—</dd></div><div><dt>{{ _('記録したすべての記事') }}</dt><dd data-stat="total">—</dd></div></dl>
+<section class="stat-block"><h2>{{ _('日ごと（14 日）')|wbr }}</h2><ol class="stat-bars days" data-chart="days"></ol></section>
+<section class="stat-block"><h2>{{ _('媒体ごと')|wbr }}</h2><ol class="stat-bars" data-chart="outlets"></ol></section>
+<section class="stat-block"><h2>{{ _('時間帯')|wbr }}</h2><ol class="stat-bars hours" data-chart="hours"></ol></section>
+</div>
+<p class="empty" id="reading-stats-empty" hidden>{{ _('まだ記録がありません。記事を開くと、ここに数が出ます。')|wbr }}</p>
+<p><button type="button" class="text-button" id="reading-stats-clear">{{ _('記録を消す') }}</button></p>
+{% endblock %}

@@ -89,6 +89,9 @@ def sweep(root: Path, db_path: Path, now: float | None = None) -> dict:
         "saved_days": saved_for,
     }
     reader = reading.path_for(db_path)
+    from newsreader.library import sync
+
+    result["sync_codes"] = sync.expire(sync.path_for(db_path), now)
     if saved_for:
         cutoff = now - saved_for * _DAY
         result.update(reading.expire(reader, _iso(cutoff), _iso(cutoff)))

@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% block head %}<title>{{ _('オフライン') }} | {{ app_name }}</title>{% endblock %}
+{% block content %}<div class="list-head"><h1>{{ _('いまはつながっていません')|wbr }}</h1></div>
+<p class="hint my-note">{{ _('この端末に残してある記事は、つながっていなくても読めます。「後で読む」で保存した記事と、最近開いた記事です。')|wbr }}</p>
+<ul class="story-members" id="offline-list" aria-busy="true"></ul>
+<p class="empty" id="offline-empty" hidden>{{ _('この端末に残してある記事はありません。') }}</p>
+<p><a class="back" href="{{ url_for('index') }}">{{ _('もう一度つないでみる') }}</a></p>
+{% endblock %}

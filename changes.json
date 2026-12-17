@@ -1,6 +1,60 @@
 {
   "changes": [
     {
+      "day": "2026-12-17",
+      "kind": "new",
+      "pr": [30],
+      "ja": "「保存」ページで同期コードを作ると、保存・既読・表示しない語・通知する語・読書の記録をほかの端末と同じにできるようにしました（名前やメールアドレスは要りません）。",
+      "ko": "'저장' 페이지에서 동기화 코드를 만들면 저장, 읽음, 숨길 단어, 알림 단어, 읽기 기록을 다른 기기와 같게 할 수 있습니다(이름이나 메일 주소는 필요 없습니다).",
+      "en-GB": "Make a sync code on the Saved page and what you saved, what you have read, hidden words, alert words and your reading record are the same on your other devices (no name or email address needed).",
+      "zh-TW": "在「儲存」頁面建立同步碼，就能讓儲存、已讀、不顯示的詞、通知詞和閱讀紀錄與其他裝置一致（不需要姓名或電子郵件）。"
+    },
+    {
+      "day": "2026-12-17",
+      "kind": "new",
+      "pr": [30],
+      "ja": "一覧を期間・原文の言語・並び順・写真の有無で絞り込めるようにしました。見たくない語や媒体を一覧に出さない設定もできます。",
+      "ko": "목록을 기간, 원문 언어, 정렬, 사진 여부로 좁힐 수 있습니다. 보고 싶지 않은 단어나 매체를 목록에서 숨기는 설정도 있습니다.",
+      "en-GB": "Lists can be narrowed by period, language of the original, order and whether there is a photo, and words or outlets you don't want can be kept off them.",
+      "zh-TW": "列表可以依期間、原文語言、排序和有無照片篩選，也能設定不顯示不想看的詞或媒體。"
+    },
+    {
+      "day": "2026-12-17",
+      "kind": "new",
+      "pr": [30],
+      "ja": "検索結果の「新着を知らせる」で、その語の記事が入るとサイトを開いている間に知らせます（端末の通知も使えます）。",
+      "ko": "검색 결과의 '새 기사 알림'을 누르면 그 단어의 기사가 들어올 때 사이트를 열어 둔 동안 알려 드립니다(기기 알림도 쓸 수 있습니다).",
+      "en-GB": "Alert me on search results tells you, while the site is open, when an article with the word comes in (device notifications too).",
+      "zh-TW": "在搜尋結果按「新文章通知」，有含該詞的文章進來時，會在開著網站的期間通知你（也可使用裝置通知）。"
+    },
+    {
+      "day": "2026-12-17",
+      "kind": "new",
+      "pr": [30],
+      "ja": "「読書の記録」ページで、この端末で読んだ記事の数・時間・媒体・時間帯を見られるようにしました。",
+      "ko": "'읽기 기록' 페이지에서 이 기기에서 읽은 기사 수, 시간, 매체, 시간대를 볼 수 있습니다.",
+      "en-GB": "The new Reading record page shows how many articles you opened on this device, for how long, from which outlets and at what time of day.",
+      "zh-TW": "新增「閱讀紀錄」頁面，可查看在這台裝置讀過的文章數、時間、媒體和時段。"
+    },
+    {
+      "day": "2026-12-17",
+      "kind": "new",
+      "pr": [30],
+      "ja": "「後で読む」で保存した記事と最近開いた記事は、端末に残してオフラインでも読めるようにしました。",
+      "ko": "'나중에 읽기'로 저장한 기사와 최근에 연 기사는 기기에 남겨 오프라인에서도 읽을 수 있습니다.",
+      "en-GB": "Articles saved with Read later, and the ones opened recently, are kept on your device and can be read offline.",
+      "zh-TW": "用「稍後閱讀」儲存的文章和最近開啟的文章會保留在裝置上，離線也能閱讀。"
+    },
+    {
+      "day": "2026-12-17",
+      "kind": "new",
+      "pr": [30],
+      "ja": "検索結果の「時系列で見る」で、その語の記事を日ごとに古い順に並べ、どの媒体がいつ報じたかを追えるようにしました。",
+      "ko": "검색 결과의 '시간순으로 보기'에서 그 단어의 기사를 날짜별로 오래된 순으로 나열해, 어느 매체가 언제 보도했는지 따라갈 수 있습니다.",
+      "en-GB": "See over time on search results lists the articles with the word day by day, oldest first, so you can follow which outlet reported it when.",
+      "zh-TW": "在搜尋結果按「依時間順序看」，會把含該詞的文章由舊到新按日排列，可追蹤哪家媒體在何時報導。"
+    },
+    {
       "day": "2026-12-15",
       "kind": "better",
       "pr": [29],

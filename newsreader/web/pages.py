@@ -202,11 +202,70 @@ def _list_filters() -> tuple[str, str, str]:
     return request.args.get("source", "")[:100], genre, request.args.get("q", "").strip()[:100]
 
 
+#: 検索の絞り込み: the periods (days) and the outlets' languages a list can be narrowed to.
+LIST_DAYS = (1, 3, 7, 14)
+LIST_LANGS = ("en", "zh", "ko")
+#: 表示しない語・媒体: the cookie a device keeps them in ({"w": [words], "s": [outlets]}, set by prefs.js).
+MUTE_COOKIE = "newsbridge-mute"
+MAX_MUTED = 20
+
+
+def list_narrowing() -> dict:
+    """The list's narrowing from the address, only what is set and valid: {"days", "lang", "sort", "photo"}
+    (as they go back into links)."""
+    keep: dict[str, str] = {}
+    days = request.args.get("days", "")
+    if days.isdecimal() and int(days) in LIST_DAYS:
+        keep["days"] = days
+    if request.args.get("lang") in LIST_LANGS:
+        keep["lang"] = request.args["lang"]
+    if request.args.get("sort") == "old":
+        keep["sort"] = "old"
+    if request.args.get("photo") == "1":
+        keep["photo"] = "1"
+    return keep
+
+
+def muted() -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """(words, outlets) this device chose not to see in the lists, from its cookie; empty when unreadable."""
+    import json
+    from urllib.parse import unquote
+
+    raw = request.cookies.get(MUTE_COOKIE, "")
+    try:
+        value = json.loads(unquote(raw)) if raw else {}
+    except ValueError:
+        return (), ()
+    if not isinstance(value, dict):
+        return (), ()
+
+    def clean(items, limit: int) -> tuple[str, ...]:
+        out: list[str] = []
+        for item in items if isinstance(items, list) else []:
+            if isinstance(item, str):
+                item = " ".join(item.split())[:limit]
+                if item and item.casefold() not in {o.casefold() for o in out}:
+                    out.append(item)
+        return tuple(out[:MAX_MUTED])
+
+    return clean(value.get("w"), 40), clean(value.get("s"), 100)
+
+
+def _since(days: int) -> str:
+    """The start of the last ``days`` days, to the hour (one cached list per hour, not per second)."""
+    from datetime import UTC, datetime, timedelta
+
+    return (datetime.now(UTC) - timedelta(days=days)).strftime("%Y-%m-%dT%H:00:00Z")
+
+
 @routes.get("/", "index")
 def index_page():
+    from newsreader.branding import SOURCE_LANGUAGES
     from newsreader.library import genres
 
     source, genre, query = _list_filters()
+    keep = list_narrowing()
+    mute_words, mute_sources = muted()
     try:
         page = int(request.args.get("page", "1"))
     except ValueError:
@@ -215,7 +274,19 @@ def index_page():
     english = query_in_english(query) if re.search(r"[^\x00-\x7f]", query) else ""
     pivot_words = index.search_words(english or query)
     result = index.list_articles(
-        db, source=source, query=query, page=page, per_page=PER_PAGE, pivot_words=pivot_words, genre=genre
+        db,
+        source=source,
+        query=query,
+        page=page,
+        per_page=PER_PAGE,
+        pivot_words=pivot_words,
+        genre=genre,
+        since=_since(int(keep["days"])) if "days" in keep else "",
+        sources_in=tuple(sorted(n for n, lang in SOURCE_LANGUAGES.items() if lang == keep.get("lang"))),
+        photo="photo" in keep,
+        oldest_first="sort" in keep,
+        mute_words=() if query else mute_words,
+        mute_sources=() if source else tuple(s for s in mute_sources),
     )
     from newsreader.library import stories
 
@@ -226,7 +297,7 @@ def index_page():
         item["story"] = marks.get(item["id"])
     # The newest stories several outlets reported, on the first page of the plain list only;
     # the one most outlets carry leads the page with its picture.
-    narrowed = bool(source or query or genre or result["page"] > 1)
+    narrowed = bool(source or query or genre or keep or result["page"] > 1)
     highlights = [] if narrowed else front_stories(db)
     # Headlines already translated into the page's language are printed with the page (the rest are
     # fetched after load).
@@ -279,6 +350,11 @@ def index_page():
             topic_cards=topic_cards,
             following=any(t.casefold() == query.casefold() for t in followed) if query else False,
             opening=not narrowed,
+            keep=keep,
+            muted=result["muted"],
+            mute_words=mute_words,
+            mute_sources=mute_sources,
+            list_days=LIST_DAYS,
             hourly=collects_hourly(),
         )
     )

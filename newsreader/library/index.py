@@ -701,6 +701,8 @@ def _like(text: str) -> str:
 #: The order of the article lists (newest first; undated articles last, by file time). The id
 #: only settles exact ties so that "next article" below follows the list exactly.
 _LIST_ORDER = "CASE WHEN published = '' THEN 1 ELSE 0 END, published DESC, mtime DESC, id DESC"
+#: The same, oldest first (検索の絞り込み「古い順」); undated articles still last.
+_LIST_ORDER_OLD = "CASE WHEN published = '' THEN 1 ELSE 0 END, published ASC, mtime ASC, id ASC"
 
 
 _SEARCH_STOP = frozenset(
@@ -768,15 +770,34 @@ def list_articles(
     per_page: int = 24,
     pivot_words: list[str] | None = None,
     genre: str = "",
+    since: str = "",
+    sources_in: tuple[str, ...] = (),
+    photo: bool = False,
+    oldest_first: bool = False,
+    mute_words: tuple[str, ...] = (),
+    mute_sources: tuple[str, ...] = (),
 ) -> dict:
     """Newest first. Articles without a parsed date fall back to file time. Never loads bodies.
 
     ``pivot_words`` (from ``search_words``) also finds articles whose English headline matches,
-    so an English (or translated) search reaches headlines written in Chinese or Korean."""
+    so an English (or translated) search reaches headlines written in Chinese or Korean.
+
+    Narrowing (検索の絞り込み): ``since`` (ISO, published at or after), ``sources_in`` (outlets of one
+    language), ``photo`` (with a picture), ``oldest_first``. ``mute_words`` / ``mute_sources`` (表示しない
+    語・媒体) leave out articles whose headline or opening has a word, or that come from an outlet;
+    ``muted`` in the answer says how many were left out that way."""
     where, params = ["error = ''"], []
     if source:
         where.append("source = ?")
         params.append(source)
+    if since:
+        where.append("published >= ?")
+        params.append(since)
+    if sources_in:
+        where.append(f"source IN ({','.join('?' * len(sources_in))})")
+        params += list(sources_in)
+    if photo:
+        where.append("thumb_src != ''")
     if genre:
         where.append("genre = ?")
         params.append("" if genre == genres.OTHER else genre)
@@ -788,15 +809,36 @@ def list_articles(
             extra = f" OR id IN ({','.join('?' * len(matches))})" if matches else ""
             where.append(f"(title LIKE ? ESCAPE '\\' OR lead LIKE ? ESCAPE '\\'{extra})")
             params += [_like(query), _like(query), *matches]
+        mute, mute_params = [], []
+        if mute_sources:
+            mute.append(f"source NOT IN ({','.join('?' * len(mute_sources))})")
+            mute_params += list(mute_sources)
+        for word in mute_words:
+            mute.append("title NOT LIKE ? ESCAPE '\\' AND lead NOT LIKE ? ESCAPE '\\'")
+            mute_params += [_like(word), _like(word)]
         clause = " AND ".join(where)
+        muted = 0
+        if mute:
+            before = db.execute(f"SELECT COUNT(*) FROM articles WHERE {clause}", params).fetchone()[0]
+            clause = " AND ".join(where + mute)
+            params = params + mute_params
         total = db.execute(f"SELECT COUNT(*) FROM articles WHERE {clause}", params).fetchone()[0]
+        if mute:
+            muted = before - total
+        order = _LIST_ORDER_OLD if oldest_first else _LIST_ORDER
         rows = db.execute(
             f"""SELECT {_LIST_COLUMNS} FROM articles WHERE {clause}
-                ORDER BY {_LIST_ORDER}
+                ORDER BY {order}
                 LIMIT ? OFFSET ?""",
             params + [per_page, (page - 1) * per_page],
         ).fetchall()
-    return {"items": [dict(r) for r in rows], "total": total, "page": page, "pages": max(1, -(-total // per_page))}
+    return {
+        "items": [dict(r) for r in rows],
+        "total": total,
+        "muted": muted,
+        "page": page,
+        "pages": max(1, -(-total // per_page)),
+    }
 
 
 def _storable(article_id) -> bool:
@@ -889,3 +931,45 @@ def find_by_file(db_path: Path, source: str, filename: str) -> dict | None:
             f"SELECT {_LIST_COLUMNS} FROM articles WHERE source = ? AND filename = ?", (source, filename)
         ).fetchone()
     return dict(row) if row else None
+
+
+#: キーワード通知: a word lists at most this many of its new articles.
+ALERT_ITEMS = 3
+
+
+def newer_matching(db_path: Path, words: list[str], since: str) -> list[dict]:
+    """キーワード通知: per word, the articles published after ``since`` whose headline or opening has it
+    (or whose English headline matches it, for an English word): [{"word", "count", "items"}] for the
+    words that have any, newest first."""
+    out = []
+    with closing(connect(db_path)) as db:
+        for word in words:
+            pivot = search_words(word) if re.fullmatch(r"[\x00-\x7f]+", word) else []
+            matches = [i for i in _pivot_matches(db, pivot)] if pivot else []
+            extra = f" OR id IN ({','.join('?' * len(matches))})" if matches else ""
+            rows = db.execute(
+                f"""SELECT id, source, title, published FROM articles
+                    WHERE error = '' AND published > ? AND (title LIKE ? ESCAPE '\\' OR lead LIKE ? ESCAPE '\\'{extra})
+                    ORDER BY {_LIST_ORDER}""",
+                (since, _like(word), _like(word), *matches),
+            ).fetchall()
+            if rows:
+                out.append({"word": word, "count": len(rows), "items": [dict(r) for r in rows[:ALERT_ITEMS]]})
+    return out
+
+
+def get_many(db_path: Path, article_ids: list[int]) -> list[dict]:
+    """``get`` for many articles over one connection (missing ids left out, order not kept)."""
+    out: list[dict] = []
+    article_ids = [i for i in article_ids if _storable(i)]
+    with closing(connect(db_path)) as db:
+        for start in range(0, len(article_ids), 500):
+            chunk = article_ids[start : start + 500]
+            out += [
+                dict(r)
+                for r in db.execute(
+                    f"SELECT {_LIST_COLUMNS} FROM articles WHERE error = '' AND id IN ({','.join('?' * len(chunk))})",
+                    chunk,
+                )
+            ]
+    return out

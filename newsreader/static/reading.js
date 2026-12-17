@@ -51,14 +51,17 @@
     const on = save.getAttribute("aria-pressed") !== "true";
     if (save.dataset.local) {
       const others = ids("newsbridge-saved").filter((n) => n !== id);
-      if (keep("newsbridge-saved", on ? [id, ...others] : others)) show(on);
-      else save.textContent = T("このブラウザーでは保存できません");
+      if (keep("newsbridge-saved", on ? [id, ...others] : others)) {
+        show(on);
+        NR.markSaved?.(id, on); // the time of the change (端末間の同期) and the offline copy (prefs.js)
+      } else save.textContent = T("このブラウザーでは保存できません");
       return;
     }
     save.disabled = true;
     try {
       const payload = await post("/api/saved", { id, saved: on });
       show(payload.saved);
+      NR.offline?.(`${base}/a/${id}`, payload.saved); // kept on this device for reading offline (prefs.js)
     } catch (error) {
       save.textContent = error.message;
     } finally {
