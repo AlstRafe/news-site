@@ -2,6 +2,7 @@
 読書の記録, オフライン保存 and 話題の時系列."""
 
 import json
+import re
 import sys
 import tempfile
 import time
@@ -177,6 +178,20 @@ class OfflineAndStatsTests(WebTestCase):
         self.assertIn("&#34;CNA&#34;", page)  # the outlets' names and languages for the bars
         article = self.client.get(f"/a/{self.cna}", headers=H).get_data(as_text=True)
         self.assertIn('data-source="CNA" data-minutes="1"', article)
+
+    def test_the_survey_page_and_where_its_result_points(self):
+        page = self.client.get("/survey", **VISITOR).get_data(as_text=True)
+        self.assertIn('id="survey"', page)
+        self.assertIn("survey-data.js", page)
+        self.assertIn('data-home=""', page)  # on its own there is no site list to sum the results up
+        under = self.client.get("/survey", environ_overrides={"SCRIPT_NAME": "/news"}, **{"headers": H})
+        self.assertIn('data-home="/survey"', under.get_data(as_text=True))
+        data = Path(__file__).resolve().parents[1] / "newsreader" / "static" / "survey-data.js"
+        addresses = set(re.findall(r'href: "([^"]+)"', data.read_text(encoding="utf-8")))
+        self.assertGreater(len(addresses), 8)
+        for address in addresses:
+            with self.subTest(address):
+                self.assertEqual(self.client.get(address, **VISITOR).status_code, 200)
 
 
 if __name__ == "__main__":

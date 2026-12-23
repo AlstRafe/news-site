@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% block head %}<title>{{ _('保存した記事') }} | {{ app_name }}</title>{% endblock %}
 {% block content %}
-{% if local %}<nav class="chips my-tabs" aria-label="{{ _('自分の記録') }}"><a class="chip active" aria-current="page" href="{{ url_for('saved_page') }}">{{ _('保存した記事') }}</a><a class="chip" href="{{ url_for('reading_stats_page') }}">{{ _('読書の記録') }}</a></nav>
+{% if local %}<nav class="chips my-tabs" aria-label="{{ _('自分の記録') }}"><a class="chip active" aria-current="page" href="{{ url_for('saved_page') }}">{{ _('保存した記事') }}</a><a class="chip" href="{{ url_for('reading_stats_page') }}">{{ _('読書の記録') }}</a><a class="chip" href="{{ url_for('survey_page') }}">{{ _('読み方診断') }}</a></nav>
 <div class="list-head"><h1>{{ _('保存した記事')|wbr }}</h1><span class="count" id="local-saved-count"></span></div>
 <p class="hint my-note">{{ _('記事の「後で読む」で保存した記事です。この端末のブラウザーに保存しているので、ほかの端末やブラウザーには出ません。') }}</p>
 {% if keep_days %}<p class="hint my-note expiry-note">{{ _('記事は取得から {count} 日でサイトから消え、この一覧からも外れます。', count=keep_days) }}</p>{% endif %}
@@ -14,7 +14,7 @@
 <div class="sync-on" id="sync-on" hidden><p>{{ _('この端末の同期コード') }} <code class="sync-code" id="sync-code"></code> <button type="button" class="text-button" id="sync-copy">{{ _('コピー') }}</button></p>
 <p class="hint" id="sync-when"></p><p><button type="button" class="text-button" id="sync-now">{{ _('いま同期する') }}</button> <button type="button" class="text-button" id="sync-leave">{{ _('この端末の同期をやめる') }}</button> <button type="button" class="text-button" id="sync-delete">{{ _('コードを消す（すべての端末）') }}</button></p></div>
 <p class="hint" id="sync-status" role="status" aria-live="polite"></p></section>
-{% else %}<nav class="chips my-tabs" aria-label="{{ _('自分の記録') }}"><a class="chip active" aria-current="page" href="{{ url_for('saved_page') }}">{{ _('保存した記事') }}<span>{{ items|length }}</span></a><a class="chip" href="{{ url_for('reading_stats_page') }}">{{ _('読書の記録') }}</a><a class="chip" href="{{ url_for('words_page') }}">{{ _('単語帳') }}</a></nav>
+{% else %}<nav class="chips my-tabs" aria-label="{{ _('自分の記録') }}"><a class="chip active" aria-current="page" href="{{ url_for('saved_page') }}">{{ _('保存した記事') }}<span>{{ items|length }}</span></a><a class="chip" href="{{ url_for('reading_stats_page') }}">{{ _('読書の記録') }}</a><a class="chip" href="{{ url_for('words_page') }}">{{ _('単語帳') }}</a><a class="chip" href="{{ url_for('survey_page') }}">{{ _('読み方診断') }}</a></nav>
 <div class="list-head"><h1>{{ _('保存した記事')|wbr }}</h1><span class="count">{{ _('{count} 件', count=items|length) }}</span></div>
 <p class="hint my-note">{{ _('記事の「後で読む」で保存した記事です。この PC のサーバーに保存するので、PC で保存した記事もスマホで読めます。') }}</p>
 {% if saved_days %}<p class="hint my-note expiry-note">{{ _('保存は {count} 日で消えます。保存中の記事は残り、ほかの記事は取得から {days} 日で消えます。', count=saved_days, days=keep_days) }}</p>{% endif %}

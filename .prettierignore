@@ -10,3 +10,5 @@ package-lock.json
 newsreader/phrases/*.json
 # World outlines (Natural Earth via world-atlas), generated and kept on one line.
 newsreader/library/data/
+# Survey questions: one option per line, four languages side by side (survey.js).
+newsreader/static/survey-data.js

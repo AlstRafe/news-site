@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% block head %}<title>{{ _('読み方診断') }} | {{ app_name }}</title><link rel="stylesheet" href="{{ asset('survey.css') }}">{% endblock %}
+{% block description %}{{ _('好きなジャンル、記事の読み方、読む理由を答えると、いまの傾向と補うとよいところ、合う読み方がわかります。') }}{% endblock %}
+{% block main_class %} survey-page{% endblock %}
+{% block content %}{# 設問診断。答えも結果もブラウザの中だけ（survey.js。共通の部品で、home-page の homepage/survey/ が元） #}
+<nav class="chips my-tabs" aria-label="{{ _('自分の記録') }}"><a class="chip" href="{{ url_for('saved_page') }}">{{ _('保存した記事') }}</a><a class="chip" href="{{ url_for('reading_stats_page') }}">{{ _('読書の記録') }}</a>{% if not visitor() %}<a class="chip" href="{{ url_for('words_page') }}">{{ _('単語帳') }}</a>{% endif %}<a class="chip active" aria-current="page" href="{{ url_for('survey_page') }}">{{ _('読み方診断') }}</a></nav>
+<div class="list-head"><h1>{{ _('読み方診断')|wbr }}</h1></div>
+<p class="hint my-note">{{ _('好きなジャンル、記事の読み方、読む理由を答えると、いまの傾向と補うとよいところ、合う読み方がわかります。')|wbr }}</p>
+{% set site_list = request.script_root.rpartition('/')[0] ~ '/' if request.script_root else '' %}<div class="sv" id="survey" data-base="{{ request.script_root }}" data-home="{% if site_list %}{{ site_list }}survey{% endif %}" data-outlets="{{ outlets|tojson|forceescape }}" aria-busy="true"><noscript><p>{{ _('この診断は JavaScript を使います。') }}</p></noscript></div>
+{% endblock %}
+{% block scripts %}<script src="{{ asset('survey.js') }}" defer></script><script src="{{ asset('survey-data.js') }}" defer></script><script src="{{ asset('survey-page.js') }}" defer></script>{% endblock %}

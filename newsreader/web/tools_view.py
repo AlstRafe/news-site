@@ -96,6 +96,18 @@ def reading_stats_page():
     return response
 
 
+@routes.get("/survey", "survey_page")
+def survey_page():
+    """読み方診断: the questions, the scoring and the result all stay in the browser (survey.js)."""
+    from newsreader import i18n
+    from newsreader.branding import SOURCE_LANGUAGES
+
+    outlets = {name: i18n.text(name) for name in SOURCE_LANGUAGES}
+    response = current_app.make_response(render_template("survey.html", outlets=outlets))
+    response.headers["Cache-Control"] = "no-cache"
+    return response
+
+
 @routes.get("/offline", "offline_page")
 def offline_page():
     """What the service worker shows when a page cannot be fetched: the articles kept on this device."""
