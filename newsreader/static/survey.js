@@ -82,7 +82,7 @@
       "就這些題目來看，沒有明顯不足的地方。",
     ],
     next3: ["次にすること", "다음에 할 일", "What to do next", "接下來可以做的事"],
-    missed: ["まちがえた設問", "틀린 문항", "Questions you missed", "答錯的題目"],
+    missed: ["まちがえた・とばした設問", "틀리거나 건너뛴 문항", "Questions you missed", "答錯或跳過的題目"],
     answer: ["答え: {a}", "답: {a}", "Answer: {a}", "答案：{a}"],
     facts: [
       "このブラウザに残っている記録から",
@@ -258,7 +258,7 @@
     "読み比べ|見比べ|立ち回り|撃ち合い|撃ち切|振り返|振り向|使い分|切り分|切り替|切り出|引き受|引き継|組み合|受け答え|" +
       "受け入れ|受け取|答え直|答え合わせ|聞き手|聞き取|取り組|取り返|取り出|取り直|思い切|書き出|書き残|書き留|持ち帰|" +
       "持ち歩|手伝い|当てはま|呼び出|立て直|落ち着|勝ち負け|見落と|割り当|作り直|倒し返|くり返|抜き打ち|お金|行き来|" +
-      "生き物|読み終|目を通|突き止|読み込|気持ち|1 か所|呼び名",
+      "生き物|読み終|目を通|突き止|読み込|気持ち|か所|呼び名",
     "g",
   );
   function pieces(text, lang) {
@@ -554,16 +554,6 @@
         facts.forEach((f) => list.append(make("li", "", pick(f, lang0))));
         part(w("facts"), list);
       }
-      if (result.missed.length) {
-        const list = make("ul", "sv-missed");
-        result.missed.forEach((m) => {
-          const li = make("li");
-          li.append(make("b", "", pick(m.q, lang0)), make("p", "", w("answer", { a: pick(m.a, lang0) })));
-          if (m.why) li.append(make("p", "sv-hint", pick(m.why, lang0)));
-          list.append(li);
-        });
-        part(w("missed"), list);
-      }
       const next = part(w("next3"), links(result.next, lang0, base));
       const act = options.act && options.act(result, entry.answers);
       if (act) {
@@ -579,6 +569,16 @@
           said,
         );
         next.append(row);
+      }
+      if (result.missed.length) {
+        const list = make("ul", "sv-missed");
+        result.missed.forEach((m) => {
+          const li = make("li");
+          li.append(make("b", "", pick(m.q, lang0)), make("p", "", w("answer", { a: pick(m.a, lang0) })));
+          if (m.why) li.append(make("p", "sv-hint", pick(m.why, lang0)));
+          list.append(li);
+        });
+        part(w("missed"), list);
       }
       const foot = make("p", "sv-go sv-foot");
       const said = make("span", "sv-hint");
