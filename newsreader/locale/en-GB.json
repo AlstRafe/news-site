@@ -230,6 +230,7 @@
   "この記事に出てくる名前": "Names in this article",
   "この記事の画像": "Image from this article",
   "この記事はこのグループに入っていません。": "This article is not in this group.",
+  "この診断は JavaScript を使います。": "This quiz needs JavaScript.",
   "この話題を追う": "Follow this topic",
   "この語がある記事が入ると、サイトを開いている間に画面の下で知らせます。端末の通知も選べます。": "When an article with the word comes in, you're told at the bottom of the screen while the site is open. Device notifications can be turned on too.",
   "この語がある記事を一覧に出さない（検索では出ます）": "Keep articles with this word off the lists (search results still show them)",
@@ -618,6 +619,7 @@
   "大邱": "Daegu",
   "大阪": "Osaka",
   "失敗": "Failed",
+  "好きなジャンル、記事の読み方、読む理由を答えると、いまの傾向と補うとよいところ、合う読み方がわかります。": "Answer a few questions about your topics, how you read and why, and see your habits, what to work on and which features suit you.",
   "媒体くらべ": "Outlets compared",
   "媒体ごと": "By outlet",
   "媒体ごとに並べて読む": "Read side by side by outlet",
@@ -955,6 +957,7 @@
   "語を入れて追加": "Type a word to add",
   "語を入れると、その語がある記事を古い順に日ごとに並べます。どの媒体がいつ報じたか、話題がどう動いたかを追えます。": "Type a word to see every article with it, oldest first, day by day: which outlet reported it when, and how the story moved.",
   "読み上げ": "Read aloud",
+  "読み方診断": "Reading style quiz",
   "読み比べ": "Compare",
   "読み比べ {n} 媒体": {
    "one": "Compare {n} outlet",
