@@ -2520,20 +2520,17 @@ main.article > .back {
 .text-size .act[aria-pressed="true"]::before {
   content: none;
 }
+/* One running line of text: it breaks where a sentence would, on a phone too */
 .provenance {
   flex-basis: 100%;
   margin: 0;
   font-size: 0.875rem;
   color: var(--soft);
 }
-.provenance .prov-item {
-  padding: 0 !important;
-  background: none !important;
-  border: 0 !important;
-}
 .provenance .prov-item + .prov-item::before {
-  content: "· ";
+  content: " · ";
   color: var(--soft);
+  font-weight: 400;
 }
 .prov-head {
   margin-right: 0.5rem;
@@ -3388,8 +3385,8 @@ a:hover > .chart-dot {
   color: var(--ink);
   font-size: 1.05rem;
   font-weight: 700;
+  line-height: 1.35;
   text-decoration: none;
-  white-space: nowrap;
 }
 .name-chips a:hover {
   color: var(--link);
@@ -4481,11 +4478,32 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
   background: var(--alt);
 }
 .summary-head {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   gap: 0.5rem 1rem;
+}
+/* "3 sentences" is a long choice: the buttons give way before the page grows wider than the phone */
+.summary-head .segmented {
+  max-width: 100%;
+}
+.summary-head .seg {
+  min-width: 0;
+  padding: 0.3rem clamp(0.3rem, 3cqi, 1rem);
+  line-height: 1.25;
+  white-space: normal;
+}
+@container (max-width: 13rem) {
+  .summary-head .segmented:lang(en) {
+    flex-direction: column;
+    width: 100%;
+  }
+  .summary-head .seg:lang(en) + .seg {
+    border-top: 1px solid var(--edge);
+    border-left: 0;
+  }
 }
 .digest-box h2 {
   margin: 0;

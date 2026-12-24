@@ -9,7 +9,7 @@ from __future__ import annotations
 import platform
 import re
 import time
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 
 from flask import current_app, jsonify, render_template, request
@@ -17,6 +17,7 @@ from flask import current_app, jsonify, render_template, request
 from newsreader import i18n, paths
 from newsreader.library import index, status, stories
 from newsreader.services.cache import monthly_translation_usage
+from newsreader.web import zones
 from newsreader.web.assets import CACHE_LIST
 from newsreader.web.routing import Routes
 
@@ -25,13 +26,12 @@ _STARTED = time.time()
 
 
 def local_version(text: str) -> str:
-    """ "phase-9 (abc1234) 2026-10-18 18:43 +0000" with the time shown in this PC's timezone
-    (the deployment tool may run in another timezone)."""
+    """ "phase-9 (abc1234) 2026-10-18 18:43 +0000" with the time as the reader's clock shows it."""
     match = re.search(r"(\d{4}-\d{2}-\d{2} \d{2}:\d{2} [+-]\d{4})$", text or "")
     if not match:
         return text
     try:
-        moment = datetime.strptime(match.group(1), "%Y-%m-%d %H:%M %z").astimezone()
+        moment = zones.local(datetime.strptime(match.group(1), "%Y-%m-%d %H:%M %z"))
     except ValueError:
         return text
     return text[: match.start()] + moment.strftime("%Y-%m-%d %H:%M")
@@ -123,7 +123,7 @@ def status_page():
             usage=monthly_translation_usage(),
             version=local_version(paths.deployed_version()) or i18n.text("（開発版）"),
             python=platform.python_version(),
-            started=time.strftime("%Y-%m-%d %H:%M", time.localtime(_STARTED)),
+            started=zones.local(datetime.fromtimestamp(_STARTED, UTC)).strftime("%Y-%m-%d %H:%M"),
             logon_task=paths.LOGON_TASK_RECORD.is_file(),
         )
     )

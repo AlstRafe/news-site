@@ -74,7 +74,14 @@
     }
   });
 
-  // 1d. The masthead's clocks: the time in the outlets' cities, kept going (the server wrote the time it was made at).
+  // 1d. The reader's own time zone, for the times on the pages (web/zones.py): the server knows it from the next page on.
+  const zoneHere = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  if (zoneHere && !document.cookie.split("; ").includes(`tz=${zoneHere}`)) {
+    const secure = location.protocol === "https:" ? "; secure" : "";
+    document.cookie = `tz=${zoneHere}; path=/; max-age=31536000; samesite=lax${secure}`;
+  }
+
+  // 1e. The masthead's clocks: the time in the outlets' cities, kept going (the server wrote the time it was made at).
   const clocks = [...document.querySelectorAll(".clocks time")].map((time) => {
     const zone = { hour: "2-digit", minute: "2-digit", timeZone: time.dataset.zone };
     const format = new Intl.DateTimeFormat("en-GB", zone);

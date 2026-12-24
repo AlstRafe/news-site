@@ -15,6 +15,9 @@ from collections import Counter, OrderedDict
 from contextlib import closing
 from pathlib import Path
 
+from newsreader.branding import SOURCE_LANGUAGES
+from newsreader.library import index
+from newsreader.library import names as known_names
 from newsreader.services import sentences
 
 #: Sentences of the short, medium and long extract.
@@ -50,12 +53,12 @@ def summary(paragraphs: list[str], lang: str) -> dict:
     A sentence scores by how much of the article's frequent vocabulary it carries (per term, so long
     sentences are not favoured), with a bonus for coming early (news puts the gist first)."""
     found: list[tuple[int, str]] = []
-    for index, paragraph in enumerate(paragraphs):
+    for place, paragraph in enumerate(paragraphs):
         for piece in sentences.split(paragraph):
             text = piece.strip()
             size = len(text.split()) if lang == "en" else len(text)
             if (lang == "en" and 6 <= size <= 70) or (lang != "en" and 15 <= size <= 220):
-                found.append((index, text))
+                found.append((place, text))
     if len(found) < SUMMARY_MIN_SENTENCES:
         return {}
     terms = [_terms(text, lang) for _, text in found]
@@ -86,18 +89,52 @@ _NOT_NAMES = frozenset(
     "Every Each Another Such Any All Both Few Several Other Others One Two Three Four Five No Not Yet So Then Now "
     "Mr Mrs Ms Dr Sir Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May "
     "June July August September October November December BBC Reuters AP AFP CNA Yonhap Getty Images Image "
-    "Watch Read More Also Some Many Most According Officials Police Government President Minister Prime".split()
+    "Watch Read More Also Some Many Most According Officials Police Government President Minister Prime Follow "
+    "Because Later Back Jan Feb Mar Apr Jun Jul Aug Sept Sep Oct Nov Dec".split()
 )
+#: "I'll", "It's", "We’ve": a pronoun and its verb.
+_SHORTENED = re.compile(r"^(?:I|It|He|She|We|You|They|That|There|Here|What|Who|Let)[’'](?:s|m|d|ll|re|ve)$")
 #: Where a capital says nothing: at the start of the text, after a full stop, a colon or an opening quotation mark.
 _SENTENCE_START = re.compile(r"(?:^|[.!?…:;]['\"’”)\]]*\s+|(?:^|\s)[\"“‘(\[]+)$")
+#: What a person is called by before the name ("Ukrainian President Volodymyr Zelensky").
+_TITLES = frozenset(
+    "president minister premier chancellor king queen prince princess pope secretary senator governor mayor leader "
+    "chairman chairwoman ceo chief director general judge justice sir".split()
+)
+#: "AI-driven", "Seoul-based": says how something is, names nothing.
+_MADE_OF = re.compile(r"-(?:based|backed|driven|led|native|powered|related|style)$", re.IGNORECASE)
 #: Names shown per article.
 MAX_NAMES = 8
 
 
-def names(texts: list[str]) -> list[str]:
+@index.kept_until_changed
+def ordinary_words(db_path: Path) -> set[str]:
+    """The ordinary words (``names.ordinary``) of every headline in English here, and of what English articles start with."""
+    english = [source for source, language in SOURCE_LANGUAGES.items() if language == "en"]
+    with closing(index.connect(db_path)) as db:
+        rows = db.execute(
+            "SELECT s.pivot, a.source, a.lead FROM articles a JOIN story_items s ON s.article_id = a.id "
+            "WHERE a.error = '' AND s.pivot IS NOT NULL"
+        ).fetchall()
+    return known_names.ordinary(
+        text for row in rows for text in (row["pivot"], row["lead"] if row["source"] in english else "") if text
+    )
+
+
+def _person(words: list[str]) -> list[str]:
+    """``words`` without the title before a known name: "US President Donald Trump" is Donald Trump."""
+    if known_names.in_english(" ".join(words)):
+        return words
+    for at in range(1, len(words)):
+        if words[at - 1].casefold() in _TITLES and known_names.in_english(" ".join(words[at:])):
+            return words[at:]
+    return words
+
+
+def names(texts: list[str], ordinary: set[str] = frozenset()) -> list[str]:
     """Proper names (people, places, organisations) in English text: capitalised words that are not
-    only there because a sentence starts with them, most mentioned first."""
-    from newsreader.library import names as known_names
+    only there because a sentence starts with them, most mentioned first. ``ordinary``: words that alone name
+    nothing, whatever this text writes with a capital."""
     from newsreader.library.stories_core import is_title_case
 
     common = known_names.ordinary(texts)
@@ -108,13 +145,23 @@ def names(texts: list[str]) -> list[str]:
         for match in _NAME.finditer(text):
             words = re.sub(r"[’']s$", "", match.group(0)).strip(".-").split()
             starts = everywhere or bool(_SENTENCE_START.search(text[: match.start()]))
-            while words and (words[0] in _NOT_NAMES or starts and words[0].casefold() in common):
+            while words and (
+                words[0] in _NOT_NAMES
+                or words[0].islower()
+                or _SHORTENED.match(words[0])
+                or _MADE_OF.search(words[0])
+                or starts
+                and words[0].casefold() in common
+            ):
                 words.pop(0)
                 starts = everywhere
-            while words and (words[-1] in _NOT_NAMES or words[-1].islower()):
+            while words and (words[-1] in _NOT_NAMES or words[-1].islower() or _SHORTENED.match(words[-1])):
                 words.pop()
+            words = _person(words)
             name = " ".join(words)
             if len(name) < 3 or name in _NOT_NAMES or name.isupper() and len(name) > 6:
+                continue
+            if name.casefold() in ordinary and not known_names.in_english(name):
                 continue
             if starts and (everywhere or len(words) == 1) and not known_names.in_english(name):
                 unsure[name] += 1
@@ -132,8 +179,6 @@ def names(texts: list[str]) -> list[str]:
 
 
 def _pivot(db_path: Path, article_id: int) -> str:
-    from newsreader.library import index
-
     with closing(index.connect(db_path)) as db:
         row = db.execute("SELECT pivot FROM story_items WHERE article_id = ?", (article_id,)).fetchone()
     return (row[0] if row else "") or ""
@@ -141,15 +186,18 @@ def _pivot(db_path: Path, article_id: int) -> str:
 
 def related_names(db_path: Path, record: dict, paragraphs: list[str], lang: str) -> list[dict]:
     """[{"name", "count"}]: the article's names (from its English text, or its English headline for
-    Chinese and Korean) with how many other articles have them, those with none left out."""
-    from newsreader.library import index, search
+    Chinese and Korean) with how many other articles have them, those with none left out. Words for the same thing
+    ("Russia" and "Russian") are one name."""
+    from newsreader.library import search
 
     texts = [record.get("title") or "", *paragraphs] if lang == "en" else [_pivot(db_path, record["id"])]
-    named = names([t for t in texts if t])
+    named = names([t for t in texts if t], ordinary_words(db_path))
+    others: dict[str, set[int]] = {}
     with closing(index.connect(db_path)) as db:
-        found = [
-            {"name": name, "count": len(ids - {record["id"]})} for name, ids in zip(named, search.find_each(db, named))
-        ]
+        for name, ids in zip(named, search.find_each(db, named)):
+            known = known_names.in_english(name)
+            others.setdefault(known.en if known else name, set()).update(ids - {record["id"]})
+    found = [{"name": name, "count": len(ids)} for name, ids in others.items()]
     return [entry for entry in found if entry["count"]][:6]
 
 
@@ -192,12 +240,12 @@ def difference(current: list[str], earlier: list[str]) -> dict:
     before = _sentences(earlier)
     in_before = _known_in(before)
     new_paragraphs, added = [], 0
-    for index, paragraph in enumerate(current):
+    for place, paragraph in enumerate(current):
         mine = [s for s in (_norm(x) for x in sentences.split(paragraph)) if len(s) > 8]
         fresh = [s for s in mine if not in_before(s)]
         added += len(fresh)
         if mine and len(fresh) * 2 >= len(mine):
-            new_paragraphs.append(index)
+            new_paragraphs.append(place)
     in_now = _known_in(_sentences(current))
     dropped = sum(1 for s in before if not in_now(s))
     return {"new": new_paragraphs, "added": added, "dropped": dropped}

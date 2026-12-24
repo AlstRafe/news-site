@@ -2,6 +2,24 @@
   "changes": [
     {
       "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [45],
+      "ja": "記事の時刻と「今日」「昨日」が、日本では 9 時間早く出ていたのを直しました。読んでいる端末の地域の時刻になり、どこの時刻かはページのいちばん下に出ます。",
+      "ko": "기사 시각과 ‘오늘’, ‘어제’가 한국에서 9시간 이르게 표시되던 문제를 고쳤습니다. 읽고 있는 기기의 지역 시각으로 표시되며, 어느 곳의 시각인지는 페이지 맨 아래에 나옵니다.",
+      "en-GB": "Times of articles, and “today” and “yesterday”, were shown in UTC. They are now in the time zone of your device, which is named at the foot of every page.",
+      "zh-TW": "修正文章時間與「今天」「昨天」在台灣早了 8 小時的問題。現在以閱讀裝置所在地區的時間顯示，頁面最下方會註明是哪裡的時間。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [45],
+      "ja": "スマホの記事ページで、「情報の出どころ」や「要点」の長さのボタン、「この記事に出てくる名前」の長い名前が画面の右にはみ出すことがあったのを直しました。同じ国が 2 回並ぶことも、名前ではない言葉が並ぶこともなくなりました。",
+      "ko": "스마트폰의 기사 페이지에서 ‘정보 출처’, ‘요점’ 길이 버튼, ‘이 기사에 나오는 이름’의 긴 이름이 화면 오른쪽으로 넘치던 문제를 고쳤습니다. 같은 나라가 두 번 나오거나 이름이 아닌 말이 나오는 일도 없앴습니다.",
+      "en-GB": "On a phone, the line on where an article’s information comes from, the buttons for the length of its key points and long names under “Names in this article” could run off the screen; now they fit. That list no longer has one country twice, or words that are no names.",
+      "zh-TW": "修正手機的文章頁面上，「資訊來源」、「重點」長度按鈕與「這篇文章中出現的名稱」裡較長的名稱可能超出畫面右側的問題。同一個國家不再列出兩次，也不再列出不是名稱的字詞。中文標題在數字前後也會自然換行。"
+    },
+    {
+      "day": "2026-12-25",
       "kind": "better",
       "pr": [43, 44],
       "ja": "ページが速く開くようになりました。サイトの更新の直後や、しばらく間があいた後に開いても、長く待ちません。",

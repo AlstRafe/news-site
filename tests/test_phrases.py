@@ -39,6 +39,20 @@ class PhraseTests(unittest.TestCase):
             for word in whole:
                 self.assertIn(word, marked)
 
+    def test_a_long_phrase_breaks_around_its_numbers(self):
+        for lang, line in (
+            ("zh-TW", "耶誕前夕俄羅斯|移交|251具烏軍遺體　烏克蘭歸還|22具"),
+            ("zh-TW", "俄羅斯猛烈空襲後　俄烏48小時|耶誕停火|正式生效"),
+            ("zh-TW", "音聲製藥公司|洩漏300公升|廢有機溶劑…|當局|展開防治作業"),
+            ("zh-TW", "「第28屆|大韓民國|品牌大獎」"),
+            ("ja", "24時間|連続放送"),
+            ("ja", "来る|31日|午前|11時30分から|午後3時まで"),
+            ("ja", "1950年以来|最強の|聖女児が|勢いを|保ち続け"),
+            ("ja", "倍速でも|1.5倍速でも|聞き取れたら|終わり"),
+        ):
+            with self.subTest(line=line):
+                self.assertEqual("|".join(chunks(line.replace("|", ""), lang)), line)
+
     def test_a_break_follows_the_halves_of_a_headline(self):
         self.assertIn("ソウルに…<wbr>国策銀行の", mark("釜山市民団体「なぜソウルに…国策銀行の移転に力を」", "ja"))
         # a name in kanji alone is cut only when it is too long for any line

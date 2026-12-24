@@ -3690,10 +3690,6 @@ a.diff-flag {
   white-space: nowrap;
 }
 .provenance {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 4px 6px;
   margin: 0;
   font-size: 12px;
   color: var(--fg-5d616a);
@@ -3702,14 +3698,7 @@ a.diff-flag {
 .prov-head {
   font-weight: 700;
   color: var(--fg-878b93);
-  margin-right: 2px;
   cursor: help;
-}
-.prov-item {
-  background: var(--bg-f8f9fb);
-  border: 1px solid var(--line-e8e9ed);
-  border-radius: 99px;
-  padding: 1px 9px;
 }
 .prov-item.own {
   font-weight: 700;
@@ -3858,13 +3847,6 @@ a.diff-flag {
     -webkit-overflow-scrolling: touch;
   }
   .source-link::-webkit-scrollbar {
-    display: none;
-  }
-  .provenance {
-    flex-wrap: nowrap;
-    white-space: nowrap;
-  }
-  .prov-head {
     display: none;
   }
 }
