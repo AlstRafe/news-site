@@ -16,7 +16,7 @@ from __future__ import annotations
 
 from flask import abort, g, has_request_context, jsonify, request
 
-from newsreader.services import translation
+from newsreader.services import headlines, translation
 from newsreader.services.settings import SecretStoreError
 
 FUNNEL_SUFFIX = ".ts.net"
@@ -80,6 +80,12 @@ def translation_off() -> bool:
         return True
 
 
+def gloss_off() -> bool:
+    """Whether headlines and openings cannot be shown in the page's language either: no provider, and none
+    made outside this server (services/headlines.py)."""
+    return translation_off() and not headlines.available()
+
+
 def init_app(app) -> None:
     @app.before_request
     def _visitor_limits():
@@ -100,3 +106,4 @@ def init_app(app) -> None:
 
     app.jinja_env.globals["visitor"] = is_visitor
     app.jinja_env.globals["translation_off"] = translation_off
+    app.jinja_env.globals["gloss_off"] = gloss_off

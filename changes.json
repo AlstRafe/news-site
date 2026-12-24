@@ -2,6 +2,15 @@
   "changes": [
     {
       "day": "2026-12-24",
+      "kind": "new",
+      "pr": [36],
+      "ja": "見出しと記事の書き出しを、画面の言語で読めるようにしました。公開されている翻訳モデル（Hy-MT3）で訳し、数字が原文と合わない訳は出しません。英語・中国語・韓国語の記事が、同じニュースとしてまとまるようにもなります。",
+      "ko": "제목과 기사 첫머리를 화면 언어로 읽을 수 있습니다. 공개 번역 모델(Hy-MT3)로 번역하며, 숫자가 원문과 다른 번역은 표시하지 않습니다. 영어·중국어·한국어 기사도 같은 뉴스로 묶입니다.",
+      "en-GB": "Headlines and openings now appear in the page's language. They are translated with an open model (Hy-MT3), and a translation whose numbers do not match the original is not shown. English, Chinese and Korean reports of the same story are grouped again.",
+      "zh-TW": "標題與報導開頭現在會以頁面的語言顯示。譯文由公開的翻譯模型（Hy-MT3）產生，數字與原文不符的譯文不會顯示。英文、中文與韓文的報導也會再次歸為同一則新聞。"
+    },
+    {
+      "day": "2026-12-24",
       "kind": "fix",
       "pr": [35],
       "ja": "スマホで、同期コードの入力欄がつぶれていたのと、今日のまとめの見出しが 1 語ずつ折れていたのを直しました。翻訳を止めている間は、使えない翻訳のボタンを出さず、原文のままであることを書きます。",

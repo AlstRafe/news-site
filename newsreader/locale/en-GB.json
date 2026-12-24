@@ -954,7 +954,7 @@
   "記事の場所が不正です。": "Invalid article location.",
   "記事の索引を作成しています（{done} / {all}）。このページは自動で更新されます。": "Indexing articles ({done} / {all}). This page will refresh automatically.",
   "記事の終わり": "End of article",
-  "記事の著作権は各配信元に帰属します。訳文は機械翻訳（Microsoft Translator）によるもので、誤りを含むことがあります。正確な内容は原文でご確認ください。": "Copyright in the articles belongs to their publishers. Translations are machine translations (Microsoft Translator) and may contain errors; check the original for the exact wording.",
+  "記事の著作権は各配信元に帰属します。訳は機械翻訳（見出しと書き出しは Hy-MT3、本文は Microsoft Translator）で、誤りを含むことがあります。正確な内容は原文でご確認ください。": "Copyright in the articles belongs to their publishers. Translations are machine translations (headlines and openings by Hy-MT3, full text by Microsoft Translator) and may contain errors; check the original for the exact wording.",
   "記事はまだありません。": "No articles yet.",
   "記事は取得から {count} 日でサイトから消え、この一覧からも外れます。": {
    "one": "Articles are deleted from the site {count} day after they were fetched, and then leave this list too.",

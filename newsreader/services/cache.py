@@ -138,6 +138,50 @@ def put(kind: str, key: str, value, ttl: int | None = None, max_entries: int = 5
         return
 
 
+def get_many(kind: str, keys: list[str]) -> dict:
+    """The kept values of ``keys`` in one read (missing and expired ones are left out)."""
+    found: dict = {}
+    if not keys:
+        return found
+    now = time.time()
+    try:
+        with closing(_connect()) as db, db:
+            for start in range(0, len(keys), 500):
+                part = keys[start : start + 500]
+                for key, value, expires in db.execute(
+                    f"SELECT cache_key, value, expires FROM cache WHERE kind=? AND cache_key IN ({','.join('?' * len(part))})",
+                    (kind, *part),
+                ):
+                    if expires is None or expires > now:
+                        found[key] = json.loads(value)
+    except OSError, sqlite3.Error, ValueError, TypeError:
+        return found
+    return found
+
+
+def put_many(kind: str, values: dict, ttl: int) -> int:
+    """Keep many values in one write; each lives ``ttl`` seconds. Returns how many were written."""
+    now = time.time()
+    try:
+        rows = [(kind, key, json.dumps(value, ensure_ascii=False), now + ttl, now) for key, value in values.items()]
+        with closing(_connect()) as db, db:
+            db.executemany(
+                "INSERT OR REPLACE INTO cache(kind, cache_key, value, expires, updated) VALUES(?,?,?,?,?)", rows
+            )
+    except OSError, sqlite3.Error, TypeError, ValueError:
+        return 0
+    return len(rows)
+
+
+def has(kind: str) -> bool:
+    """Whether anything of ``kind`` is kept."""
+    try:
+        with closing(_connect()) as db, db:
+            return db.execute("SELECT 1 FROM cache WHERE kind=? LIMIT 1", (kind,)).fetchone() is not None
+    except OSError, sqlite3.Error:
+        return False
+
+
 def expire(before: float, usage_before: float) -> int:
     """``before`` より前に書いた翻訳・辞書のキャッシュと、``usage_before`` より前の利用量の記録を消す。"""
     if not CACHE_PATH.exists():

@@ -308,6 +308,9 @@ def index_page():
     )
     for item, ja in zip(result["items"] + highlights, kept):
         item["ja"] = ja
+    leads = translation.cached_titles([item.get("lead") or "" for item in result["items"]], page_target(), "lead")
+    for item, ja in zip(result["items"], leads):
+        item["lead_ja"] = ja
     # 既読・保存 (the same on the PC and the phone)
     from newsreader.library import reading
 

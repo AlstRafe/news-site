@@ -140,7 +140,9 @@ class HeadlineTests(unittest.TestCase):
         with (
             mock.patch.object(translation, "active_provider", return_value="azure"),
             mock.patch.object(
-                translation, "cache_get", side_effect=lambda kind, key: "首相が辞任した" if kind == "title" else None
+                translation,
+                "cache_get_many",
+                side_effect=lambda kind, keys: dict.fromkeys(keys, "首相が辞任した") if kind == "title" else {},
             ),
             mock.patch.object(translation, "_translate_batch", side_effect=AssertionError("must not send")),
         ):
