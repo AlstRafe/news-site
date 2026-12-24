@@ -2,6 +2,15 @@
   "changes": [
     {
       "day": "2026-12-24",
+      "kind": "fix",
+      "pr": [38],
+      "ja": "一面のいちばん大きい見出しに、訳のある媒体のものを選ぶようにしました。「この時刻のヘッドライン」のような一覧記事は、国のトップ記事に出しません。",
+      "ko": "1면에서 가장 큰 제목은 번역이 있는 매체의 것을 고르도록 했습니다. ‘이 시각 헤드라인’ 같은 목록 기사는 나라별 머리기사에 나오지 않습니다.",
+      "en-GB": "The biggest headline on the front page is now one that has a translation, when the original is in another language. Round-ups such as “headlines at this hour” no longer count as a country's top story.",
+      "zh-TW": "頭版最大的標題改為選用有譯文的媒體。「本時段頭條」這類彙整報導不再作為各國頭條。"
+    },
+    {
+      "day": "2026-12-24",
       "kind": "new",
       "pr": [37],
       "ja": "トップを新聞の一面のように作り直しました。いちばん多くの媒体が報じたニュースを大きく載せ、どの媒体がいつ報じたか、まだ報じていないのはどこかを時間の線で見せます。右には各国の媒体のトップ記事と速報、下には分野ごとの紙面が並びます。",

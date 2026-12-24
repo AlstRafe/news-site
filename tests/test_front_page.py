@@ -16,7 +16,7 @@ from test_stories import NOBEL_ZH, NOBEL_ZH_EN, FakeTranslator, StoryTestCase, b
 from newsreader.library import genres, index
 from newsreader.phrases import mark
 from newsreader.web import create_app, front_view
-from newsreader.web.pages import article_picture
+from newsreader.web.pages import ROUTINE_TITLE, article_picture
 
 H = {"Host": "127.0.0.1"}
 
@@ -57,6 +57,11 @@ class WordsTests(unittest.TestCase):
         self.assertNotIn("貿易休戦", first + second)
         self.assertEqual(front_view.only_here(["ひとつだけ 600人"]), [[]])
 
+    def test_a_list_of_the_hours_headlines_is_not_a_story(self):
+        for title in ("[연합뉴스 이 시각 헤드라인] - 18:00", "[오늘의 주요일정] 정치", "[부고] 홍길동씨 모친상"):
+            self.assertTrue(ROUTINE_TITLE.match(title), title)
+        self.assertFalse(ROUTINE_TITLE.match("[속보] 헌재, 탄핵 선고 일정 공지"))
+
     def test_the_marked_words_stay_escaped(self):
         self.assertEqual(str(front_view.marked("<b> 600 dead", ["600"])), "&lt;b&gt; <mark>600</mark> dead")
 
@@ -96,6 +101,18 @@ class FrontPageTests(StoryTestCase):
         self.assertEqual(lead.count('class="version"'), 2)  # BBC and CNA
         self.assertIn('class="wire"', page)
         self.assertNotIn(' style="', page)  # the CSP allows no inline style
+
+    def test_the_big_headline_is_one_the_reader_can_read(self):
+        def kept(titles, target, kind="title"):
+            return ["ノーベル賞の発表" if kind == "title" and target == "ja" and t == NOBEL_ZH else "" for t in titles]
+
+        with mock.patch("newsreader.services.translation.cached_titles", kept):
+            page = self.page()
+            english = self.client.get("/?lang=en-GB", headers=H, follow_redirects=True).get_data(as_text=True)
+        head = page[page.index('class="lead-story"') :]
+        self.assertIn("ノーベル賞", head[: head.index("</h2>")].replace("<wbr>", ""))
+        head = english[english.index('class="lead-story"') :]
+        self.assertNotIn(NOBEL_ZH, head[: head.index("</h2>")])
 
     def test_a_search_or_a_filter_shows_the_list_alone(self):
         page = self.client.get("/?source=BBC", headers=H).get_data(as_text=True)
