@@ -74,6 +74,17 @@ class IdleCostTests(IndexTestCase):
         titles = [item["title"] for item in index.list_articles(self.db, page=1, per_page=10)["items"]]
         self.assertIn("Changed title", titles)
 
+    def test_the_read_not_asked_for_longest_makes_room(self):
+        index.sync(self.root, self.db, force=True)
+        index.list_articles.forget()
+        with mock.patch.object(index, "KEEP_ENTRIES", 2):
+            for page in (1, 2, 1, 3):  # the front page is asked for between a crawler's pages
+                index.list_articles(self.db, page=page, per_page=1)
+        with mock.patch.object(index, "connect", side_effect=AssertionError("queried again")):
+            self.assertEqual(index.list_articles(self.db, page=1, per_page=1)["page"], 1)
+            with self.assertRaises(AssertionError):
+                index.list_articles(self.db, page=2, per_page=1)
+
     def test_the_stamps_see_writes_and_new_files_but_not_reads(self):
         index.sync(self.root, self.db, force=True)
         db_before, folders_before = index.db_stamp(self.db), index.folders_stamp(self.root)

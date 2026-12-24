@@ -979,8 +979,25 @@ class ArcTests(unittest.TestCase):
                     "UPDATE articles SET published = strftime('%Y-%m-%dT%H:%M:%SZ', 'now', ?) WHERE filename = ?",
                     (f"-{hours} hours", name),
                 )
+        # The web server works them out in the background: the page shows what is ready and waits for none of it
+        app.extensions["library_sync"] = object()
+        with mock.patch.object(stories, "_Window", side_effect=AssertionError("worked out in the request")):
+            html = app.test_client().get("/digest?hours=24", headers=H).get_data(as_text=True)
+        self.assertNotIn("arc-tag", html)
+        del app.extensions["library_sync"]
         html = app.test_client().get("/digest?hours=24", headers=H).get_data(as_text=True)
         self.assertTrue('class="arc-tag">続報' in html and 'href="/stories/s1"' in html)
+
+    def test_several_at_once_are_the_same_as_one_by_one(self):
+        groups = stories.list_stories(self.db, scope="all")["stories"]
+        self.assertEqual(len(groups), 4)
+        self.assertEqual(stories.arcs(self.db, groups, kept=True), {g["key"]: [] for g in groups})
+        alone = {g["key"]: stories.arc(self.db, g["key"]) for g in groups}
+        self.assertEqual(stories.arcs(self.db, groups, kept=True), alone)
+        stories._arc_cache.clear()
+        with mock.patch.object(stories, "_Window", wraps=stories._Window) as window:
+            self.assertEqual(stories.arcs(self.db, groups), alone)
+        self.assertLess(window.call_count, len(groups))  # the groups of one day share the larger part of the work
 
 
 class BodyApartTests(StoryTestCase):

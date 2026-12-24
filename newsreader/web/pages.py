@@ -11,7 +11,7 @@ from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from flask import abort, current_app, jsonify, redirect, render_template, request, send_file, url_for
+from flask import abort, current_app, g, jsonify, redirect, render_template, request, send_file, url_for
 
 from newsreader import changes, i18n, paths
 from newsreader.branding import APP_NAME, APP_TAGLINE, source_language
@@ -239,6 +239,12 @@ def list_narrowing() -> dict:
 
 def muted() -> tuple[tuple[str, ...], tuple[str, ...]]:
     """(words, outlets) this device chose not to see in the lists, from its cookie; empty when unreadable."""
+    if "muted" not in g:  # the front page asks for each article
+        g.muted = _muted()
+    return g.muted
+
+
+def _muted() -> tuple[tuple[str, ...], tuple[str, ...]]:
     import json
     from urllib.parse import unquote
 

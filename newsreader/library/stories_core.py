@@ -17,7 +17,7 @@ from __future__ import annotations
 import math
 import re
 from collections import defaultdict
-from datetime import UTC, datetime
+from datetime import datetime
 from functools import lru_cache
 
 MAX_GAP_HOURS = 72
@@ -166,6 +166,7 @@ def _scan(pivot: str):
             yield word, boosted, shape
 
 
+@lru_cache(maxsize=4096)  # as the tokens: the 続報 of each day compare the same headlines (never changed by a caller)
 def features(pivot: str) -> dict[str, float]:
     """keyword -> boost; names/acronyms (capitalised away from the sentence start) weigh 1.6x."""
     out: dict[str, float] = {}
@@ -204,6 +205,7 @@ def is_title_case(pivot: str) -> bool:
     return len(words) >= 3 and sum(w[0].isupper() for w in words) >= 0.9 * len(words)
 
 
+@lru_cache(maxsize=4096)
 def shapes(pivot: str) -> dict[str, frozenset[str]]:
     """keyword -> the shapes it takes in this headline (input to ``name_tokens``)."""
     title_case = is_title_case(pivot)
@@ -229,8 +231,12 @@ def name_tokens(per_item: dict[int, dict[str, frozenset[str]]]) -> set[str]:
 
 
 def parse_utc(published: str) -> datetime | None:
+    """A time as the index writes it (2026-12-24T19:40:38Z); None for anything else. A page reads hundreds of them:
+    fromisoformat takes a twentieth of strptime's time."""
+    if len(published) != 20 or published[-1] != "Z":
+        return None
     try:
-        return datetime.strptime(published, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
+        return datetime.fromisoformat(published)
     except ValueError:
         return None
 

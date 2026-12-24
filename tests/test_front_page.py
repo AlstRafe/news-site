@@ -10,13 +10,15 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
 
+from flask import request, request_finished
+
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 from test_stories import NOBEL_ZH, NOBEL_ZH_EN, FakeTranslator, StoryTestCase, bbc
 
 from newsreader.library import genres, index
 from newsreader.phrases import mark
-from newsreader.web import create_app, front_view
+from newsreader.web import FIRST_PAGES, create_app, front_view, open_pages, public
 from newsreader.web.pages import ROUTINE_TITLE, article_picture
 
 H = {"Host": "127.0.0.1"}
@@ -113,6 +115,20 @@ class FrontPageTests(StoryTestCase):
         self.assertEqual(lead.count('class="version"'), 2)  # BBC and CNA
         self.assertIn('class="wire"', page)
         self.assertNotIn(' style="', page)  # the CSP allows no inline style
+
+    def test_the_pages_opened_before_the_first_visitor(self):
+        opened = []
+
+        def note(_app, response, **_):
+            opened.append((request.cookies["lang"], request.path, response.status_code, public.is_visitor()))
+
+        with request_finished.connected_to(note, self.app), mock.patch("newsreader.web.time.sleep"):
+            open_pages(self.app)
+        self.assertEqual(
+            opened,
+            [("ja", page, 200, True) for page in FIRST_PAGES]
+            + [(lang, "/", 200, True) for lang in ("ko", "en-GB", "zh-TW")],
+        )
 
     def test_the_big_headline_is_one_the_reader_can_read(self):
         def kept(titles, target, kind="title"):

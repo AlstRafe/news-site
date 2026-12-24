@@ -15,7 +15,7 @@ import mimetypes
 import os
 import threading
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
@@ -23,6 +23,7 @@ from flask import Flask, Response, abort, request, url_for
 from werkzeug.security import safe_join
 
 from newsreader import i18n, paths
+from newsreader.library.stories_core import parse_utc
 
 YEAR = 365 * 24 * 3600
 MIN_GZIP_BYTES = 1024
@@ -135,10 +136,8 @@ def clocks() -> list[tuple[str, str, str]]:
 
 def _local(iso_utc: str) -> datetime | None:
     """A stored UTC timestamp in the server's own timezone (no hard-coded zone)."""
-    try:
-        return datetime.strptime(iso_utc, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).astimezone()
-    except ValueError, TypeError:
-        return None
+    moment = parse_utc(iso_utc or "")
+    return moment.astimezone() if moment else None
 
 
 def localtime_filter(iso_utc: str) -> str:
@@ -150,10 +149,8 @@ def localtime_filter(iso_utc: str) -> str:
 def lag_filter(iso_utc: str, first_iso: str) -> str:
     """How long after the first report of a news group an article came out: "+45分", "+3時間10分",
     "+2日"; "" for the first one itself or without both times."""
-    try:
-        moment = datetime.strptime(iso_utc, "%Y-%m-%dT%H:%M:%SZ")
-        first = datetime.strptime(first_iso, "%Y-%m-%dT%H:%M:%SZ")
-    except ValueError, TypeError:
+    moment, first = parse_utc(iso_utc or ""), parse_utc(first_iso or "")
+    if not moment or not first:
         return ""
     minutes = int((moment - first).total_seconds() // 60)
     return "+" + i18n.minutes(minutes) if minutes >= 1 else ""

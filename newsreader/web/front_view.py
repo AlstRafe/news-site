@@ -17,7 +17,7 @@ from flask import request
 
 from newsreader import i18n
 from newsreader.branding import OUTLET_COUNTRY, source_language
-from newsreader.library import genres, index, stories
+from newsreader.library import genres, index, stories, stories_core
 from newsreader.services import headlines, translation
 
 #: Newest headlines in the wire, and how many of them one outlet may fill (Yonhap sends half of all news).
@@ -42,10 +42,7 @@ def _iso(hours: float) -> str:
 
 
 def _moment(text: str | None) -> datetime | None:
-    try:
-        return datetime.strptime(text or "", "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC)
-    except ValueError:
-        return None
+    return stories_core.parse_utc(text or "")
 
 
 def in_page_language(articles: list[dict]) -> None:
@@ -207,6 +204,8 @@ def is_muted(article: dict) -> bool:
     from newsreader.web.pages import muted
 
     words, sources = muted()
+    if not words and not sources:
+        return False
     said = f"{article.get('title') or ''} {article.get('lead') or ''}".casefold()
     return article.get("source") in sources or any(word.casefold() in said for word in words)
 
