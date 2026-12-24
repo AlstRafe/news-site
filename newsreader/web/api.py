@@ -187,7 +187,15 @@ def translate_article_paragraphs():
         sentences.spans(target, original.strip(), text) if text else None
         for original, text in zip(article["paragraphs"], translated[1:])
     ]
-    return jsonify({"title": translated[0], "paragraphs": translated[1:], "sentences": pairs})
+    title = translated[0]
+    return jsonify(
+        {
+            "title": title,
+            "title_phrases": _phrases({"title": title or ""}).get("title"),
+            "paragraphs": translated[1:],
+            "sentences": pairs,
+        }
+    )
 
 
 #: A caption is cut to this many characters before it is sent.
@@ -313,13 +321,27 @@ def compare_translate():
         leads = translate_titles([lead for _, _, lead in wanted], target, kind="lead", max_chars=LEAD_CHARS)
     except TranslationError as exc:
         return jsonify({"error": str(exc)}), 503
-    return jsonify({"items": {str(i): {"title": t, "lead": l} for (i, _, _), t, l in zip(wanted, titles, leads)}})
+    cut_titles = _phrases({str(i): title or "" for (i, _, _), title in zip(wanted, titles)})
+    cut_leads = _phrases({str(i): lead or "" for (i, _, _), lead in zip(wanted, leads)})
+    return jsonify(
+        {
+            "items": {
+                str(i): {
+                    "title": title,
+                    "lead": lead,
+                    "title_phrases": cut_titles.get(str(i)),
+                    "lead_phrases": cut_leads.get(str(i)),
+                }
+                for (i, _, _), title, lead in zip(wanted, titles, leads)
+            }
+        }
+    )
 
 
 @routes.post("/api/translate-leads", "translate_story_leads")
 def translate_story_leads():
     """Opening paragraphs of the articles on a same-news page:
-    {"leads": {id: {"original", "translation", "phrases": its pieces or null}}}."""
+    {"leads": {id: {"original", "original_phrases": its pieces or null, "translation", "phrases"}}}."""
     found, error = _ids_request(MAX_LEADS_PER_REQUEST)
     if error:
         return error
@@ -338,10 +360,16 @@ def translate_story_leads():
     except TranslationError as exc:
         return jsonify({"error": str(exc)}), 503
     cut = _phrases({str(i): tr for (i, _), tr in zip(found, translated) if tr})
+    own = _phrases({str(i): text for i, text in found})
     return jsonify(
         {
             "leads": {
-                str(i): {"original": text, "translation": tr, "phrases": cut.get(str(i))}
+                str(i): {
+                    "original": text,
+                    "original_phrases": own.get(str(i)),
+                    "translation": tr,
+                    "phrases": cut.get(str(i)),
+                }
                 for (i, text), tr in zip(found, translated)
             }
         }

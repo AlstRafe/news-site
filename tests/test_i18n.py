@@ -22,6 +22,8 @@ import sys
 import unittest
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -315,6 +317,21 @@ class PageTests(StoryTestCase):
             "/no-such-page",
         ]
 
+    @pytest.mark.phrases
+    def test_every_longer_text_has_places_for_its_line_breaks(self):
+        # Japanese and Chinese texts of a page (not the article itself) break between words: newsreader/phrases
+        japanese = re.compile("[\u3041-\u3096\u30a1-\u30fa\u4e00-\u9fff]")
+        for lang in ("ja", "zh-TW"):
+            self.client.get(f"/?lang={lang}", headers=H)
+            for path in self.pages():
+                page = self.client.get(path, headers=H).get_data(as_text=True)
+                body = re.sub(r"<(script|style|svg|title|template)\b.*?</\1>", "", page, flags=re.S)
+                body = re.sub(r'<div class="reading" id="reading-content".*?</div>', "", body, flags=re.S)
+                for text in re.findall(r">([^<>]+)<", body.replace("<wbr>", "\u200b")):
+                    if len(text) >= 24 and len(japanese.findall(text)) > len(text) / 2:
+                        with self.subTest(lang=lang, path=path, text=text):
+                            self.assertIn("\u200b", text)
+
     def test_a_group_is_headed_in_the_readers_language_when_it_can_be(self):
         # the Nobel group: two BBC headlines and CNA's; a Traditional Chinese reader gets CNA's own words,
         # a British reader the BBC's, a Japanese or Korean one (no article in it) the most central member
@@ -362,7 +379,6 @@ class PageTests(StoryTestCase):
         self.assertIn('<html lang="en-GB">', page)
         self.assertIn('<meta property="og:locale" content="en_GB">', page)
         self.assertIn('aria-current="true">English</a>', page)
-        self.assertNotIn("/i18n/", self.client.get("/", headers=H).get_data(as_text=True))  # Japanese needs no texts
 
     def test_the_scripts_texts(self):
         self.client.get("/?lang=zh-TW", headers=H)
@@ -371,10 +387,30 @@ class PageTests(StoryTestCase):
         response = self.client.get(url, headers=H)
         self.assertEqual(response.status_code, 200)
         self.assertIn("immutable", response.headers["Cache-Control"])
-        body = response.get_data(as_text=True)
-        texts = json.loads(body[body.index("=") + 1 : body.rindex(";")])
-        self.assertEqual(texts, i18n.table("zh-TW")["scripts"])
-        self.assertEqual(self.client.get("/i18n/ja.js", headers=H).status_code, 404)
+        self.assertEqual(self._script(response, "NR_TEXTS"), i18n.table("zh-TW")["scripts"])
+        self.assertEqual(self.client.get("/i18n/fr.js", headers=H).status_code, 404)
+
+    def test_the_scripts_longer_texts_come_with_their_phrases(self):
+        ja = self.client.get("/i18n/ja.js", headers=H)
+        self.assertEqual(self._script(ja, "NR_TEXTS"), {})  # Japanese needs no translations
+        phrases = self._script(ja, "NR_PHRASES")
+        self.assertEqual(
+            phrases["保存した記事を読み込めませんでした。時間をおいて開き直してください。"][:3],
+            ["保存した", "記事を", "読み込めませんでした。"],
+        )
+        self.assertEqual(phrases["{count} 媒体が伝えた発言"], ["{count}\u00a0媒体が", "伝えた発言"])
+        for lang in ("ja", "zh-TW"):
+            texts = i18n.table(lang)["scripts"]
+            for key, pieces in self._script(self.client.get(f"/i18n/{lang}.js", headers=H), "NR_PHRASES").items():
+                with self.subTest(lang=lang, text=key):
+                    said = "".join(pieces).replace("\u2060", "").replace("\u00a0", " ")
+                    self.assertEqual(said, texts.get(key, key))
+        self.assertEqual(self._script(self.client.get("/i18n/en-GB.js", headers=H), "NR_PHRASES"), {})
+        self.assertRegex(self.client.get("/", headers=H).get_data(as_text=True), r'src="/i18n/ja\.js\?v=\w+"')
+
+    def _script(self, response, name: str) -> dict:
+        line = next(line for line in response.get_data(as_text=True).splitlines() if line.startswith(f"window.{name}="))
+        return json.loads(line.removeprefix(f"window.{name}=").removesuffix(";"))
 
     def test_every_page_comes_in_the_language(self):
         for lang in OTHERS:

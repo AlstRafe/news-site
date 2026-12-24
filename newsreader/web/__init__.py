@@ -14,7 +14,7 @@ from flask import Flask
 from markupsafe import Markup
 
 from newsreader import i18n, paths
-from newsreader.phrases import mark
+from newsreader.phrases import mark, mark_page
 
 #: Runs in <head> before the stylesheet applies, so a saved light/dark choice never flashes
 #: the other theme first. No choice saved = follow the OS (prefers-color-scheme).
@@ -112,6 +112,14 @@ def create_app(
     assets.init_app(app, dev=assets.is_dev())
     language.init_app(app)  # after assets: its answers are put in the page's language before they are gzipped
     public.init_app(app)  # after language: a visitor's 404 for an owner page is in their language too
+
+    @app.after_request  # after assets: an answer is marked before it is given its ETag and gzipped
+    def _between_phrases(response):
+        # The texts no template marked with ``wbr``: labels, hints, notes (newsreader/phrases)
+        if response.mimetype == "text/html" and not response.direct_passthrough and not response.is_streamed:
+            response.set_data(mark_page(response.get_data(as_text=True), i18n.current()))
+        return response
+
     app.jinja_env.globals["speculation_rules"] = security.register_inline_script(
         "speculation_rules", _speculation_rules(mount)
     )

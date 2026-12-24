@@ -74,8 +74,7 @@
       .split(/\n{1,}/)
       .filter(Boolean)) {
       const p = document.createElement("p");
-      p.textContent = part;
-      target.appendChild(p);
+      target.appendChild(NR.put(p, part));
     }
   }
 
@@ -258,7 +257,7 @@
       details.appendChild(box);
     } else if (payload.dictionary_configured === false) {
       const p = document.createElement("p");
-      p.textContent = T("韓国語の漢字語情報には国立国語院APIキーが必要です。");
+      NR.put(p, T("韓国語の漢字語情報には国立国語院APIキーが必要です。"));
       if (owner) {
         const a = document.createElement("a");
         a.href = base + "/translation-settings";
@@ -272,7 +271,7 @@
       selectedText.match(/[\uac00-\ud7a3]/)
     ) {
       const p = document.createElement("p");
-      p.textContent = T("辞書で一致する漢字語は見つかりませんでした。");
+      NR.put(p, T("辞書で一致する漢字語は見つかりませんでした。"));
       details.appendChild(p);
     }
     if (payload.zhuyin) {
@@ -287,7 +286,7 @@
       !selectedText.match(/[\uac00-\ud7a3]/)
     ) {
       const p = document.createElement("p");
-      p.textContent = T("教育部辞典で完全一致する見出しが見つかりませんでした。");
+      NR.put(p, T("教育部辞典で完全一致する見出しが見つかりませんでした。"));
       details.appendChild(p);
     }
     if (payload.meaning) {
@@ -457,7 +456,7 @@
     button.disabled = false;
     if (failure) {
       const error = document.getElementById("selection-error");
-      error.textContent = failure;
+      NR.put(error, failure);
       error.hidden = false;
       placePopup();
       return;
@@ -498,7 +497,7 @@
       text = T("アプリに接続できませんでした。");
     }
     if (sequence !== requestCounter) return;
-    document.getElementById("sentence-translation").textContent = text;
+    NR.put(document.getElementById("sentence-translation"), text);
     button.hidden = true;
     showParagraphButton(true);
     placePopup();
@@ -533,7 +532,7 @@
     makeParagraphs(output, payload.translation || "");
     if (payload.translation_error || payload.error) {
       const error = document.getElementById("selection-error");
-      error.textContent = payload.translation_error || payload.error;
+      NR.put(error, payload.translation_error || payload.error);
       error.hidden = false;
       if (owner) {
         const link = document.createElement("a");
@@ -555,7 +554,7 @@
       // 訳文の数字チェック (D-69)
       const note = document.createElement("p");
       note.className = "num-check-card";
-      note.textContent = T("訳文に見当たらない数字: {numbers}", { numbers: lost.join(T("・")) });
+      NR.put(note, T("訳文に見当たらない数字: {numbers}", { numbers: lost.join(T("・")) }));
       document.getElementById("language-details").prepend(note);
     }
     placePopup({ reveal: true });
@@ -929,7 +928,7 @@
     clearBilingual();
     // With "open in 対訳" on, follow the new language instead of just closing.
     if (document.getElementById("bi-auto")?.checked) toggleBilingual(true);
-    else status.textContent = T("翻訳先を変えたため対訳を閉じました。");
+    else NR.put(status, T("翻訳先を変えたため対訳を閉じました。"));
   });
 
   biButton.addEventListener("click", () => {
@@ -994,9 +993,10 @@
           const note = document.createElement("p");
           note.className = "bi-tr num-check";
           note.setAttribute("role", "note");
-          note.textContent = T("訳文に見当たらない数字: {numbers}（原文の数字を確かめてください）", {
-            numbers: lost.join(T("・")),
-          });
+          NR.put(
+            note,
+            T("訳文に見当たらない数字: {numbers}（原文の数字を確かめてください）", { numbers: lost.join(T("・")) }),
+          );
           translated.after(note);
           doubtful += 1;
         }
@@ -1015,21 +1015,21 @@
       reader.classList.toggle("paired", paired > 0);
       if (payload.title) {
         biTitle.classList.remove("kept");
-        biTitle.textContent = payload.title;
+        NR.phrased(biTitle, payload.title_phrases, payload.title);
         biTitle.lang = langTags[target] || "";
         biTitle.hidden = false;
       }
       reader.classList.add("bilingual");
       biTarget = target;
       // opened by itself, the 対訳 speaks for itself: only a warning takes room above the text
-      status.textContent =
-        (auto
-          ? ""
-          : T("{language}の対訳を表示しました。", { language: targetNames[target] }) +
-            (reader.classList.contains("paired") ? T("文を指すか押すと、対応する訳文が光ります。") : "")) +
-        (doubtful ? T("{count} 段落で、原文の数字が訳文に見当たりません。", { count: doubtful }) : "");
+      NR.put(
+        status,
+        auto ? "" : T("{language}の対訳を表示しました。", { language: targetNames[target] }),
+        !auto && reader.classList.contains("paired") ? T("文を指すか押すと、対応する訳文が光ります。") : "",
+        doubtful ? T("{count} 段落で、原文の数字が訳文に見当たりません。", { count: doubtful }) : "",
+      );
     } catch (error) {
-      status.textContent = error.message || T("翻訳に失敗しました。");
+      NR.put(status, error.message || T("翻訳に失敗しました。"));
     } finally {
       biButton.disabled = false;
       syncMode();
@@ -1150,7 +1150,7 @@
       if (state === "unavailable") return;
       off = false;
       NR.local.on = true;
-      NR.local.say = (text) => (status.textContent = text);
+      NR.local.say = (text) => NR.put(status, text);
       document.querySelectorAll("[data-needs-translator]").forEach((node) => (node.hidden = false));
       document.querySelectorAll("[data-without-translator]").forEach((node) => (node.hidden = true));
       const first = document.getElementById("local-first");
@@ -1164,7 +1164,7 @@
     wholeButton.disabled = true;
     status.textContent = T("全文を翻訳しています…");
     wholeResult.hidden = false;
-    document.getElementById("whole-title").textContent = T("全文翻訳 · {language}", { language: targetNames[target] });
+    NR.put(document.getElementById("whole-title"), T("全文翻訳 · {language}", { language: targetNames[target] }));
     makeParagraphs(document.getElementById("whole-translation"), T("翻訳しています…"));
     try {
       const { ok, payload } = await postJson(base + "/api/translate-article", { id: articleId, target });

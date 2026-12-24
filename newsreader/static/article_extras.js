@@ -133,9 +133,10 @@
     }
     if (note) {
       note.hidden = !found.size;
-      note.textContent = found.size
-        ? T("単語帳の語 {count} 個に印を付けています（指すと訳が出ます）。", { count: found.size })
-        : "";
+      NR.put(
+        note,
+        found.size ? T("単語帳の語 {count} 個に印を付けています（指すと訳が出ます）。", { count: found.size }) : "",
+      );
     }
   };
   mark();

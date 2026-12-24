@@ -21,6 +21,18 @@ sys.path.insert(0, str(ROOT))
 os.environ["NEWS_KEEP_DAYS"] = "0"
 
 
+def pytest_configure(config):
+    config.addinivalue_line("markers", "phrases: the pages with their places for line breaks, as a reader gets them")
+
+
+@pytest.fixture(autouse=True)
+def texts_as_written(request, monkeypatch):
+    """The pages without the places for line breaks (web/__init__.py _between_phrases), so that a test can look for a text
+    as it is written. ``@pytest.mark.phrases``: with them, as a reader gets the page."""
+    if not request.node.get_closest_marker("phrases"):
+        monkeypatch.setattr("newsreader.web.mark_page", lambda page, lang: page)
+
+
 @pytest.fixture(scope="session", autouse=True)
 def isolated_instance():
     from newsreader import paths
