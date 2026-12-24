@@ -71,6 +71,14 @@ class PhraseTests(unittest.TestCase):
             for part in whole:
                 self.assertIn(part, marked)
 
+    def test_no_character_is_alone_beside_a_space(self):
+        for text, whole in (
+            ("日本新年度預算將創高　新發行39.5兆日圓公債", "　新發行"),
+            ("台積電美國設廠　美對中管制恐衝擊營收", "　美對中管制恐"),
+            ("日本關西財界睽違2年訪中 擴大經貿交流", "訪中 "),
+        ):
+            self.assertIn(whole, mark(text, "zh-TW"))
+
     def test_the_last_line_is_not_one_word_of_two_characters(self):
         self.assertTrue(mark("韓国のYouTube登録者数が10万人を突破", "ja").endswith("10万人を突破"))
         self.assertTrue(mark("法國兩名青少年因涉嫌企圖襲擊政黨總部被起訴", "zh-TW").endswith("被起訴"))

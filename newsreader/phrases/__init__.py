@@ -101,7 +101,7 @@ WORDS = {
         "取代|捕捉|見證|償還|款項|駭客|攝影機|執行長|助推器|廚房|人參|島上|以北|上海|韓國|韓文|時期|飯店|用地|"
         "週年|旨在|擊中|銷售|功能|戒指|託管|極左|極右|取得|下調|(?<!修)正在|僅剩|觀看|沉浸|頒獎|頒發|之一|漲勢|治療|確認|並非|處以|"
         "全方位|中長期|今天|安大略|巴基斯坦|紅十字|韓美|上個月|記者團|解決方案|臉書|無人機|影片|短影音|身分證|特斯拉|辦公|"
-        "好萊塢|強硬派|溫和派|保守派|改革派|自主(?!張)|線下|量身|基礎設施|停火協議|說出|"
+        "好萊塢|強硬派|溫和派|保守派|改革派|自主(?!張)|線下|量身|基礎設施|停火協議|說出|國際貨幣基金|新都市|"
         "竄改|這種|那種|某種|各種|"
         "對戰|配對|官方|回合|隊伍|隊友|特務|擊殺|死亡|造型|準星|靈敏|玩家|戰績|勝率|積分|排位|選用|賽季|階段|地圖|據點|"
         "進攻|防守|攻方|守方|輻能|核心|經濟|連勝|連敗|數據|數值|統計|最愛|收藏|商店|任務|契約|登入|金鑰|下載|安裝|"
@@ -367,15 +367,16 @@ def _split_long(text: str, edges: list[int], scores: dict[int, float], rest: dic
             continue
         near = lambda i, score: score - 40 * abs(i - (a + b) / 2)  # noqa: B023 (used in this round only)
         # after 「…」 and 「・」 first (a headline's halves, a list's items), then the surer and the nearer to the middle
+        first = a + (text[a] in " \u3000")  # the space before the phrase is none of its characters
         inside = [
             (near(i, score) + _liking(text, i), i)
             for i, score in scores.items()
-            if a + 2 <= i <= b - 2
-            and (min(i - a, b - i) >= 5 or not _in_katakana(text, i))
+            if first + 2 <= i <= b - 2
+            and (min(i - first, b - i) >= 5 or not _in_katakana(text, i))
             and (size > LAST_RESORT or not _ending(text, i))
         ]
         if not inside and size > LAST_RESORT:
-            inside = [(near(i, score), i) for i, score in rest.items() if a + 3 <= i <= b - 3]
+            inside = [(near(i, score), i) for i, score in rest.items() if first + 3 <= i <= b - 3]
         if not inside:
             continue
         cut = max(inside)[1]
@@ -396,7 +397,8 @@ def _liking(text: str, i: int) -> int:
         return 1500
     if before in LIST_DOTS:
         return 600
-    return -2000 if _ending(text, i) else 0
+    leads = before in LEADS and _kanji(text[i])  # 「美對|中管制」
+    return -2000 if leads or _ending(text, i) else 0
 
 
 def _ending(text: str, i: int) -> bool:
@@ -417,10 +419,17 @@ def _before_leads(text: str, cuts: dict[int, float], scores: dict[int, float]) -
 def _join_singles(text: str, cuts: dict[int, float]) -> None:
     """No chunk of one character (「每|小|時」, 「站，」, 「）」): it joins the chunk before it (「瀏覽器裡的」), or the
     one after it at the start, after punctuation, when it leads the words after it (``LEADS``: 「各特務」「並列」) or
-    is the same character again (「看看」)."""
+    is the same character again (「看看」). A space ends a chunk too (「創高　新發行」)."""
     while True:
         edges = [0, *sorted(cuts), len(text)]
         for a, b in reversed(list(pairwise(edges))):  # from the end: 「與|各|特務」 -> 「與各特務」
+            head, *_, tail = parts if len(parts := re.split("[ \u3000]", text[a:b])) > 1 else ("", "")
+            if len(tail) == 1 and b in cuts:
+                del cuts[b]
+                break
+            if len(head.rstrip(CLAUSE_ENDS)) == 1 and a in cuts:
+                del cuts[a]
+                break
             chunk = text[a:b].strip().rstrip(CLAUSE_ENDS)
             if len(chunk) > 1 or (a not in cuts and b not in cuts):
                 continue
