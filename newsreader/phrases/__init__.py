@@ -221,18 +221,14 @@ def mark_page(page: str, lang: str) -> str:
         if piece[0] == "<":
             if held and held not in piece:
                 continue
-            tag = _TAG.match(piece)
-            if tag and not piece.endswith("/>"):
-                closing, name = tag.group(1) == "/", tag.group(2).lower()
-                if held:
-                    if name == held:
-                        depth += -1 if closing else 1
-                        if not depth:
-                            held = ""
-                elif not closing:
-                    written = bool(_AS_WRITTEN.search(piece))
-                    if written or name in _ONE_LINE or _ONE_LINE_CLASS.search(piece):
-                        held, depth = name, 1
+            closing, name, as_written, one_line = _tag(piece)
+            if held:
+                if name == held:
+                    depth += -1 if closing else 1
+                    if not depth:
+                        held = ""
+            elif one_line:
+                held, depth, written = name, 1, as_written
         elif not (piece.isascii() or (held and written) or _WBR in out[i - 1 : i + 2]):
             text = html.unescape(piece)
             if not held or len(piece.strip()) >= _SENTENCE:
@@ -242,6 +238,24 @@ def mark_page(page: str, lang: str) -> str:
     return "".join(out)
 
 
+@lru_cache(maxsize=4096)  # a list repeats its tags
+def _tag(piece: str) -> tuple[bool, str, bool, bool]:
+    """A tag of the page: is it a closing one, its element's name ("" for a comment, or an element without content),
+    and does the element it opens stay as written, or on one line."""
+    tag = _TAG.match(piece)
+    if not tag or piece.endswith("/>"):
+        return False, "", False, False
+    closing, name = tag.group(1) == "/", tag.group(2).lower()
+    written = not closing and bool(_AS_WRITTEN.search(piece))
+    return (
+        closing,
+        name,
+        written,
+        written or (not closing and (name in _ONE_LINE or bool(_ONE_LINE_CLASS.search(piece)))),
+    )
+
+
+@lru_cache(maxsize=4096)  # every page shows the same headlines
 def mark(text: str, lang: str) -> str:
     """``text`` escaped for HTML, with ``<wbr>`` between its phrases when it is Japanese or Chinese.
     ``lang``: the page's language, which says what text in kanji alone is."""
@@ -281,7 +295,6 @@ def _language(text: str, lang: str) -> str:
     return ""
 
 
-@lru_cache(maxsize=4096)
 def _marked(text: str, lang: str) -> str:
     if not lang:
         return html.escape(text)

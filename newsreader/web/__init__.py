@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import time
 from pathlib import Path
 
 from flask import Flask
@@ -43,6 +44,25 @@ def phrases(text: str) -> Markup:
         .join(Markup('<span class="w">%s</span>%s') % (wbr(word), " " if gap else "") for word, gap in parts if word)
         .rstrip()
     )
+
+
+#: What a visitor opens first, and between them the reads the other pages share (stories, names in the headlines).
+FIRST_PAGES = ("/", "/stories", "/timeline", "/digest")
+
+
+def open_pages(app: Flask) -> None:
+    """Opens the pages visitors come to first, as a visitor does (nothing is marked as read), so that their
+    reads, headlines and line breaks are ready (pipeline.keep_warm): every one in Japanese, and the front page in the
+    other languages. After each it rests as long as it took, for whoever asks for a page meanwhile."""
+    from newsreader.web import public
+
+    client = app.test_client()
+    for lang in i18n.LANGS:
+        client.set_cookie("lang", lang, domain="127.0.0.1")
+        for page in FIRST_PAGES if lang == i18n.DEFAULT else FIRST_PAGES[:1]:
+            began = time.monotonic()
+            client.get(page, headers={"Host": "127.0.0.1"}, environ_overrides={public.HOST_VISITOR_KEY: True})
+            time.sleep(min(time.monotonic() - began, 2.0))
 
 
 def _speculation_rules(mount: str = "", eagerness: str = "moderate") -> str:
@@ -196,7 +216,9 @@ def create_app(
                 result, app.config["LIBRARY_DB"], app.config["STATUS_PATH"]
             ),
         )
-        pipeline.keep_warm(app.config["LIBRARY_DB"], sync_interval, templates=app.jinja_env)
+        pipeline.keep_warm(
+            app.config["LIBRARY_DB"], sync_interval, templates=app.jinja_env, pages=lambda: open_pages(app)
+        )
         from newsreader.services import headlines
 
         headlines.keep_fresh()

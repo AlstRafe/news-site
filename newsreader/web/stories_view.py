@@ -184,6 +184,8 @@ def digest_page():
         if (g["newest"] or "") >= since
     ]
     disputes = facts_watch.disputed(db_path(), [g["key"] for g in groups])
+    # The server works the 続報 out in the background after each change (pipeline.keep_warm): not waited for here
+    arcs = stories.arcs(db_path(), groups, kept="library_sync" in current_app.extensions)
     for group in groups:
         reader_lead(group)
         group["disputes"] = disputes.get(group["key"], [])
@@ -192,9 +194,7 @@ def digest_page():
             firsts.setdefault(member["source"] or "未分類", member)
         group["firsts"] = sorted(firsts.values(), key=lambda m: m["published"] or "")
         # 続報 (D-74): the latest earlier group of the same matter
-        earlier = [
-            g for g in stories.arc(db_path(), group["key"]) if not g["current"] and g["oldest"] < group["oldest"]
-        ]
+        earlier = [g for g in arcs[group["key"]] if not g["current"] and g["oldest"] < group["oldest"]]
         group["earlier"] = earlier[-1] if earlier else None
     groups.sort(key=lambda g: g["newest"] or "", reverse=True)
     groups.sort(key=lambda g: (-len(g["firsts"]), not g["disputes"]))  # stable: newest first within

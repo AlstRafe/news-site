@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import contextvars
+import functools
 import hashlib
 import http.client
 import json
@@ -483,7 +484,12 @@ def _outside(texts: list[str], target: str, kind: str) -> list[str]:
     if kind == "lead":  # they were made without the agency's dateline
         texts = [headlines.opening(text) for text in texts]
     said = headlines.kept(texts, target, kind)
-    return [_finished(kind, target, source, text) if text else "" for source, text in zip(texts, said)]
+    return [_finished_outside(kind, target, source, text) if text else "" for source, text in zip(texts, said)]
+
+
+@functools.lru_cache(maxsize=4096)  # every page shows the same headlines, and finishing one asks the cache database
+def _finished_outside(kind: str, target: str, source: str, text: str) -> str:
+    return _finished(kind, target, source, text)
 
 
 def kept_with(target: str, likes: list[str]) -> Callable[[str, str], str] | None:

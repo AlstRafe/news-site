@@ -13,15 +13,16 @@ schema changes are migrations that keep rows, never rebuilds.
 
 from __future__ import annotations
 
-import copy
 import functools
 import json
 import logging
 import os
+import pickle
 import sqlite3
 import threading
 import time
 import zlib
+from collections import OrderedDict
 from collections.abc import Callable
 from contextlib import closing
 from pathlib import Path
@@ -43,10 +44,11 @@ WRITE_BATCH = 24
 #: The background sync looks at every file at least this often even when neither the library's
 #: folders nor the database changed (an HTML file rewritten in place changes neither).
 FULL_PASS_SECONDS = 600.0
-#: A read kept by ``kept_until_changed`` is used for at most this long, even when the database
-#: looks unchanged (a coarse file clock could hide a write).
-KEEP_SECONDS = 60.0
-#: Answers kept per read before all of them are dropped.
+#: A read kept by ``kept_until_changed`` is used for at most this long, even when the database looks unchanged (a
+#: coarse file clock could hide a write). Visitors come minutes apart: with a minute here, each of them waited for
+#: every counting query again.
+KEEP_SECONDS = 3600.0
+#: Answers kept per read; the one not asked for longest goes first (a crawler asks for every page of every outlet).
 KEEP_ENTRIES = 128
 
 _sync_lock = threading.Lock()
@@ -582,20 +584,26 @@ def kept_until_changed(read):
     """For a read of the index that depends on its arguments alone: the answer is kept until the
     index changes (``db_stamp``, at most KEEP_SECONDS), so a list page asked for again runs none of
     its counting queries. Every caller gets its own copy to change as it likes."""
-    kept: dict = {}
+    kept: OrderedDict = OrderedDict()
+    lock = threading.Lock()
 
     @functools.wraps(read)
     def kept_read(db_path, *args, **kwargs):
         key = (str(db_path), _frozen(args), _frozen(kwargs))
         stamp = db_stamp(db_path)
-        hit = kept.get(key)
+        with lock:
+            hit = kept.get(key)
+            if hit is not None:
+                kept.move_to_end(key)
         if hit is not None and hit[0] == stamp and stamp and time.monotonic() - hit[1] < KEEP_SECONDS:
-            return copy.deepcopy(hit[2])
+            return pickle.loads(hit[2])  # its own copy, several times faster than copy.deepcopy
         value = read(db_path, *args, **kwargs)
-        if len(kept) >= KEEP_ENTRIES:
-            kept.clear()
-        kept[key] = (stamp, time.monotonic(), value)
-        return copy.deepcopy(value)
+        with lock:
+            kept[key] = (stamp, time.monotonic(), pickle.dumps(value, pickle.HIGHEST_PROTOCOL))
+            kept.move_to_end(key)
+            while len(kept) > KEEP_ENTRIES:
+                kept.popitem(last=False)
+        return value
 
     kept_read.forget = kept.clear
     return kept_read

@@ -740,37 +740,59 @@ def _body_cosine(bodies: dict, a: int, b: int) -> float | None:
     return sum(w * big.get(t, 0.0) for t, w in small.items())
 
 
-def warm_arcs(db_path: Path, hours: int = 72) -> int:
+def warm_arcs(db_path: Path, hours: int = 72, pause: bool = False) -> int:
     """Work out the 続報 of the last ``hours``' multi-outlet groups ahead of time (今日のまとめ asks
     for all of them at once; after a collection the first visitor would otherwise wait)."""
     from datetime import timedelta
 
     since = (datetime.now(UTC) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
     recent = [g for g in list_stories(db_path, scope="multi", per_page=60)["stories"] if (g["newest"] or "") >= since]
-    windows: dict = {}
-    for group in sorted(recent, key=lambda g: g["oldest"] or ""):  # the groups of one day after each other
-        arc(db_path, group["key"], windows=windows)
-    return len(recent)
+    return len(arcs(db_path, recent, pause=pause))
 
 
-def arc(db_path: Path, key: str, limit: int = ARC_LIMIT, windows: dict | None = None) -> list[dict]:
+def arcs(db_path: Path, groups: list[dict], pause: bool = False, kept: bool = False) -> dict[str, list[dict]]:
+    """{key: ``arc``} of several groups (as ``list_stories`` gives them): those of one day after each other, so that
+    they share the larger part of the work (``_Window``). On their own the day's 50 groups took five times as long.
+
+    ``pause``: in the background, rest after each for as long as it took, so that a visitor's page goes first.
+    ``kept``: only what is worked out already, [] for the rest (a page that does not wait for the background)."""
+    state, windows, found = _arc_state(db_path), {}, {}
+    for group in sorted(groups, key=lambda g: g["oldest"] or ""):
+        if kept:
+            hit = _arc_cache.get((str(db_path), group["key"]))
+            found[group["key"]] = hit[1] if hit and hit[0] == state else []
+            continue
+        started = time.monotonic()
+        found[group["key"]] = _kept_arc(db_path, group["key"], ARC_LIMIT, state, windows)
+        if pause and (took := time.monotonic() - started) > 0.02:
+            time.sleep(min(took, 2.0))
+    return found
+
+
+def arc(db_path: Path, key: str, limit: int = ARC_LIMIT) -> list[dict]:
     """Groups of the same developing matter as group ``key``, oldest first, this group included
     (``"current": True``); [] when there is none. Each: {"key", "title", "lead_id", "lead_source",
-    "count", "current", "score", "outlet_counts", "first", "oldest", "newest_time"}.
+    "count", "current", "score", "outlet_counts", "first", "oldest", "newest_time"}."""
+    return _kept_arc(db_path, key, limit, _arc_state(db_path), {})
 
-    ``windows``: a dict handed over by a caller that asks for many groups in a row (``_Window``)."""
+
+def _arc_state(db_path: Path) -> tuple:
+    """Changes with every regrouping, correction and join: an arc is kept for one state."""
     with closing(index.connect(db_path)) as db:
-        state = tuple(
+        return tuple(
             db.execute(
                 "SELECT COUNT(*), COALESCE(SUM(rowid), 0), COALESCE(SUM(LENGTH(story_key)), 0) FROM story_members"
             ).fetchone()
         )
+
+
+def _kept_arc(db_path: Path, key: str, limit: int, state: tuple, windows: dict) -> list[dict]:
     cached = _arc_cache.get((str(db_path), key))
     if cached and cached[0] == state:
         return cached[1]
     if len(_arc_cache) > 2000:
         _arc_cache.clear()
-    result = _arc(db_path, key, limit, {} if windows is None else windows)
+    result = _arc(db_path, key, limit, windows)
     _arc_cache[(str(db_path), key)] = (state, result)
     return result
 

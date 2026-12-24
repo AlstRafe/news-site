@@ -14,17 +14,16 @@ from itertools import combinations
 from pathlib import Path
 
 from newsreader.library import index
+from newsreader.library.stories_core import parse_utc
 
 _FORMAT = "%Y-%m-%dT%H:%M:%SZ"
 #: The newest news only this outlet reported, listed under its figures.
 SCOOPS_SHOWN = 3
 
 
-def _parse(stamp: str) -> datetime | None:
-    try:
-        return datetime.strptime(stamp, _FORMAT)
-    except TypeError, ValueError:
-        return None
+def _parse(stamp: str | None) -> datetime | None:
+    moment = parse_utc(stamp or "")
+    return moment.replace(tzinfo=None) if moment else None
 
 
 def stats(db_path: Path, *, days: int = 7, now: datetime | None = None) -> dict:

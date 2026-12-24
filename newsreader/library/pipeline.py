@@ -7,10 +7,12 @@ neither ever fails a collection (§12).
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import logging
 import threading
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 from newsreader.library import compare, facts_watch, index, provenance, status, stories, stories_core
@@ -80,36 +82,53 @@ def after_sync(result: dict, db_path: Path, status_path: Path) -> dict | None:
     return refresh_stories(db_path, status_path)
 
 
-def keep_warm(db_path: Path, interval: float = 60.0, templates=None) -> threading.Thread:
+def keep_warm(db_path: Path, interval: float = 60.0, templates=None, pages: Callable | None = None) -> threading.Thread:
     """In the web server: prepare what the pages ask for whenever the groups change (the
     collector regroups in its own process, so this looks rather than waits to be told). Each
     round is cheap when nothing changed (stories.arc keeps its results per state).
 
-    templates: the app's Jinja environment, compiled once at the start so that the first visitor
-    after a restart does not wait for it (about 0.3 s per page on a fast PC, seconds on the VM)."""
+    pages: opens the pages visitors come to first (web.open_pages). They come before everything else, at the start
+    and after each change: the first visitor after a deploy waited 10 to 20 seconds on the VM, for these pages and
+    for the rest of this work, which now rests as long as it works.
+    templates: the app's Jinja environment, compiled once at the start so that the first visitor to a page
+    does not wait for it (about 0.3 s per page on a fast PC, seconds on the VM)."""
+
+    def prepare(what: str, work: Callable) -> bool:
+        try:
+            work()
+            return True
+        except Exception:
+            log.exception("Preparing %s failed", what)
+            return False
 
     def loop() -> None:
-        if templates is not None:
-            for name in templates.list_templates(extensions=["html"]):
-                try:
-                    templates.get_template(name)
-                except Exception:
-                    log.exception("Compiling %s failed", name)
-        warmed: tuple | None = None
+        started, warmed = True, None
         while True:
             now = index.db_stamp(db_path)  # unchanged index: nothing to prepare (no query at all)
             if now != warmed:
-                try:
-                    stories.warm_arcs(db_path)
-                    provenance.profiles(db_path)  # 媒体くらべ
+                if pages is not None:
+                    prepare("pages", pages)
+                if started and templates is not None:
+                    for name in templates.list_templates(extensions=["html"]):
+                        prepare(name, functools.partial(_rested, templates.get_template, name))
+                started = False
+                if prepare("媒体くらべ", functools.partial(provenance.profiles, db_path)) and prepare(
+                    "続報", functools.partial(stories.warm_arcs, db_path, pause=True)
+                ):
                     warmed = now
-                except Exception:
-                    log.exception("Preparing 続報 failed")
             time.sleep(interval)
 
     thread = threading.Thread(target=loop, name="warm-pages", daemon=True)
     thread.start()
     return thread
+
+
+def _rested(work: Callable, *args):
+    """``work``, then a rest as long as it took: background work that lets a visitor's page go first."""
+    began = time.monotonic()
+    made = work(*args)
+    time.sleep(min(time.monotonic() - began, 2.0))
+    return made
 
 
 def refresh_facts(db_path: Path, status_path: Path | None = None) -> dict | None:
