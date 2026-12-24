@@ -1,7 +1,9 @@
 {% extends "base.html" %}
 {% from '_headline.html' import gloss_toggle with context %}
 {% from '_names.html' import name_links with context %}
-{% block head %}<title>{% if source %}{{ source|outlet }} | {% endif %}{{ app_name }}</title>{% if indexing %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
+{#- what the list was narrowed to, so that tabs and the browser's history can be told apart #}
+{% macro narrowed() %}{% set parts = [_('「{q}」の検索結果', q=query) if query, source|outlet if source, _(genre_label) if genre]|select|list %}{% if parts or page > 1 %}{{ parts|join(' · ') or _('新着記事') }}{% if page > 1 %} ({{ page }}){% endif %} | {% endif %}{% endmacro %}
+{% block head %}<title>{{ narrowed() }}{{ app_name }}</title>{% if indexing %}<meta http-equiv="refresh" content="2">{% endif %}{% endblock %}
 {% block feed %}<link rel="alternate" type="application/atom+xml" title="{{ app_name }}{% if source %} · {{ source|outlet }}{% endif %}{% if query %} · {{ query }}{% endif %}" href="{{ url_for('atom_feed', source=source or None, genre=genre or None, q=query or None) }}">{% endblock %}
 {% block main_class %} front-page{% endblock %}
 {% block content %}

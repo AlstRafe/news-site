@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% from '_headline.html' import gloss, gloss_toggle with context %}
-{% block head %}<title>{{ _('読み比べ') }} | {{ app_name }}</title>{% endblock %}
+{% block head %}<title>{% if result.query %}{{ _('「{q}」の検索結果', q=result.query) }} · {% endif %}{% if result.scope == 'all' %}{{ _('すべてのグループ') }} · {% elif result.scope == 'disputes' %}{{ _('数字が違う') }} · {% endif %}{{ _('読み比べ') }}{% if result.page > 1 %} ({{ result.page }}){% endif %} | {{ app_name }}</title>{% endblock %}
 {% block main_class %} stories-page{% endblock %}
 {% block content %}
 <div class="list-head"><h1>{{ _('同じニュースの読み比べ')|wbr }}</h1><span class="count">{{ _('{count} 件', count=result.total) }}</span><a class="list-head-link" href="{{ url_for('digest_page') }}">{{ _('今日のまとめ') }}</a><a class="list-head-link" href="{{ url_for('outlets_page') }}">{{ _('媒体くらべ') }}</a></div>

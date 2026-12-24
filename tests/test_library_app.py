@@ -50,6 +50,25 @@ class LibraryAppTests(unittest.TestCase):
         self.assertIn("NAVER headline", found)
         self.assertIn("1 件", found)
 
+    def test_a_narrowed_list_says_so_in_its_title(self):
+        """Tabs and the browser's history show which topic, outlet or search it was."""
+        library.sync(self.root, self.db, force=True)
+        for path, title in (
+            ("/", ""),
+            ("/?genre=politics", "政治・外交 | "),
+            ("/?source=CNA&genre=politics", "CNA · 政治・外交 | "),
+            ("/?q=Naver", "「Naver」の検索結果 | "),
+            ("/?q=<b>&source=BBC", "「&lt;b&gt;」の検索結果 · BBC | "),
+            ("/stories", "読み比べ | "),
+            ("/stories?scope=disputes", "数字が違う · 読み比べ | "),
+            ("/digest?hours=24", "今日のまとめ | "),
+            ("/digest?hours=48", "今日のまとめ · 直近 48 時間 | "),
+            ("/map?days=1", "ニュース地図 · 24 時間 | "),
+        ):
+            with self.subTest(path=path):
+                page = self.client.get(path, headers={"Host": "localhost"}).get_data(as_text=True)
+                self.assertIn(f"<title>{title}NewsBridge</title>", page)
+
     def test_article_page_and_legacy_link(self):
         library.sync(self.root, self.db, force=True)
         record = library.find_by_file(self.db, "CNA", "c.html")
