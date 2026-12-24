@@ -1,6 +1,7 @@
 """The front page (一面): who reported a story when, each country's top story, the wire, and the chosen kinds of news."""
 
 import json
+import re
 import sys
 import unittest
 from contextlib import closing
@@ -64,6 +65,17 @@ class WordsTests(unittest.TestCase):
 
     def test_the_marked_words_stay_escaped(self):
         self.assertEqual(str(front_view.marked("<b> 600 dead", ["600"])), "&lt;b&gt; <mark>600</mark> dead")
+
+    def test_marked_words_leave_the_line_breaks_as_they_are(self):
+        for text, pieces in (
+            ("イラン、イラクでの致死性ドローン攻撃を米国の責任と非難", ["致死性", "責任"]),
+            ("イラクで車両が攻撃され 4 人死亡…「親イラン民兵組織の指揮官が死亡」", ["4 人", "民兵組織"]),
+            ("伊拉克總理稱無人機襲車輛　傳美軍打擊伊朗目標", ["無人機襲車輛"]),
+        ):
+            with self.subTest(text=text):
+                marked = str(front_view.marked(text, pieces))
+                self.assertEqual(re.sub("</?mark>", "", marked), mark(text, "ja"))
+                self.assertEqual(marked.count("<mark>"), len(pieces))
 
 
 class PhraseTests(unittest.TestCase):

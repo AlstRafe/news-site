@@ -44,6 +44,45 @@ class PhraseTests(unittest.TestCase):
         # a name in kanji alone is cut only when it is too long for any line
         self.assertNotIn("人民代<wbr>表", mark("中国全国人民代表大会常務委員会、来週AI法案を審議へ", "ja"))
 
+    def test_no_word_of_the_headlines_is_cut(self):
+        # from the headlines of 2026-12-24: long names in kanji and katakana, dashes, endings, Chinese words
+        for text, lang, whole in (
+            ("KAI、FA-50・多目的無人機複合飛行試験に成功", "ja", ("多目的無人機<wbr>複合飛行試験に",)),
+            ("昌原馬川の老朽工業団地再生事業地が選定", "ja", ("老朽工業団地<wbr>再生事業地が",)),
+            ("AIスマートトランスフォーメーションの加速", "ja", ("トランスフォーメーションの",)),
+            ("コペンハーゲンインフラファンドが洋上風力に出資", "ja", ("コペンハーゲン<wbr>インフラ",)),
+            ("今年の最大級の科学発見7選――そして独占公開", "ja", ("――",)),
+            ("2027年におけるエンタープライズAIに期待すること", "ja", ("における",)),
+            ("「2030年売上高1兆ウォン目標…AI・海外の割合を50％に拡大」", "ja", ("目標…",)),
+            ("航空公司擬斥資67億美元增購波音客機", "zh-TW", ("67億美元",)),
+            ("首次成功擊中俄羅斯目標", "zh-TW", ("擊中",)),
+            ("使用先進半導體的人工智慧晶片出口", "zh-TW", ("半導體", "人工智慧")),
+            # a short name or remark in brackets, a Korean name, and a letter with an accent
+            ("歐洲對美國《Match法案》通過作出反應……ASML", "zh-TW", ("《Match法案》", "反應……<wbr>")),
+            ("訪美審議委正式要求排除遷至世宗…工會亦強烈反對（綜合第二報）", "zh-TW", ("（綜合第二報）",)),
+            ("蒙特勒耶誕節（Montreux Noël）是瑞士最具代表性的耶誕市集之一", "zh-TW", ("Noël）",)),
+            (
+                "カン・デヒョンの再任、イ・スンミョンの起用…「選択と集中」の手綱",
+                "ja",
+                ("カン・デヒョン", "イ・スンミョン", "「選択と集中」"),
+            ),
+        ):
+            marked = mark(text, lang)
+            for part in whole:
+                self.assertIn(part, marked)
+
+    def test_no_character_is_alone_beside_a_space(self):
+        for text, whole in (
+            ("日本新年度預算將創高　新發行39.5兆日圓公債", "　新發行"),
+            ("台積電美國設廠　美對中管制恐衝擊營收", "　美對中管制恐"),
+            ("日本關西財界睽違2年訪中 擴大經貿交流", "訪中 "),
+        ):
+            self.assertIn(whole, mark(text, "zh-TW"))
+
+    def test_the_last_line_is_not_one_word_of_two_characters(self):
+        self.assertTrue(mark("韓国のYouTube登録者数が10万人を突破", "ja").endswith("10万人を突破"))
+        self.assertTrue(mark("法國兩名青少年因涉嫌企圖襲擊政黨總部被起訴", "zh-TW").endswith("被起訴"))
+
     def test_text_is_escaped(self):
         self.assertEqual(mark("<b>台風が接近</b>", "ja").replace("<wbr>", ""), "&lt;b&gt;台風が接近&lt;/b&gt;")
 
