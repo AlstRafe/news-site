@@ -262,6 +262,16 @@ def _phrases(texts: dict[str, str]) -> dict[str, list[str]]:
     return {key: pieces for key, pieces in cut.items() if len(pieces) > 1}
 
 
+@routes.get("/api/headlines", "headlines_to_translate")
+def headlines_to_translate():
+    """The headlines and openings shown lately, for the workflow that translates them (services/headlines.py)."""
+    from newsreader.services import headlines
+
+    response = jsonify({"texts": headlines.recent(db_path())})
+    response.headers["Cache-Control"] = "public, max-age=300"
+    return response
+
+
 #: A same-news page compares at most this many openings at once, each cut to LEAD_CHARS.
 MAX_LEADS_PER_REQUEST = 12
 LEAD_CHARS = 600

@@ -32,6 +32,7 @@ GROUPING_CODE = _code_of(stories, stories_core, facts_watch, compare)
 
 def refresh_stories(db_path: Path, status_path: Path | None = None) -> dict | None:
     """Re-group with the current settings; headline translation only if a key is configured."""
+    from newsreader.services import headlines
     from newsreader.services.settings import SecretStoreError, get_story_settings
     from newsreader.services.translation import provider_ready, translate_titles_to_english
 
@@ -47,6 +48,7 @@ def refresh_stories(db_path: Path, status_path: Path | None = None) -> dict | No
             enabled=settings["stories_enabled"],
             daily_chars=settings["stories_daily_chars"],
             status_path=status_path,
+            kept=headlines.english,
         )
     except Exception:
         log.exception("Same-news grouping failed")

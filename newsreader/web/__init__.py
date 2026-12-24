@@ -189,4 +189,7 @@ def create_app(
             ),
         )
         pipeline.keep_warm(app.config["LIBRARY_DB"], sync_interval, templates=app.jinja_env)
+        from newsreader.services import headlines
+
+        headlines.keep_fresh()
     return app

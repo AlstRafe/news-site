@@ -15,7 +15,9 @@ import urllib.request
 import truststore
 
 from newsreader import i18n
+from newsreader.services import headlines
 from newsreader.services.cache import get as cache_get
+from newsreader.services.cache import get_many as cache_get_many
 from newsreader.services.cache import put as cache_put
 from newsreader.services.cache import record_translation_usage
 from newsreader.services.settings import SecretStoreError, get_secret, get_settings
@@ -421,7 +423,8 @@ TITLE_CACHE_ENTRIES = 20_000
 def translate_titles(titles: list[str], target: str, *, kind: str = "title", max_chars: int = 1_000) -> list[str]:
     """One translation per headline (blank stays blank), each cached on its own so a headline is
     sent to the provider once per target, whichever list page it appears on. ``kind="lead"``
-    does the same for the opening paragraphs compared on a same-news page."""
+    does the same for the opening paragraphs compared on a same-news page. What the provider has not
+    translated is taken from the translations made outside (services/headlines.py) before it is asked."""
     if target not in TARGETS:
         raise TranslationError("翻訳先の指定が不正です。")
     provider = active_provider()
@@ -434,6 +437,11 @@ def translate_titles(titles: list[str], target: str, *, kind: str = "title", max
             results[i] = fixed
             cache_put(kind, keys[i], fixed, max_entries=TITLE_CACHE_ENTRIES)
     missing = [i for i, value in enumerate(results) if not isinstance(value, str)]
+    if missing and kind in ("title", "lead"):
+        outside = _outside([cleaned[i] for i in missing], target, kind)
+        for i, text in zip(missing, outside):
+            results[i] = text or None
+        missing = [i for i in missing if results[i] is None]
     if missing:
         fresh: list[str] = []
         try:
@@ -461,30 +469,38 @@ def _finished(kind: str, target: str, source: str, text: str) -> str:
     return text
 
 
-def cached_titles(titles: list[str], target: str) -> list[str]:
+def _outside(texts: list[str], target: str, kind: str) -> list[str]:
+    """Translations made outside this server (services/headlines.py), as they are shown; "" = none."""
+    if kind == "lead":  # they were made without the agency's dateline
+        texts = [headlines.opening(text) for text in texts]
+    said = headlines.kept(texts, target, kind)
+    return [_finished(kind, target, source, text) if text else "" for source, text in zip(texts, said)]
+
+
+def cached_titles(titles: list[str], target: str, kind: str = "title") -> list[str]:
     """The headline translations already kept (never sends anything): "" where none is kept yet.
     Lets a page print the translated headlines it already has instead of fetching them after load."""
     if target not in TARGETS:
         return ["" for _ in titles]
+    titles = [(title or "").strip()[:1_000] for title in titles]
+    out = ["" for _ in titles]
     try:
-        provider = active_provider()
-    except Exception:  # no provider configured: nothing kept to show
-        return ["" for _ in titles]
-    prefix = _key_prefix(provider, target)
-    out: list[str] = []
-    for title in titles:
-        title = title.strip()[:1_000]
-        value = (
-            cache_get("title", hashlib.sha256((prefix + "\0" + target + "\0" + title).encode("utf-8")).hexdigest())
-            if title
-            else ""
-        )
-        if not isinstance(value, str) or not value:
-            out.append("")
-        else:  # kept values are polished already (translate_titles rewrites old ones when it meets them)
-            from newsreader.services import ja_polish
+        prefix = _key_prefix(active_provider(), target)
+    except Exception:  # no provider configured: only what was made outside
+        prefix = ""
+    if prefix:
+        keys = [hashlib.sha256((prefix + "\0" + target + "\0" + t).encode("utf-8")).hexdigest() for t in titles]
+        found = cache_get_many(kind, list(dict.fromkeys(keys)))
+        # kept values are polished already (translate_titles rewrites old ones when it meets them)
+        from newsreader.services import ja_polish
 
-            out.append(ja_polish.headline(value) if target == "ja" else value)
+        for i, (title, name) in enumerate(zip(titles, keys)):
+            value = found.get(name)
+            if title and isinstance(value, str) and value:
+                out[i] = ja_polish.headline(value) if target == "ja" and kind == "title" else value
+    rest = [i for i, value in enumerate(out) if titles[i] and not value]
+    for i, text in zip(rest, _outside([titles[i] for i in rest], target, kind)):
+        out[i] = text
     return out
 
 

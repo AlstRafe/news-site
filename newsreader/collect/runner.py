@@ -179,7 +179,9 @@ def main() -> int:
 
             retention.compact(Path(library.DEFAULT_DB_PATH))
         from newsreader.library import pipeline  # imported late: translation/keyring only when needed
+        from newsreader.services import headlines
 
+        headlines.pull()  # English headlines made since the last hour, so that they group now
         pipeline.refresh_stories(library.DEFAULT_DB_PATH, status_path())
         print("Article collection complete:", ", ".join(f"{source}={count}" for source, count in totals.items()))
         return 0

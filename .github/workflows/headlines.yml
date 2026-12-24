@@ -1,0 +1,111 @@
+# 見出しと書き出しを 4 言語に訳す（newsreader/services/headlines.py の説明を参照）。VM は訳すには小さく、有料の
+# 翻訳キーもないので、公開モデル（Hy-MT3、Apache-2.0）をここで動かし、結果をリリース "headlines" に置く。VM が取りに来る。
+# 定期の実行は GitHub が遅らせたり飛ばしたりするので、始まった回は残りがある限り続け、時間切れなら次の回を自分で始める。
+# ブランチの push では、試験用の見出し（tests/fixtures/headlines.json）を数分だけ訳して、何も公開しない。
+name: Headlines
+
+on:
+  schedule:
+    - cron: "11,26,41,56 * * * *"
+  workflow_dispatch:
+  push:
+    paths:
+      - "tools/translate_headlines.py"
+      - "newsreader/services/headlines.py"
+      - ".github/workflows/headlines.yml"
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+  LLAMA: v1.2.0 # github.com/ggml-org/llama.cpp
+  LLAMA_COMMIT: 7b923e60af99239b876f33c192b736623ab573cf
+  MODEL: https://huggingface.co/tencent/Hy-MT3-7B-GGUF/resolve/4447cb3fa166b0a9b7219fe942a7fa979ac46423/Hy-MT3-7B-Q4_K_M.gguf
+  MODEL_SHA256: e08a5098918c6615e1a84fbe714637237bfdc832e17761bdde4bb65878eb17c9
+  LIVE: ${{ github.ref == 'refs/heads/master' }}
+
+concurrency:
+  group: headlines-${{ github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/master' }}
+
+jobs:
+  translate:
+    name: Translate
+    runs-on: ubuntu-26.04
+    timeout-minutes: 350
+    permissions:
+      contents: write # the release, on master only
+      actions: write # the next run, on master only
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+      - run: python -m pip install truststore
+      - name: What is there to translate
+        id: list
+        run: |
+          mkdir -p state
+          if [ "$LIVE" = true ]; then
+            echo "from=https://haruxera.duckdns.org/news/api/headlines" >> "$GITHUB_OUTPUT"
+            # a push starts this before the VM has the new code
+            for _ in $(seq 20); do curl -sf -o /dev/null https://haruxera.duckdns.org/news/api/headlines && break; sleep 15; done
+            gh release view headlines > /dev/null 2>&1 ||
+              gh release create headlines --prerelease --title "Translated headlines" \
+                --notes "Machine translations of the headlines NewsBridge shows (hash of the text → translation), made by .github/workflows/headlines.yml. Not an app download."
+            gh release download headlines --dir state --pattern headlines.json.gz || true
+            count=$(python tools/translate_headlines.py missing --state state --list https://haruxera.duckdns.org/news/api/headlines)
+          else
+            echo "from=tests/fixtures/headlines.json" >> "$GITHUB_OUTPUT"
+            count=$(python tools/translate_headlines.py missing --state state --list tests/fixtures/headlines.json)
+          fi
+          echo "$count texts to translate"
+          echo "count=$count" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache@v6
+        if: steps.list.outputs.count != '0'
+        id: server
+        with:
+          path: llama-server
+          key: llama-server-${{ env.LLAMA_COMMIT }}-${{ runner.os }}-${{ runner.arch }}
+      - name: Build the llama.cpp server
+        if: steps.list.outputs.count != '0' && steps.server.outputs.cache-hit != 'true'
+        run: |
+          git clone -q --depth 1 --branch "$LLAMA" https://github.com/ggml-org/llama.cpp "$RUNNER_TEMP/llama"
+          test "$(git -C "$RUNNER_TEMP/llama" rev-parse HEAD)" = "$LLAMA_COMMIT"
+          cmake -S "$RUNNER_TEMP/llama" -B "$RUNNER_TEMP/build" -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF \
+            -DGGML_NATIVE=OFF -DLLAMA_BUILD_TESTS=OFF -DLLAMA_BUILD_EXAMPLES=OFF -DLLAMA_OPENSSL=OFF
+          cmake --build "$RUNNER_TEMP/build" --target llama-server -j 4
+          cp "$RUNNER_TEMP/build/bin/llama-server" .
+      - uses: actions/cache@v6
+        if: steps.list.outputs.count != '0'
+        id: model
+        with:
+          path: model.gguf
+          key: model-${{ env.MODEL_SHA256 }}
+      - name: Download the model
+        if: steps.list.outputs.count != '0' && steps.model.outputs.cache-hit != 'true'
+        run: |
+          curl -fsSL --retry 5 --retry-all-errors -o model.gguf "$MODEL"
+          echo "$MODEL_SHA256  model.gguf" | sha256sum -c
+      - name: Translate
+        if: steps.list.outputs.count != '0'
+        id: run
+        run: |
+          ./llama-server -m model.gguf --host 127.0.0.1 --port 8080 -c 8192 -np 4 -t 4 --jinja > server.log 2>&1 &
+          for _ in $(seq 120); do curl -sf http://127.0.0.1:8080/health > /dev/null && break; sleep 1; done
+          if [ "$LIVE" = true ]; then
+            python tools/translate_headlines.py run --list "${{ steps.list.outputs.from }}" --state state --seconds 18000 \
+              --publish "gh release upload headlines state/recent.json.gz state/headlines.json.gz --clobber" | tee run.log
+          else
+            python tools/translate_headlines.py run --list "${{ steps.list.outputs.from }}" --state state --seconds 240 --show | tee run.log
+          fi
+          tail -n 1 run.log >> "$GITHUB_OUTPUT"
+      - name: The server's log
+        if: failure()
+        run: tail -n 60 server.log || true
+      - name: Start the next run
+        if: steps.run.outputs.left != '' && steps.run.outputs.left != '0' && env.LIVE == 'true'
+        run: gh workflow run headlines.yml --ref master

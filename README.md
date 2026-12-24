@@ -97,6 +97,7 @@ NAVER NEWSは「設定」画面でNAVER API HUBのClient ID/Secretを登録す�
 
 初回は画面上部の「設定」を開き、Azure Translator（F0）またはDeepL APIのキーを登録してください。Azure F0は月次無料枠を使う設定として選べます。Azureアカウント・Translatorリソースの作成後、キーを登録します。地域リソースの場合はリージョン名も入力します。キーを設定しなくても記事の閲覧はできます。
 
+- **見出しと書き出し（キーなし）**: 翻訳キーが無くても、直近の見出しと書き出しは GitHub Actions（`.github/workflows/headlines.yml`、`tools/translate_headlines.py`）が公開モデル Hy-MT3 で訳し、リリース `headlines` に置きます。サイトは 10 分ごとに取りに行き（`newsreader/services/headlines.py`）、一覧・読み比べ・同じニュースの照合に使います。大きな数は訳す前に読者の言語の単位へ直し、数字や文字種が合わない訳は捨てます。`NEWS_HEADLINES_URL` を空にすると取りに行きません。
 - **Azure Translator**: F0は標準翻訳など合算で毎月200万文字が無料です。無料上限でリクエストは拒否され、S1の有料枠へ自動移行しません。Azure言語表で英語は一般コード `en` のためEnglish UKを明示する翻訳はできません。[料金](https://azure.microsoft.com/en-us/pricing/details/translator/) · [対応言語](https://learn.microsoft.com/en-us/azure/ai-services/translator/language-support) · [REST API](https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/reference/v3-0-translate)
 - **DeepL API**: 英国英語を `EN-GB` で指定できます。現行Developerプランは合計100万文字まで、Growthは月100万文字を含み超過分は従量課金、Growthの月間上限は5,000万文字です。月次枠を使う場合はGrowth等の月額契約を確認してください。[DeepL APIプラン](https://support.deepl.com/hc/en-us/articles/360021200939-DeepL-API-plans) · [利用量・請求](https://support.deepl.com/hc/en-us/articles/360020685720-Usage-count-and-billing-in-DeepL-API)
 - **韓国語の漢字語**: 国立国語院「標準国語大辞典」のOpen APIから、選択語に対応する漢字と韓国語の語義を表示します。APIキーの[利用申請](https://stdict.korean.go.kr/openapi/openApiInfo.do)が必要です。同音異義語が複数ある場合は候補を複数表示し、辞書の出典へリンクします。

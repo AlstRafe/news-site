@@ -57,11 +57,13 @@ def refresh(
     enabled: bool = True,
     daily_chars: int = 8_000,
     status_path: Path | None = None,
+    kept: Translator | None = None,
 ) -> dict:
-    """Bring pivots and groups up to date. ``translate`` None = no provider key (English only)."""
+    """Bring pivots and groups up to date. ``translate`` None = no provider key (English only);
+    ``kept`` gives the English headlines already at hand ("" = none yet), which cost nothing."""
     with _refresh_lock:
         started = time.perf_counter()
-        result = _refresh_locked(Path(db_path), translate, enabled, daily_chars)
+        result = _refresh_locked(Path(db_path), translate, enabled, daily_chars, kept)
         result["seconds"] = round(time.perf_counter() - started, 2)
         status.update(
             "stories",
@@ -77,7 +79,9 @@ def refresh(
         return result
 
 
-def _refresh_locked(db_path: Path, translate: Translator | None, enabled: bool, daily_chars: int) -> dict:
+def _refresh_locked(
+    db_path: Path, translate: Translator | None, enabled: bool, daily_chars: int, kept: Translator | None = None
+) -> dict:
     error = ""
     with closing(index.connect(db_path)) as db:
         # Orphans can appear if an older version (without foreign keys) deleted articles.
@@ -123,6 +127,18 @@ def _refresh_locked(db_path: Path, translate: Translator | None, enabled: bool, 
         _write(db, statements)
 
         translated = 0
+        if enabled and kept is not None and waiting:
+            now = status.now_iso()
+            found = [(row, pivot) for row, pivot in zip(waiting, kept([row["title"] for row in waiting])) if pivot]
+            _write(
+                db,
+                [
+                    ("UPDATE story_items SET pivot=?, pivot_at=? WHERE article_id=?", (pivot, now, row["id"]))
+                    for row, pivot in found
+                ],
+            )
+            done = {row["id"] for row, _ in found}
+            waiting, translated = [row for row in waiting if row["id"] not in done], len(found)
         used = _used_today(db)
         if enabled and translate is not None and waiting:
             budget = max(0, daily_chars - used)
@@ -154,7 +170,7 @@ def _refresh_locked(db_path: Path, translate: Translator | None, enabled: bool, 
                             )
                         ],
                     )
-                    translated, used = len(batch), used + size
+                    translated, used = translated + len(batch), used + size
                 except Exception as exc:  # provider down / quota: titles wait for the next refresh
                     error = str(exc)[:200] if exc.__class__.__name__ == "TranslationError" else type(exc).__name__
                     log.warning("Headline translation failed: %s", error)
