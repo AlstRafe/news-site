@@ -337,9 +337,12 @@
       }
       opmlChosen = [...outlets].filter(([, hosts]) => hosts.some((h) => theirs.has(h))).map(([name]) => name);
       box.hidden = false;
-      found.textContent = opmlChosen.length
-        ? T("このサイトにある媒体: {names}", { names: opmlChosen.join(", ") })
-        : T("このサイトにある媒体は見つかりませんでした。");
+      NR.put(
+        found,
+        opmlChosen.length
+          ? T("このサイトにある媒体: {names}", { names: opmlChosen.join(", ") })
+          : T("このサイトにある媒体は見つかりませんでした。"),
+      );
       apply.hidden = !opmlChosen.length;
       apply.dataset.others = JSON.stringify([...outlets.keys()].filter((n) => !opmlChosen.includes(n)));
     } catch (_) {
@@ -624,11 +627,11 @@
       status.textContent = T("同期しています…");
       try {
         await work();
-        status.textContent = done;
+        NR.put(status, done);
         show();
         setTimeout(() => location.reload(), 600);
       } catch (error) {
-        status.textContent = error.message;
+        NR.put(status, error.message);
       }
     };
     show();
@@ -651,7 +654,7 @@
     );
     document.getElementById("sync-leave").addEventListener("click", () => {
       store.set(SYNC, {});
-      status.textContent = T("この端末の同期をやめました（記録はこの端末に残ります）。");
+      NR.put(status, T("この端末の同期をやめました（記録はこの端末に残ります）。"));
       show();
     });
     document.getElementById("sync-delete").addEventListener("click", (event) => {
@@ -702,11 +705,15 @@
           if (!/\/a\/\d+$/.test(new URL(request.url).pathname) || rows.some((r) => r.url === request.url)) continue;
           const html = await (await cache.match(request))?.text();
           const page = new DOMParser().parseFromString(html || "", "text/html");
+          const h1 = page.querySelector("h1");
+          h1?.querySelectorAll("wbr").forEach((wbr) => wbr.replaceWith("\u200b"));
+          const title = h1?.textContent || request.url;
           rows.push({
             url: request.url,
             kept: name === "nb-kept",
-            title: page.querySelector("h1")?.textContent || request.url,
-            lang: page.querySelector("h1")?.lang || "",
+            title: title.replaceAll("\u200b", ""),
+            phrases: title.split("\u200b"),
+            lang: h1?.lang || "",
             outlet: page.querySelector(".article-meta span")?.textContent.split(" · ")[0] || "",
           });
         }
@@ -723,7 +730,7 @@
           badge.textContent = row.outlet;
           const title = document.createElement("span");
           title.className = "story-title";
-          title.textContent = row.title;
+          NR.phrased(title, row.phrases, row.title);
           if (row.lang) title.lang = row.lang;
           a.append(badge, title);
           if (row.kept) {

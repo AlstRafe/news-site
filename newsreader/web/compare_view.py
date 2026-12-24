@@ -13,6 +13,7 @@ from flask import jsonify
 
 from newsreader import branding, i18n
 from newsreader.library import compare, facts_watch, stories
+from newsreader.phrases import chunks
 from newsreader.services import sentences
 from newsreader.services.translation import TARGETS, TranslationError, translate_titles
 from newsreader.web.api import _json_request
@@ -59,7 +60,7 @@ def _english_texts(story: dict):
 def _show_sentences(items: list[tuple[dict, dict]], originals: dict, target: str) -> None:
     """For each (member, item with an English "sentence"): set "original" (the outlet's own
     sentence, when known) and "shown" (in the reader's language: translated once from the
-    outlet's own sentence, else from the English one). Raises TranslationError."""
+    outlet's own sentence, else from the English one), each with its phrases. Raises TranslationError."""
     wanted: dict[str, str] = {}
     for member, item in items:
         own = (
@@ -82,6 +83,9 @@ def _show_sentences(items: list[tuple[dict, dict]], originals: dict, target: str
     for _, item in items:
         if "shown_from" in item:
             item["shown"] = wanted.get(item.pop("shown_from"), "")
+        for key in ("shown", "original"):  # where their lines may break (NR.phrased)
+            pieces = chunks(item.get(key) or "", i18n.current())
+            item[key + "_phrases"] = pieces if len(pieces) > 1 else None
 
 
 def _outlet_fields(row: dict) -> None:

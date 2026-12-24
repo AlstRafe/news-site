@@ -2,7 +2,7 @@
 
 import unittest
 
-from newsreader.phrases import chunks, mark
+from newsreader.phrases import chunks, mark, mark_page
 
 
 class PhraseTests(unittest.TestCase):
@@ -85,6 +85,24 @@ class PhraseTests(unittest.TestCase):
 
     def test_text_is_escaped(self):
         self.assertEqual(mark("<b>台風が接近</b>", "ja").replace("<wbr>", ""), "&lt;b&gt;台風が接近&lt;/b&gt;")
+
+    def test_a_drawn_page(self):
+        page = (
+            '<!DOCTYPE html><title>媒体ごとに並べて読み比べる</title><p class="hint" title="同じ出来事を並べて読む">'
+            "同じ出来事を並べて読む &amp; 比べる <b>正確な内容は</b></p>"
+            "<h2>要点の<wbr>抜き出しを並べて読む</h2><button>すべての媒体を見る</button>"
+            '<span class="badge">聯合ニュースの記事</span><div class="reading" id="reading-content"><p>同じ出来事を並べて読む</p>'
+            "<div>同じ出来事を並べて読む</div></div><p>並べて読み比べる</p>"
+        )
+        self.assertEqual(
+            mark_page(page, "ja"),
+            '<!DOCTYPE html><title>媒体ごとに並べて読み比べる</title><p class="hint" title="同じ出来事を並べて読む">'
+            "同じ出来事を<wbr>並べて<wbr>読む &amp; 比べる <b>正確な<wbr>内容は</b></p>"
+            "<h2>要点の<wbr>抜き出しを並べて読む</h2><button>すべての媒体を見る</button>"  # marked already; one line
+            '<span class="badge">聯合ニュースの記事</span><div class="reading" id="reading-content"><p>同じ出来事を並べて読む</p>'
+            "<div>同じ出来事を並べて読む</div></div><p>並べて<wbr>読み比べる</p>",
+        )
+        self.assertEqual(mark_page(mark_page(page, "ja"), "ja"), mark_page(page, "ja"))
 
     def test_pieces_for_the_scripts(self):
         self.assertEqual(chunks("台風が台湾東部に接近", "ja"), ["台風が", "台湾東部に", "接近"])

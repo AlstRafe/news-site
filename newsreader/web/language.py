@@ -7,23 +7,42 @@ the templates and the scripts use.
   "/", as the Home Page server sets it) and leads to the same address without it. Hosted, the
   Home Page server answers it before News Site sees it; run on its own, News Site does.
 - Templates: ``_("日本語の文", name=value)`` (text) and ``_m(...)`` (where a value is markup),
-  ``lang``, ``lang_menu`` and ``texts_js`` (the scripts' translations, ``/i18n/<lang>.js``).
+  ``lang``, ``lang_menu`` and ``texts_js`` (the scripts' translations and where their lines may break,
+  ``/i18n/<lang>.js``).
 """
 
 from __future__ import annotations
 
 import hashlib
 import json
+import re
 from urllib.parse import urlencode
 
 from flask import Response, abort, g, redirect, request, url_for
 
 from newsreader import i18n
+from newsreader.phrases import chunks
 from newsreader.services.translation import LANG_TAGS
 from newsreader.web.assets import YEAR
 
 #: The keys of an API answer that are messages to show (the rest is data: translations, headlines).
 MESSAGES = ("error", "translation_error")
+#: A script's text from this length on may take more than one line on a phone: its phrases go with it.
+SENTENCE = 12
+#: A place for a number in a text ({count} 件): the word after it stays on its line.
+NUMBER_HOLE = re.compile(r"(\{(?:count|n|total|done|all)\}) (?=\S)")
+
+
+def script_phrases(lang: str) -> dict[str, list[str]]:
+    """The scripts' longer texts in Japanese or Chinese, as the pieces between which a line may break
+    (newsreader/phrases): {the Japanese text: its pieces in ``lang``}."""
+    texts = i18n.table(lang)["scripts"] if lang != i18n.DEFAULT else {ja: ja for ja in i18n.table("ko")["scripts"]}
+    cut = {
+        ja: chunks(NUMBER_HOLE.sub("\\1\u00a0", said), lang)
+        for ja, said in texts.items()
+        if isinstance(said, str) and len(said) >= SENTENCE
+    }
+    return {ja: pieces for ja, pieces in cut.items() if len(pieces) > 1}
 
 
 def init_app(app) -> None:
@@ -64,15 +83,17 @@ def init_app(app) -> None:
 
     def script_texts(lang: str) -> tuple[bytes, str]:
         if lang not in scripts:
+            source = "written in the scripts" if lang == i18n.DEFAULT else f"newsreader/locale/{lang}.json"
             body = (
-                "/* NewsBridge: the scripts' texts in " + lang + " (newsreader/locale/" + lang + ".json) */\n"
+                f"/* NewsBridge: the scripts' texts in {lang} ({source}) and where their lines may break */\n"
                 "window.NR_TEXTS=" + json.dumps(i18n.table(lang)["scripts"], ensure_ascii=False, sort_keys=True) + ";\n"
+                "window.NR_PHRASES=" + json.dumps(script_phrases(lang), ensure_ascii=False, sort_keys=True) + ";\n"
             ).encode("utf-8")
             scripts[lang] = (body, hashlib.sha256(body).hexdigest()[:12])
         return scripts[lang]
 
     def texts_js(lang: str):
-        if lang not in i18n.LANGS or lang == i18n.DEFAULT:
+        if lang not in i18n.LANGS:
             abort(404)
         body, digest = script_texts(lang)
         response = Response(body, mimetype="application/javascript")
@@ -87,7 +108,7 @@ def init_app(app) -> None:
 
     def _texts_js_url() -> str:
         lang = g.get("lang", i18n.DEFAULT)
-        return "" if lang == i18n.DEFAULT else url_for("texts_js", lang=lang, v=script_texts(lang)[1])
+        return url_for("texts_js", lang=lang, v=script_texts(lang)[1])
 
     app.jinja_env.globals.update(_=i18n.text, _m=i18n.markup)
 

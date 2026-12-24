@@ -429,6 +429,7 @@ class WebTests(StoryTestCase):
                 "/api/translate-leads", headers={**H, "X-CSRF-Token": token}, json={"ids": ids, "target": "ja"}
             ).get_json()["leads"]
             self.assertEqual(leads[str(ids[0])]["original"], f"Body of {NOBEL_A}.")
+            self.assertIsNone(leads[str(ids[0])]["original_phrases"])  # English breaks at its spaces
             self.assertEqual(leads[str(ids[0])]["translation"], f"[ja] Body of {NOBEL_A}.")
             self.client.post(
                 "/api/translate-leads", headers={**H, "X-CSRF-Token": token}, json={"ids": ids, "target": "ja"}

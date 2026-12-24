@@ -3,6 +3,24 @@
     {
       "day": "2026-12-25",
       "kind": "fix",
+      "pr": [42],
+      "ja": "見出しだけでなく、説明文や各社の書き出しも、単語の途中で改行されなくなりました。ボタンを押すと出る文も同じです。",
+      "ko": "제목뿐 아니라 설명과 각 매체의 첫 문장도 일본어·중국어 단어 중간에서 줄이 바뀌지 않습니다.",
+      "en-GB": "Notes and the opening lines of each outlet, not only headlines, now break between words in Japanese and Chinese.",
+      "zh-TW": "除了標題，說明文字與各媒體的開頭段落也不再從詞語中間換行，按下按鈕後出現的文字也一樣。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [42],
+      "ja": "小さいスマホで文字を大きくすると、「媒体くらべ」の数字や、ページ送りと表示の切り替えのボタンが画面からはみ出すのを直しました。",
+      "ko": "작은 스마트폰에서 글자를 크게 하면 ‘매체 비교’의 숫자와 페이지 이동, 보기 전환 버튼이 화면 밖으로 넘치던 문제를 고쳤습니다.",
+      "en-GB": "On small phones with larger text, the figures under Outlets, the links to older and newer articles and the buttons that switch the view ran off the screen; now they fit.",
+      "zh-TW": "修正在小尺寸手機把文字調大時，「媒體比較」的數字、換頁與切換顯示的按鈕超出畫面的問題。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
       "pr": [41],
       "ja": "日本語と中国語の見出しの折り返しを直しました。長い漢字やカタカナの言葉、数と単位の途中では切れず、最後の行に 1〜2 文字だけが残ることもなくなりました。",
       "ko": "일본어와 중국어 제목의 줄바꿈을 고쳤습니다. 긴 단어나 숫자와 단위가 중간에서 끊기지 않고, 마지막 줄에 한두 글자만 남지도 않습니다.",

@@ -2352,10 +2352,11 @@ mark {
 }
 /* Pages: the newer and the older ones */
 .pager {
+  container-type: inline-size;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 1rem;
+  gap: 0.6rem;
   margin: 2.5rem 0 0;
   padding-top: 1.25rem;
   border-top: 1px solid var(--line);
@@ -2365,13 +2366,14 @@ mark {
   display: inline-flex;
   align-items: center;
   min-height: 2.75rem;
-  padding: 0 1.1rem;
+  padding: 0 min(1.1rem, 4cqi);
   border: 1px solid var(--edge);
   border-radius: var(--r) !important;
   background: none !important;
   color: var(--ink) !important;
   font-weight: 600;
   text-decoration: none;
+  word-break: keep-all;
   transition: background-color var(--t) var(--ease);
 }
 .pager a:hover {
@@ -2600,6 +2602,7 @@ main.article > .more-images {
 }
 /* 原文 / 対訳 / 訳文だけ, and the language to translate into: one quiet row */
 .translation-controls {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -3006,11 +3009,22 @@ h1 .story-gloss + [data-gloss-id] {
   color: var(--soft);
 }
 .story-tools {
+  container-type: inline-size;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 0.75rem 1rem;
   margin: 1.75rem 0 1rem;
+}
+/* The smallest phones with large text (/settings): three choices side by side still fit */
+@container (max-width: 17rem) {
+  .segmented .seg,
+  .translation-controls .tc-buttons button {
+    padding: 0.3rem 0.35rem;
+    font-size: 0.8125rem;
+    line-height: 1.25;
+    white-space: normal;
+  }
 }
 .story-tools > button:not(.text-button),
 .align-langs .chip-button {
@@ -3551,6 +3565,9 @@ html:not(.gloss-off) .digest-earlier .card-gloss + [data-gloss-id] {
   border-bottom: 0;
   font-size: 0.875rem;
   color: var(--soft);
+}
+.outlet-facts {
+  grid-template-columns: fit-content(45%) minmax(0, 1fr);
 }
 .outlet-facts strong {
   font-size: 1.35rem;
@@ -4392,6 +4409,7 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
 .tl-day {
   color: var(--soft);
   line-height: 1.35;
+  word-break: keep-all; /* 今日 · / 12月24日（木） */
 }
 .tl-bar {
   display: block;

@@ -176,7 +176,7 @@
     const state = refresh.parentElement.querySelector(".refresh-state");
     const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
     const say = (text) => {
-      if (state) state.textContent = text;
+      if (state) NR.put(state, text);
     };
     const poll = (tries) => {
       fetch(base + "/api/stories/status", { credentials: "same-origin", cache: "no-store" })
@@ -314,7 +314,7 @@
         const note = document.createElement("p");
         note.className = "gloss-error hint";
         note.setAttribute("role", "status");
-        note.textContent = error.message || T("見出しを翻訳できませんでした。");
+        NR.put(note, error.message || T("見出しを翻訳できませんでした。"));
         glossToggle.closest(".list-tools, .list-head, .story-tools, .stories-note")?.after(note);
       } finally {
         if (glossToggle) glossToggle.disabled = false;
@@ -375,7 +375,7 @@
       const line = document.createElement("p");
       line.className = "new-since";
       if (firstOld) {
-        line.textContent = T("ここまで前回からの新着 {count} 件", { count: fresh.length });
+        NR.put(line, T("ここまで前回からの新着 {count} 件", { count: fresh.length }));
         const anchorNode = firstOld.previousElementSibling?.classList.contains("day-sep")
           ? firstOld.previousElementSibling
           : firstOld;
@@ -383,7 +383,7 @@
       } else {
         // every card on this page came in since: say so above the list instead
         line.classList.add("all-new");
-        line.textContent = T("このページはすべて前回からの新着です（{count} 件）", { count: fresh.length });
+        NR.put(line, T("このページはすべて前回からの新着です（{count} 件）", { count: fresh.length }));
         grid.before(line);
       }
     }
@@ -657,7 +657,7 @@
           localSaved.removeAttribute("aria-busy");
           const note = document.createElement("p");
           note.className = "empty";
-          note.textContent = T("保存した記事を読み込めませんでした。時間をおいて開き直してください。");
+          NR.put(note, T("保存した記事を読み込めませんでした。時間をおいて開き直してください。"));
           localSaved.replaceChildren(note);
         });
   }

@@ -30,6 +30,9 @@ The text itself decides the model, not only the page: a news title in Japanese o
 The rules are homepage/phrases of the home-page repository; NewsBridge adds those of headlines: more places in long
 phrases for its narrow columns (``LONG``), katakana words and little words of machine translations kept whole
 (``_never_cut``), and a place to break after the 「·」 and 「…」 that Korean headlines join their parts with.
+
+Headlines and openings are marked one by one (``mark``, the ``wbr`` filter); ``mark_page`` marks the rest of a drawn
+page (labels, hints, notes), so that no template has to remember it.
 """
 
 from __future__ import annotations
@@ -182,6 +185,61 @@ HANGUL = re.compile("[\uac00-\ud7a3]")
 KOREAN_JOINS = re.compile(r"([·…])(?=[^\s<])")
 #: A closing bracket with a particle after it (hiragana, Hangul): a word joiner keeps them together.
 AFTER_BRACKET = re.compile(r"(?<=[)\]）」』】])(?=[\u3041-\u309f\uac00-\ud7a3])")
+
+
+#: The page in pieces: comments, elements whose text is not shown as text or must stay as written (kept whole),
+#: tags, and the text between them.
+_PIECES = re.compile(
+    r"<!--.*?-->"
+    r"|<(script|style|textarea|title|template|option|pre|code|kbd|samp|svg)\b[^>]*>.*?</\1\s*>"
+    r"|<[^>]*>|[^<]+|<",
+    re.DOTALL | re.IGNORECASE,
+)
+_WBR = "<wbr>"
+#: Elements that stay on one line (buttons, menus, tabs, badges): no ``<wbr>`` inside them, since Chrome breaks at
+#: one even under ``white-space: nowrap``.
+_ONE_LINE = {"button", "summary", "label", "nav"}
+#: Longer text is a sentence, whatever it is in: it may break.
+_SENTENCE = 15
+#: ...and any element with one of these classes.
+_ONE_LINE_CLASS = re.compile(
+    r"""\sclass="[^"]*(?<![\w-])(?:badge|status-badge|chip|chip-button|count|lag|nb|seg|stat-label|portal-link|brand-link)(?![\w-])"""
+)
+#: The article itself, whose text the scripts read, and its translation: as written.
+_AS_WRITTEN = re.compile(r'''\sid="(?:reading-content|whole-result)"''')
+_TAG = re.compile(r"<(/?)([a-zA-Z][\w-]*)")
+
+
+def mark_page(page: str, lang: str) -> str:
+    """A drawn HTML page with ``mark`` applied to the text between its tags (only text with letters beyond ASCII),
+    except text that is marked already (a ``<wbr>`` beside it), the article, and elements kept on one line."""
+    out = [found.group() for found in _PIECES.finditer(page)]
+    held = ""  # the element kept on one line or as written we are inside, and how deep in elements of its name
+    depth = 0
+    written = False
+    for i, piece in enumerate(out):
+        if piece[0] == "<":
+            if held and held not in piece:
+                continue
+            tag = _TAG.match(piece)
+            if tag and not piece.endswith("/>"):
+                closing, name = tag.group(1) == "/", tag.group(2).lower()
+                if held:
+                    if name == held:
+                        depth += -1 if closing else 1
+                        if not depth:
+                            held = ""
+                elif not closing:
+                    written = bool(_AS_WRITTEN.search(piece))
+                    if written or name in _ONE_LINE or _ONE_LINE_CLASS.search(piece):
+                        held, depth = name, 1
+        elif not (piece.isascii() or (held and written) or _WBR in out[i - 1 : i + 2]):
+            text = html.unescape(piece)
+            if not held or len(piece.strip()) >= _SENTENCE:
+                out[i] = mark(text, lang)
+            elif held in _ONE_LINE:  # only its spaces; a name keeps its own
+                out[i] = html.escape(_hold(text))
+    return "".join(out)
 
 
 def mark(text: str, lang: str) -> str:

@@ -46,7 +46,7 @@
   const errorBox = document.getElementById("story-error");
   const say = (text) => {
     if (errorBox) {
-      errorBox.textContent = text;
+      NR.put(errorBox, text);
       errorBox.hidden = !text;
     }
   };
@@ -82,7 +82,7 @@
       const payload = await post(base + "/api/translate-leads", { ids: ids.slice(0, 12), target: targetLang(), auto });
       for (const [id, lead] of Object.entries(payload.leads || {})) {
         document.querySelectorAll(`[data-lead-for="${id}"]`).forEach((el) => {
-          el.textContent = lead.original;
+          NR.phrased(el, lead.original_phrases, lead.original);
           el.classList.add("full");
         });
         document.querySelectorAll(`[data-lead-tr-for="${id}"]`).forEach((el) => {
@@ -175,18 +175,18 @@
         head.textContent = label;
         const title = document.createElement("strong");
         title.className = "cmp-title";
-        title.textContent = item.title || "";
+        NR.phrased(title, item.title_phrases, item.title || "");
         box.replaceChildren(head, title);
         if (item.lead) {
           const lead = document.createElement("p");
           lead.className = "cmp-lead";
-          lead.textContent = item.lead;
+          NR.phrased(lead, item.lead_phrases, item.lead);
           box.appendChild(lead);
         }
         const full = document.createElement("a");
         full.className = "cmp-full";
         full.href = `${base}/a/${id}?tr=${encodeURIComponent(target)}`;
-        full.textContent = T("全文を{language}の対訳で読む", { language: targetMenu[target]?.label || target });
+        NR.put(full, T("全文を{language}の対訳で読む", { language: targetMenu[target]?.label || target }));
         box.appendChild(full);
         box.lang = langTag(target);
         box.hidden = false;
@@ -261,9 +261,11 @@
   const el = (tag, className, text) => {
     const node = document.createElement(tag);
     if (className) node.className = className;
-    if (text !== undefined) node.textContent = text;
+    if (text !== undefined) NR.put(node, text);
     return node;
   };
+  // A sentence of an article or its translation, with the places the server found for its line breaks
+  const said = (tag, className, text, pieces) => NR.phrased(el(tag, className), pieces, text);
   const badge = (source, lang) => {
     const b = el("span", "badge", source || T("未分類"));
     b.dataset.lang = lang || "";
@@ -278,9 +280,22 @@
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // The sentence with the figure marked: the English digits ("1,200"), without commas, or the
   // digits of the figure as shown ("少なくとも 53" -> 53).
-  function sentenceWithFigure(text, fact, lang) {
+  function sentenceWithFigure(fact, lang) {
     const p = el("p", "fact-sentence");
     if (lang) p.lang = lang;
+    const pieces = fact.shown_phrases || [fact.shown];
+    const text = pieces.join("");
+    const part = (from, to) => {
+      const nodes = [];
+      let at = 0;
+      for (const piece of pieces) {
+        const words = text.slice(Math.max(from, at), Math.min(to, at + piece.length));
+        if (words && at > from) nodes.push(document.createElement("wbr"));
+        if (words) nodes.push(words);
+        at += piece.length;
+      }
+      return nodes;
+    };
     const candidates = [
       fact.number,
       String(fact.number || "").replace(/,/g, ""),
@@ -290,14 +305,14 @@
       const found = new RegExp(`(?<![\\d.,])${escape(candidate)}(?![\\d])`).exec(text);
       if (found) {
         p.append(
-          text.slice(0, found.index),
+          ...part(0, found.index),
           el("mark", "fact-num", found[0]),
-          text.slice(found.index + found[0].length),
+          ...part(found.index + found[0].length, text.length),
         );
         return p;
       }
     }
-    p.textContent = text;
+    p.append(...part(0, text.length));
     return p;
   }
   async function post(url, body) {
@@ -403,9 +418,9 @@
         meta.append(link);
         item.append(meta);
         for (const fact of row.facts) {
-          if (fact.shown) item.append(sentenceWithFigure(fact.shown, fact, tag));
+          if (fact.shown) item.append(sentenceWithFigure(fact, tag));
           if (fact.original && fact.original !== fact.shown) {
-            const own = el("p", "fact-original", fact.original);
+            const own = said("p", "fact-original", fact.original, fact.original_phrases);
             if (row.tag) own.lang = row.tag;
             item.append(own);
           }
@@ -483,11 +498,11 @@
         const link = el("a", "fact-link", T("記事"));
         link.href = `${base}/a/${quote.id}`;
         meta.append(link);
-        const shown = el("blockquote", "quote-shown", quote.shown || quote.sentence);
+        const shown = said("blockquote", "quote-shown", quote.shown || quote.sentence, quote.shown_phrases);
         shown.lang = quote.shown ? tag : "en";
         item.append(meta, shown);
         if (quote.original && quote.original !== quote.shown) {
-          const own = el("p", "fact-original", quote.original);
+          const own = said("p", "fact-original", quote.original, quote.original_phrases);
           if (quote.tag) own.lang = quote.tag;
           item.append(own);
         }
