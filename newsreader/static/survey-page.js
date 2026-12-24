@@ -39,5 +39,19 @@
     return out;
   }
 
-  Survey.mount(el, window.SURVEY, { base: el.dataset.base, home: el.dataset.home, facts });
+  /** 7 日間の課題のうち、読書の記録から終わったとわかるもの（計画を始めてから開いた記事で見る）。 */
+  function done(task, since) {
+    let log;
+    try {
+      log = JSON.parse(localStorage.getItem("newsbridge-read-log") || "[]");
+    } catch (_) {
+      return false;
+    }
+    const lately = Array.isArray(log) ? log.filter((one) => one && one.t >= since) : [];
+    if (task.id === "slow") return lately.some((one) => one.d >= 180);
+    if (task.id === "three") return new Set(lately.map((one) => one.s).filter(Boolean)).size >= 3;
+    return false;
+  }
+
+  Survey.mount(el, window.SURVEY, { base: el.dataset.base, home: el.dataset.home, facts, done });
 })();

@@ -53,6 +53,8 @@ class FitsTests(unittest.TestCase):
             ("금리 3.469%", "Yield 3.5%", "ko", "en", False),
             ("중소벤처기업부 시상식", "중소벤처기업부 시상식", "ko", "zh-hant", False),
             ("聖誕樹", "クリスマス樹", "zh-hant", "zh-hant", False),
+            ("Rescue continues", "救援仍在进行中", "en", "zh-hant", False),
+            ("Rescue continues", "救援仍在進行中", "en", "zh-hant", True),
             ("Peru landslide", "ペルーの土砂崩れ", "en", "ja", True),
             ("Peru landslide", "", "en", "ja", False),
         ):

@@ -50,7 +50,7 @@ LEADS = set("各每這那第與和及並把被從在對很再又不沒只也就�
 CJK = "\u3041-\u30ff\u3400-\u4dbf\u4e00-\u9fff"
 #: Spaces that are no place to break: after a word in Latin letters or a number before Japanese or Chinese
 #: ("Riot ID を", "60 試験"), and between such text and a number after it ("資格 60", "約 1 分").
-HELD_SPACE = re.compile(rf"(?<=[A-Za-z0-9.)\]]) (?=[{CJK}])|(?<=[{CJK}]) (?=[0-9])")
+HELD_SPACE = re.compile(rf"(?<=[A-Za-z0-9.]) (?=[{CJK}])|(?<=[)\]]) (?=[\u3041-\u309f])|(?<=[{CJK}]) (?=[0-9])")
 #: A closing bracket with a particle after it (hiragana, Hangul): a word joiner keeps them together.
 AFTER_BRACKET = re.compile(r"(?<=[)\]）」』】])(?=[\u3041-\u309f\uac00-\ud7a3])")
 
@@ -106,6 +106,8 @@ def _marked(text: str, lang: str) -> str:
     if lang == "ja":
         chunks = _join_kanji(chunks)
     chunks = [piece for chunk in chunks for piece in _split_long(chunk, lang)]
+    if lang == "ja":
+        chunks = _whole_words(chunks)
     out = [html.escape(chunks[0])] if chunks else []
     for before, chunk in zip(chunks, chunks[1:]):
         # No break inside a run of Latin letters and digits ("InfoQ"), nor next to a space (a break is there already,
@@ -122,23 +124,76 @@ def _marked(text: str, lang: str) -> str:
 LONG = 7
 
 
+#: What never starts a line in Japanese: small kana, the long mark, closing marks (NewsBridge: machine translations
+#: put Latin brackets and dots around Japanese words, where the model cuts).
+NEVER_FIRST = set(
+    "ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎーゝゞヽヾ々」』】）〕］〉》、。，．・：；！？…‥%％)]}!?,.:;"
+)
+#: A katakana word up to this long is never cut (「サ|ポーターズ」); a longer one may be, where the model says so.
+KATAKANA_WORD = 11
+KATAKANA = re.compile("[ァ-ヺー]+")
+#: What never ends a line: a small っ, opening marks.
+NEVER_LAST = set("っッ「『【（〔［〈《([{")
+#: Little words that are never cut in two (「ニュースな|ど」).
+LITTLE_WORDS = re.compile("など|まで|から|より|ます|です|した|して|ない|こと|もの|ため|ここ|それ|その|この")
+
+
+def _never_cut(text: str) -> set[int]:
+    """The places in Japanese ``text`` where a line never breaks: inside a katakana word, before a mark or small kana
+    that never starts a line, after a small っ or an opening mark, between a number and its unit (「50|回」), and inside 「か月」."""
+    held = set()
+    for word in KATAKANA.finditer(text):
+        if len(word.group()) <= KATAKANA_WORD:
+            held.update(range(word.start() + 1, word.end()))
+    for word in LITTLE_WORDS.finditer(text):
+        held.add(word.start() + 1)
+    for i in range(1, len(text)):
+        before, after = text[i - 1], text[i]
+        month = before in "かカヵケヶ" and after in "月所国年" and text[i - 2 : i - 1].isdigit()
+        if after in NEVER_FIRST or before in NEVER_LAST or (before.isdigit() and not after.isspace()) or month:
+            held.add(i)
+    return held
+
+
+def _whole_words(chunks: list[str]) -> list[str]:
+    """Japanese ``chunks`` joined where a cut would fall in one of those places."""
+    held = _never_cut("".join(chunks))
+    out: list[str] = []
+    at = 0
+    for chunk in chunks:
+        if out and at in held:
+            out[-1] += chunk
+        else:
+            out.append(chunk)
+        at += len(chunk)
+    return out
+
+
 def _split_long(chunk: str, lang: str) -> list[str]:
-    """``chunk`` itself, or cut once where the model is surest, never next to a letter, digit or space, nor between
-    two kanji in Japanese, nor leaving a piece of one character."""
+    """``chunk`` itself, or cut where the model is surest (a long half again in Japanese), never next to a letter, digit or
+    space, nor between two kanji or inside a katakana word in Japanese, nor leaving a piece of one character."""
     if len(chunk.rstrip(CLAUSE_ENDS + "、。")) <= LONG:
         return [chunk]
+    held = _never_cut(chunk) if lang == "ja" else set()
     places = [
         (score, i)
         for i, score in _cuts(chunk, _model(lang), float("-inf")).items()
         if 2 <= i <= len(chunk) - 2
+        and i not in held
+        and not (_kanji(chunk[i - 1]) and any(map(_latin, chunk[max(0, i - 3) : i - 1])))  # 「AI供應|鏈」
         and not (_latin(chunk[i - 1]) and _latin(chunk[i]))
         and not (_held(chunk[i - 1]) or _held(chunk[i]))
-        and not (lang == "ja" and _kanji(chunk[i - 1]) and _kanji(chunk[i]))
     ]
+    if lang == "ja":
+        # Between two kanji only where nothing else will do and both sides are words (「日本自衛隊員|惨死事件容疑者」)
+        kana = [(score, i) for score, i in places if not (_kanji(chunk[i - 1]) and _kanji(chunk[i]))]
+        long = len(chunk) > LONG + SHORT
+        places = kana or [(score, i) for score, i in places if long and 3 <= i <= len(chunk) - 3]
     if not places:
         return [chunk]
     _, at = max(places)
-    return [chunk[:at], chunk[at:]]
+    halves = [chunk[:at], chunk[at:]]
+    return [piece for half in halves for piece in _split_long(half, lang)] if lang == "ja" else halves
 
 
 def _join_singles(text: str, cuts: dict[int, float]) -> None:

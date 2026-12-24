@@ -5,6 +5,8 @@
 <div class="list-head"><h1>{% if query %}{{ _('「{q}」の時系列', q=query)|wbr }}{% else %}{{ _('話題の時系列')|wbr }}{% endif %}</h1>{% if query %}<span class="count">{{ _('{count} 件', count=total) }}</span>{% endif %}</div>
 <form class="searchbar" method="get" action="{{ url_for('timeline_page') }}" role="search"><input type="search" name="q" value="{{ query }}" placeholder="{{ _('話題の語（日本語も可）') }}" aria-label="{{ _('話題の語') }}" maxlength="100" required><button type="submit">{{ _('並べる') }}</button></form>
 {% if not query %}<p class="hint">{{ _('語を入れると、その語がある記事を古い順に日ごとに並べます。どの媒体がいつ報じたか、話題がどう動いたかを追えます。')|wbr }}</p>
+{% if names %}<section class="digest-names" aria-labelledby="names-head"><h2 id="names-head">{{ _('この 3 日の見出しによく出た名前')|wbr }}</h2>
+<ul class="name-chips">{% for n in names %}<li><a href="{{ url_for('timeline_page', q=n.name) }}">{% if n.ja %}<span lang="{{ gloss_tag }}">{{ n.ja|wbr }}</span>{% else %}<span lang="en">{{ n.name }}</span>{% endif %}<small>{{ n.articles }}</small></a></li>{% endfor %}</ul></section>{% endif %}
 {% elif not days %}<p class="empty">{{ _('該当する記事がありません。検索語を変えてみてください。')|wbr }}</p>
 {% else %}{% if english_query %}<p class="hint">{{ _('英語に訳した「{q}」でも、全記事の見出し（英訳）を検索しています。', q=english_query) }}</p>{% endif %}
 {% if total > days|map(attribute='articles')|map('length')|sum %}<p class="hint">{{ _('新しい {count} 件を並べています。', count=days|map(attribute='articles')|map('length')|sum) }}</p>{% endif %}

@@ -4,7 +4,7 @@
   // the path the site is served under ("/news" behind the front page; "" on its own)
   const base = document.querySelector('meta[name="app-base"]')?.content || "";
   const controls = document.getElementById("translation-controls");
-  const off = controls?.hasAttribute("data-off"); // a visitor, and no translation provider is set up
+  let off = controls?.hasAttribute("data-off"); // a visitor, and no translation provider is set up
   if (!controls) return;
 
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
@@ -56,6 +56,8 @@
   });
 
   async function postJson(url, data) {
+    const said = await NR.local?.answer(url.slice(base.length), data); // translated in the browser itself
+    if (said) return said;
     const response = await fetch(url, {
       method: "POST",
       credentials: "same-origin",
@@ -1139,6 +1141,22 @@
       if (biAuto.checked && !biTarget) biButton.click();
     });
     if (biAuto.checked && !openedFor && !off) toggleBilingual(true);
+  }
+
+  // No translation service on the server: the browser's own translator, where it has one (local_translate.js). The
+  // controls appear, and the 対訳 opens by itself once the browser has the language's model.
+  if (off && NR.local) {
+    NR.local.state(targetSelect.value).then((state) => {
+      if (state === "unavailable") return;
+      off = false;
+      NR.local.on = true;
+      NR.local.say = (text) => (status.textContent = text);
+      document.querySelectorAll("[data-needs-translator]").forEach((node) => (node.hidden = false));
+      document.querySelectorAll("[data-without-translator]").forEach((node) => (node.hidden = true));
+      const first = document.getElementById("local-first");
+      if (first) first.hidden = state === "available";
+      if (biAuto?.checked && !openedFor && state === "available") toggleBilingual(true);
+    });
   }
 
   wholeButton.addEventListener("click", async () => {
