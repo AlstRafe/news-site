@@ -15,7 +15,7 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from newsreader.library import compare, facts_watch, index, provenance, status, stories, stories_core
+from newsreader.library import compare, facts_watch, index, provenance, search, status, stories, stories_core
 
 log = logging.getLogger("newsreader.pipeline")
 
@@ -108,6 +108,7 @@ def keep_warm(db_path: Path, interval: float = 60.0, templates=None, pages: Call
             if now != warmed:
                 if pages is not None:
                     prepare("pages", pages)
+                prepare("the search", functools.partial(_rested, search.texts, db_path))
                 if started and templates is not None:
                     for name in templates.list_templates(extensions=["html"]):
                         prepare(name, functools.partial(_rested, templates.get_template, name))

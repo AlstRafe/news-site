@@ -57,7 +57,7 @@ class SearchTests(unittest.TestCase):
         self.assertEqual(search.words('韓国　半導体、"AI chips" 、'), ["韓国", "半導体", "AI chips"])
         self.assertEqual(search.words("South Korea exports"), ["South Korea", "exports"])
         self.assertEqual(len(search.words(" ".join(f"word{n}" for n in range(10)))), search.MAX_WORDS)
-        self.assertEqual(search.words(" 、 ... "), [])
+        self.assertEqual(search.words(" 、 ... \0"), [])
         self.assertEqual(
             search.english_words("The typhoon strikes Taiwan's coast, says CNA"),
             ["typhoon", "strike", "taiwan", "coast", "cna"],
@@ -151,6 +151,59 @@ class SearchTests(unittest.TestCase):
         with mock.patch.object(ts, "translate_titles_to_english", side_effect=AssertionError("must not translate")):
             html = self.client.get("/?q=typhoon", headers=H).get_data(as_text=True)
         self.assertIn("CNA headline", html)
+
+    def test_the_texts_are_read_once_until_an_article_or_a_translation_comes(self):
+        first = search.texts(self.db)
+        self.assertIs(search.texts(self.db), first)
+        self.say("ja", "台風が台湾の東海岸に上陸")
+        second = search.texts(self.db)
+        self.assertIsNot(second, first)
+        with closing(sqlite3.connect(self.db)) as db:
+            db.execute("UPDATE articles SET title = '대만 반도체 수출' WHERE id = ?", (self.cna,))
+            db.commit()
+        self.assertIsNot(search.texts(self.db), second)
+
+
+class PartTests(unittest.TestCase):
+    """A word is looked for in the texts of all articles at once, and found in the same ones as one by one."""
+
+    TEXTS = [
+        *("Samsung and SK Group", "", "Doctors' strikes hit Sam", "sung heroes of İzmir and İstanbul: AI, not said"),
+        *(
+            "삼성전자 실적",
+            "三星の株、SKハイニックスも",
+            "US and the U.S. say it to us",
+            "メタの眼鏡とメタル",
+            "ISTANBUL, ai",
+        ),
+    ]
+
+    def test_the_same_as_one_by_one(self):
+        part = search._Part(self.TEXTS)
+        for text in (
+            "Samsung",
+            "sk group",
+            "strike",
+            "AI",
+            "ai",
+            "US",
+            "us",
+            "it",
+            "istanbul",
+            "メタ",
+            "SKハイニックス",
+            "삼성",
+            "nothing",
+        ):
+            word = search.word(text)
+            found = {place for form in word.forms for place in part.having(form, word.any_case, word.pattern)}
+            self.assertEqual(found, {n for n, each in enumerate(self.TEXTS) if word.pattern.search(each)}, text)
+
+    def test_a_word_does_not_run_from_one_article_into_the_next(self):
+        self.assertEqual(list(search._Part(self.TEXTS).having("Samsung")), [0])
+
+    def test_an_article_is_given_once(self):
+        self.assertEqual(list(search._Part(["a a a", "b", "a"]).having("a")), [0, 2])
 
 
 if __name__ == "__main__":

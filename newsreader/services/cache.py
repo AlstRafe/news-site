@@ -159,19 +159,17 @@ def get_many(kind: str, keys: list[str]) -> dict:
     return found
 
 
-def find(kind: str, start: str, likes: list[str]) -> dict:
-    """The kept values of ``kind`` whose key begins with ``start`` and whose text is LIKE one of ``likes``
-    (SQL patterns, ``\\`` escapes)."""
+def find(kind: str, start: str = "") -> dict:
+    """The kept values of ``kind`` whose key begins with ``start``."""
     found: dict = {}
-    if not likes:
+    if not CACHE_PATH.exists():  # reading makes no file: the search looks at whether it changed
         return found
-    wanted = " OR ".join(["value LIKE ? ESCAPE '\\'"] * len(likes))
     try:
         with closing(_connect()) as db, db:
             for key, value in db.execute(
-                f"SELECT cache_key, value FROM cache WHERE kind=? AND cache_key >= ? AND cache_key < ?"
-                f" AND (expires IS NULL OR expires > ?) AND ({wanted})",
-                (kind, start, start + "\U0010ffff", time.time(), *likes),
+                "SELECT cache_key, value FROM cache WHERE kind=? AND cache_key >= ? AND cache_key < ?"
+                " AND (expires IS NULL OR expires > ?)",
+                (kind, start, start + "\U0010ffff", time.time()),
             ):
                 found[key] = json.loads(value)
     except OSError, sqlite3.Error, ValueError, TypeError:

@@ -68,10 +68,10 @@ def kept(texts: list[str], target: str, kind: str = "title") -> list[str]:
     return [value if isinstance(value := found.get(name), str) else "" for name in names]
 
 
-def holding(target: str, likes: list[str]) -> dict[str, str]:
-    """The translations into ``target`` that have one of ``likes`` (SQL patterns), by ``key``: for the search."""
+def everything(target: str) -> dict[str, str]:
+    """All translations into ``target``, by ``key``: for the search."""
     start = target + ":"
-    return {name.removeprefix(start): said for name, said in cache.find(KIND, start, likes).items()}
+    return {name.removeprefix(start): said for name, said in cache.find(KIND, start).items() if isinstance(said, str)}
 
 
 def english(titles: list[str]) -> list[str]:

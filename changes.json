@@ -2,6 +2,15 @@
   "changes": [
     {
       "day": "2026-12-25",
+      "kind": "better",
+      "pr": [46],
+      "ja": "記事のページと検索が速くなりました。初めて開く記事や、初めて探す言葉でも、数秒待つことがなくなります。",
+      "ko": "기사 페이지와 검색이 빨라졌습니다. 처음 여는 기사나 처음 찾는 단어도 몇 초씩 기다리지 않아도 됩니다.",
+      "en-GB": "Article pages and the search are faster: an article nobody has opened yet, or a word nobody has looked for, no longer takes seconds.",
+      "zh-TW": "文章頁面與搜尋變快了。第一次開啟的文章或第一次搜尋的詞，也不必再等上好幾秒。"
+    },
+    {
+      "day": "2026-12-25",
       "kind": "fix",
       "pr": [45],
       "ja": "記事の時刻と「今日」「昨日」が、日本では 9 時間早く出ていたのを直しました。読んでいる端末の地域の時刻になり、どこの時刻かはページのいちばん下に出ます。",
