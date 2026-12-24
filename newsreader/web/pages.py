@@ -145,7 +145,10 @@ def topic_digest(db: Path, topic: str) -> dict:
 
 
 #: Notices that are not news (appointments, obituaries, notices, book listings) never lead the page.
-ROUTINE_TITLE = re.compile(r"^\s*[\[［【〔](?:인사|부고|동정|알림|게시판|신간|표|사진|포토|그래픽|訃告|人事)[\]］】〕]")
+ROUTINE_TITLE = re.compile(
+    r"^\s*[\[［【〔](?:인사|부고|동정|알림|게시판|신간|표|사진|포토|그래픽|訃告|人事"
+    r"|(?:연합뉴스\s*)?이\s*시각\s*헤드라인|(?:오늘|내일)의\s*(?:주요\s*일정|운세))[\]］】〕]"
+)
 FRONT_STORIES = 5
 
 

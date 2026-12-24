@@ -197,12 +197,17 @@ def is_muted(article: dict) -> bool:
 
 def lead_story(story: dict, active: list[str]) -> dict:
     """The story that leads the page, with its axis and each outlet's own headline side by side."""
+    from newsreader.web.pages import READER_SOURCE_LANGUAGE
+
     lead = next((m for m in story["members"] if m["id"] == story["lead_id"]), story["members"][0])
     seen: dict[str, dict] = {}
     for member in [lead, *sorted(story["members"], key=lambda m: m["published"] or "")]:
         seen.setdefault(member["source"] or "未分類", member)
     versions = list(seen.values())[:4]
     in_page_language(versions)
+    # The big headline is one the reader can read: an outlet's of their language, else one with its translation
+    if not lead["ja"] and source_language(lead["source"]) != READER_SOURCE_LANGUAGE.get(i18n.current(), ""):
+        lead = next((version for version in versions if version["ja"]), lead)
     said = [version["ja"] or version["title"] for version in versions]
     # Words are compared only between headlines in one language: all translated, or all of outlets that share one
     written = {"" if version["ja"] else source_language(version["source"]) for version in versions}
