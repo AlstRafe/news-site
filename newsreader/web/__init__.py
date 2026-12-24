@@ -11,6 +11,7 @@ import re
 import time
 from pathlib import Path
 
+import jinja2
 from flask import Flask
 from markupsafe import Markup
 
@@ -54,14 +55,16 @@ def open_pages(app: Flask) -> None:
     """Opens the pages visitors come to first, as a visitor does (nothing is marked as read), so that their
     reads, headlines and line breaks are ready (pipeline.keep_warm): every one in Japanese, and the front page in the
     other languages. After each it rests as long as it took, for whoever asks for a page meanwhile."""
+    from werkzeug.test import Client  # Flask's own loads a debugger and asyncio: a second on the server, and 8 MB
+
     from newsreader.web import public
 
-    client = app.test_client()
+    client, visitor = Client(app), {public.HOST_VISITOR_KEY: True, "REMOTE_ADDR": "127.0.0.1"}
     for lang in i18n.LANGS:
         client.set_cookie("lang", lang, domain="127.0.0.1")
         for page in FIRST_PAGES if lang == i18n.DEFAULT else FIRST_PAGES[:1]:
             began = time.monotonic()
-            client.get(page, headers={"Host": "127.0.0.1"}, environ_overrides={public.HOST_VISITOR_KEY: True})
+            client.get(page, base_url="http://127.0.0.1", environ_overrides=visitor)
             time.sleep(min(time.monotonic() - began, 2.0))
 
 
@@ -216,6 +219,10 @@ def create_app(
                 result, app.config["LIBRARY_DB"], app.config["STATUS_PATH"]
             ),
         )
+        # The compiled templates stay on disk over a restart: compiling them was a seventh of the work of a start
+        compiled = app.config["LIBRARY_DB"].parent / f"templates-{jinja2.__version__}"
+        compiled.mkdir(parents=True, exist_ok=True)
+        app.jinja_env.bytecode_cache = jinja2.FileSystemBytecodeCache(str(compiled))
         pipeline.keep_warm(
             app.config["LIBRARY_DB"], sync_interval, templates=app.jinja_env, pages=lambda: open_pages(app)
         )

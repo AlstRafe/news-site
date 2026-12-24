@@ -436,7 +436,7 @@ def translate_titles(titles: list[str], target: str, *, kind: str = "title", max
     keys = [hashlib.sha256((prefix + "\0" + target + "\0" + title).encode("utf-8")).hexdigest() for title in cleaned]
     results = [cache_get(kind, key) if title else "" for title, key in zip(cleaned, keys)]
     for i, (title, value) in enumerate(zip(cleaned, results)):
-        if title and isinstance(value, str) and (fixed := _finished(kind, target, title, value)) != value:
+        if title and isinstance(value, str) and (fixed := finished(kind, target, title, value)) != value:
             results[i] = fixed
             cache_put(kind, keys[i], fixed, max_entries=TITLE_CACHE_ENTRIES)
     missing = [i for i, value in enumerate(results) if not isinstance(value, str)]
@@ -457,7 +457,7 @@ def translate_titles(titles: list[str], target: str, *, kind: str = "title", max
             if not (_AUTOMATIC.get() or visitor_translations.get()):
                 raise
         for i, text in zip(missing, fresh):
-            results[i] = text = _finished(kind, target, cleaned[i], text)
+            results[i] = text = finished(kind, target, cleaned[i], text)
             cache_put(kind, keys[i], text, max_entries=TITLE_CACHE_ENTRIES)
     return [value if isinstance(value, str) else "" for value in results]
 
@@ -466,30 +466,35 @@ def translate_titles(titles: list[str], target: str, *, kind: str = "title", max
 _PARTED = re.compile(r"\u3000|\s{2,}")
 
 
-def _finished(kind: str, target: str, source: str, text: str) -> str:
+def finished(kind: str, target: str, source: str, text: str, analysed: bool = True) -> str:
     """A translated headline or opening as it is shown: polished, and a headline in headline form, with a
-    wide space between its parts."""
-    if kind != "title" or target not in ("ja", "zh-hant"):
-        return polished(target, source, text)
+    wide space between its parts. Done twice, it changes nothing more.
+
+    ``analysed=False``: without the endings, which need the analyser (ja_polish) and its 80 MB of dictionary."""
+    if target != "ja" and (target != "zh-hant" or kind != "title"):
+        return text
     from newsreader.services import ja_polish
 
+    if kind != "title":
+        return "".join(_restyled(source, [text], analysed))
     said = ja_polish.parts(text, len(_PARTED.findall(source.strip())))
     if target == "ja":
-        said = [ja_polish.headline(polished(target, source, part)) for part in said]
+        said = [ja_polish.headline("".join(_restyled(source, [part], analysed)), analysed) for part in said]
     return "\u3000".join(said).replace("\xa0", " ")
 
 
 def _outside(texts: list[str], target: str, kind: str) -> list[str]:
-    """Translations made outside this server (services/headlines.py), as they are shown; "" = none."""
+    """Translations made outside this server (services/headlines.py), as they are shown; "" = none. Their endings
+    were finished where they were made: the analyser would take a third of the server's memory."""
     if kind == "lead":  # they were made without the agency's dateline
         texts = [headlines.opening(text) for text in texts]
     said = headlines.kept(texts, target, kind)
     return [_finished_outside(kind, target, source, text) if text else "" for source, text in zip(texts, said)]
 
 
-@functools.lru_cache(maxsize=4096)  # every page shows the same headlines, and finishing one asks the cache database
+@functools.lru_cache(maxsize=4096)  # every page shows the same headlines
 def _finished_outside(kind: str, target: str, source: str, text: str) -> str:
-    return _finished(kind, target, source, text)
+    return finished(kind, target, source, text, analysed=False)
 
 
 def kept_with(target: str, likes: list[str]) -> Callable[[str, str], str] | None:
@@ -550,20 +555,27 @@ def cached_titles(titles: list[str], target: str, kind: str = "title") -> list[s
 _JA_NAMES = (("中央社", re.compile("中央通信(?!社)"), "中央社"),)
 
 
+def _restyled(source: str, pieces: list[str], analysed: bool = True) -> list[str]:
+    """Pieces of one Japanese translation in one style, with the names the engine gets wrong put right."""
+    from newsreader.services import ja_polish
+
+    out = ja_polish.polish_pieces(pieces, analysed)
+    for name, wrong, right in _JA_NAMES:
+        if name in source:
+            out = [wrong.sub(right, piece) for piece in out]
+    return out
+
+
 def polished(target: str, source: str, translated: str) -> str:
     """The engine's Japanese as one consistently written article (ja_polish), keeping the
     sentence-by-sentence pairing: the kept sentence lengths are moved to the polished text."""
     if target != "ja" or not translated:
         return translated
-    from newsreader.services import ja_polish, sentences
+    from newsreader.services import sentences
 
     kept = sentences.reported(target, source, translated)
     lengths = sentences._as_utf16(translated, kept["tr"]) if kept and isinstance(kept.get("tr"), list) else None
-    pieces = sentences.cut(translated, lengths) if lengths else [translated]
-    out = ja_polish.polish_pieces(pieces)
-    for name, wrong, right in _JA_NAMES:
-        if name in source:
-            out = [wrong.sub(right, piece) for piece in out]
+    out = _restyled(source, sentences.cut(translated, lengths) if lengths else [translated])
     text = "".join(out)
     if text != translated and lengths:
         sentences.remember(target, source, text, kept["src"], sentences.utf16_lengths(out))

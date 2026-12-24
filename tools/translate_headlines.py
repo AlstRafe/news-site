@@ -11,7 +11,8 @@ A small model gets three things wrong that a reader must not see: large numbers 
 Korean headlines' one-letter names (美, 北), and names it does not know (好市多, Costco, became Walmart). So numbers are
 written in the reader's units, the letters spelled out and the names of ``names.toml`` put in the reader's
 language before the text is sent, and an answer is kept only if it passes ``fits``. What an earlier version of these
-rules let through is translated again (``right``).
+rules let through is translated again (``right``). Japanese ones are put into the form papers print headlines in
+here (``finish``): the dictionary that takes would fill a third of the server's memory.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from newsreader.library import names as known_names
 from newsreader.services.headlines import EVERYTHING, KEEP_SECONDS, RECENT, TARGETS, key
+from newsreader.services.translation import finished
 
 MODEL = "Hy-MT3-7B Q4_K_M"
 LANGUAGE = {"en": "English", "ja": "Japanese", "ko": "Korean", "zh-hant": "Traditional Chinese"}
@@ -443,6 +445,18 @@ def missing(texts: list[dict], items: dict[str, dict]) -> list[tuple[str, str, s
     return [row[1] for row in ranked]
 
 
+def finish(texts: list[dict], items: dict[str, dict]) -> int:
+    """The translations at hand as the site shows them (those made before ``finished`` was part of this, or with an
+    earlier version of it); returns how many changed."""
+    changed = 0
+    for row in texts:
+        said = items.get(key(row["k"], row["t"]), {})
+        for target in TARGETS:
+            if said.get(target) and (now := finished(row["k"], target, row["t"], said[target])) != said[target]:
+                said[target], changed = now, changed + 1
+    return changed
+
+
 def run(read_list, server, folder: Path, seconds: float, publish=lambda: None, refresh: float = REFRESH) -> int:
     """Work through ``missing`` until nothing is left or the time is up; returns how many are left."""
     ends = time.monotonic() + seconds
@@ -450,7 +464,12 @@ def run(read_list, server, folder: Path, seconds: float, publish=lambda: None, r
     lock = threading.Lock()
     count = refused = 0
     while True:
-        queue = missing(read_list(), items)
+        texts = read_list()
+        if changed := finish(texts, items):
+            print(f"{changed} finished", flush=True)
+            save(folder, items)
+            publish()
+        queue = missing(texts, items)
         if not queue or time.monotonic() >= ends:
             print(f"{count} translated, {refused} refused, {len(queue)} left", flush=True)
             return len(queue)
@@ -467,7 +486,7 @@ def run(read_list, server, folder: Path, seconds: float, publish=lambda: None, r
                     kind, text, language, target = queue.pop()
                     english = items.get(key(kind, text), {}).get("en", "")
                 try:
-                    said = translate(server, kind, text, language, target, english)
+                    said = finished(kind, target, text, translate(server, kind, text, language, target, english))
                 except Exception as exc:
                     failure.append(exc)
                     return

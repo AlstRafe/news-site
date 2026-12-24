@@ -219,10 +219,11 @@ def _keep_logon_task_current() -> None:
 
 
 def _ja_style_ready() -> bool:
-    """Whether Japanese translations get the newspaper style (Janome installed), for /status readers."""
-    from newsreader.services import ja_polish
+    """Whether Japanese translations get the newspaper style (Janome installed), for /status readers. Looked for
+    only: loading it at every start cost a second and 80 MB on the server."""
+    import importlib.util
 
-    return ja_polish._analyser() is not None
+    return importlib.util.find_spec("janome") is not None
 
 
 def _record_web_status(app, host: str, port: int, also: tuple[str, ...] = ()) -> None:
