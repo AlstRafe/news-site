@@ -493,6 +493,72 @@ PLACES = {
     "암만": "アンマン",
     "쿠웨이트": "クウェート",
     "앙골라": "アンゴラ",
+    # the other cities of Korea (市), and the province and city merged in 2026
+    "성남": "城南",
+    "안양": "安養",
+    "부천": "富川",
+    "광명": "光明",
+    "평택": "平沢",
+    "동두천": "東豆川",
+    "안산": "安山",
+    "고양": "高陽",
+    "과천": "果川",
+    "구리": "九里",
+    "남양주": "南楊州",
+    "오산": "烏山",
+    "시흥": "始興",
+    "군포": "軍浦",
+    "의왕": "義王",
+    "하남": "河南",
+    "용인": "龍仁",
+    "이천": "利川",
+    "안성": "安城",
+    "김포": "金浦",
+    "화성": "華城",
+    "양주": "楊州",
+    "포천": "抱川",
+    "여주": "驪州",
+    "원주": "原州",
+    "동해": "東海",
+    "태백": "太白",
+    "속초": "束草",
+    "삼척": "三陟",
+    "충주": "忠州",
+    "제천": "堤川",
+    "천안": "天安",
+    "공주": "公州",
+    "보령": "保寧",
+    "아산": "牙山",
+    "서산": "瑞山",
+    "논산": "論山",
+    "계룡": "鶏龍",
+    "당진": "唐津",
+    "군산": "群山",
+    "익산": "益山",
+    "정읍": "井邑",
+    "남원": "南原",
+    "김제": "金堤",
+    "목포": "木浦",
+    "여수": "麗水",
+    "순천": "順天",
+    "나주": "羅州",
+    "광양": "光陽",
+    "경주": "慶州",
+    "김천": "金泉",
+    "구미": "亀尾",
+    "영주": "栄州",
+    "영천": "永川",
+    "상주": "尚州",
+    "문경": "聞慶",
+    "경산": "慶山",
+    "진주": "晋州",
+    "통영": "統営",
+    "사천": "泗川",
+    "김해": "金海",
+    "밀양": "密陽",
+    "거제": "巨済",
+    "양산": "梁山",
+    "전남광주": "全南光州",
 }
 #: Home bases: a reporter here is at the outlet's own desk, not a correspondent abroad.
 HOME = {
@@ -520,13 +586,82 @@ HOME = {
         "무안",
         "강릉",
         "부산",
+        "성남",
+        "안양",
+        "부천",
+        "광명",
+        "평택",
+        "동두천",
+        "안산",
+        "고양",
+        "과천",
+        "구리",
+        "남양주",
+        "오산",
+        "시흥",
+        "군포",
+        "의왕",
+        "하남",
+        "용인",
+        "이천",
+        "안성",
+        "김포",
+        "화성",
+        "양주",
+        "포천",
+        "여주",
+        "원주",
+        "동해",
+        "태백",
+        "속초",
+        "삼척",
+        "충주",
+        "제천",
+        "천안",
+        "공주",
+        "보령",
+        "아산",
+        "서산",
+        "논산",
+        "계룡",
+        "당진",
+        "군산",
+        "익산",
+        "정읍",
+        "남원",
+        "김제",
+        "목포",
+        "여수",
+        "순천",
+        "나주",
+        "광양",
+        "경주",
+        "김천",
+        "구미",
+        "영주",
+        "영천",
+        "상주",
+        "문경",
+        "경산",
+        "진주",
+        "통영",
+        "사천",
+        "김해",
+        "밀양",
+        "거제",
+        "양산",
+        "전남광주",
     },
 }
 
 
+#: Between two places of one dateline: 「巴黎／米蘭」, "서울·이스탄불".
+PLACE_SPLIT = re.compile(r"[／/、·・]")
+
+
 def place_ja(place: str) -> str:
     """「巴黎／米蘭」 -> 「パリ・米蘭」 (a place not in the table is kept as written)."""
-    return "・".join(PLACES.get(part.strip(), part.strip()) for part in re.split(r"[／/、]", place) if part.strip())
+    return "・".join(PLACES.get(part.strip(), part.strip()) for part in PLACE_SPLIT.split(place) if part.strip())
 
 
 def dateline(source: str, first: str) -> dict | None:
@@ -542,7 +677,7 @@ def dateline(source: str, first: str) -> dict | None:
             kind = "wire"
         elif kind == "綜合報導":
             kind = "compiled"
-        elif match["reporter"] is not None and not set(re.split(r"[／/、]", place)) <= HOME["cna"]:
+        elif match["reporter"] is not None and not set(PLACE_SPLIT.split(place)) <= HOME["cna"]:
             kind = "correspondent"
         else:
             kind = "staff"
@@ -551,7 +686,11 @@ def dateline(source: str, first: str) -> dict | None:
         if not match:
             return None
         place = match["place"].strip()
-        kind = "correspondent" if match["kind"] == "특파원" or place not in HOME["yonhap"] else "staff"
+        kind = (
+            "correspondent"
+            if match["kind"] == "특파원" or not {p.strip() for p in PLACE_SPLIT.split(place)} <= HOME["yonhap"]
+            else "staff"
+        )
     else:
         return None
     ja = place_ja(place)

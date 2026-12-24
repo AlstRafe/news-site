@@ -838,7 +838,9 @@ input::placeholder {
   border-radius: var(--r) !important;
 }
 .segmented .seg {
+  width: auto;
   min-height: 2.5rem;
+  white-space: nowrap;
   padding: 0 1rem;
   background: transparent;
   color: var(--ink);
@@ -2021,6 +2023,9 @@ main.article > .back {
   font-size: 0.95rem;
   color: var(--soft);
 }
+.article-meta .nb {
+  white-space: nowrap;
+}
 .article-meta > span:first-child {
   flex: 1 1 18rem;
 }
@@ -2937,6 +2942,15 @@ a:hover > .chart-dot {
   color: var(--ink);
   text-decoration: none;
 }
+/* On a phone the time (and 「+5 時間」) goes under the headline: beside it, one word a line was left */
+@media (max-width: 40rem) {
+  .digest-firsts li {
+    grid-template-columns: auto minmax(0, 1fr);
+  }
+  .digest-firsts li .story-time {
+    grid-column: 2;
+  }
+}
 .digest-firsts li a:hover {
   text-decoration: underline;
 }
@@ -3748,11 +3762,16 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
 }
 .sync-join {
   display: flex;
+  flex-wrap: wrap;
   gap: 0.5rem;
   flex: 1 1 18rem;
+  min-width: 0;
+}
+.sync-join button {
+  flex: 0 1 auto;
 }
 .sync-join input {
-  flex: 1;
+  flex: 1 1 12rem;
   min-width: 0;
   min-height: 2.75rem;
   font-family: var(--mono);

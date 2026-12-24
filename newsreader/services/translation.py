@@ -120,6 +120,16 @@ def apply_glossary(text: str, entries: list[tuple[str, str]]) -> str:
     )
 
 
+#: What a visitor reads while no translation provider is set up (the owner's screen is not theirs to open).
+SWITCHED_OFF = "いまは翻訳を止めているため、見出しと本文は原文のままです。"
+
+
+def _no_key() -> TranslationError:
+    if visitor_translations.get():
+        return TranslationError(SWITCHED_OFF)
+    return TranslationError("Azure Translatorのキーが未設定です。設定画面から登録してください。")
+
+
 def active_provider() -> str:
     """ "azure" (this PC's key) or "relay" (another NewsBridge translates, relay.py). The provider
     name is part of every cache key, so the two never mix."""
@@ -239,7 +249,7 @@ def _translate_batch(provider: str, texts: list[str], target: str) -> list[str]:
         except SecretStoreError as exc:
             raise TranslationError(str(exc)) from None
         if not key:
-            raise TranslationError("Azure Translatorのキーが未設定です。設定画面から登録してください。")
+            raise _no_key()
         region = get_settings().get("azure_region", "").strip()
         # Sentence lengths cost nothing extra; kept for sentence-by-sentence pairing (sentences.py).
         query = urllib.parse.urlencode(
@@ -341,7 +351,7 @@ def dictionary_lookup(text: str, target: str) -> list[dict]:
     except SecretStoreError as exc:
         raise TranslationError(str(exc)) from None
     if not secret:
-        raise TranslationError("Azure Translatorのキーが未設定です。設定画面から登録してください。")
+        raise _no_key()
     query = urllib.parse.urlencode({"api-version": "3.0", "from": "en", "to": _codes(target)["azure"]})
     headers = {"Ocp-Apim-Subscription-Key": secret, "Content-Type": "application/json; charset=utf-8"}
     region = get_settings().get("azure_region", "").strip()

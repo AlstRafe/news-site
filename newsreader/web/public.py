@@ -17,6 +17,7 @@ from __future__ import annotations
 from flask import abort, g, has_request_context, jsonify, request
 
 from newsreader.services import translation
+from newsreader.services.settings import SecretStoreError
 
 FUNNEL_SUFFIX = ".ts.net"
 #: The WSGI environ key Home Page sets on a request that came in under one of its public names.
@@ -68,6 +69,17 @@ def is_visitor() -> bool:
     return marked_public(request.environ) or is_funnel_host(request.host.rsplit(":", 1)[0].lower().rstrip("."))
 
 
+def translation_off() -> bool:
+    """Whether a visitor's page should leave out what needs a translation provider: none is set up.
+    The owner keeps the controls (and the message that says where to add the key)."""
+    if not is_visitor():
+        return False
+    try:
+        return not translation.provider_ready()
+    except SecretStoreError:
+        return True
+
+
 def init_app(app) -> None:
     @app.before_request
     def _visitor_limits():
@@ -87,3 +99,4 @@ def init_app(app) -> None:
             translation.visitor_translations.reset(token)
 
     app.jinja_env.globals["visitor"] = is_visitor
+    app.jinja_env.globals["translation_off"] = translation_off

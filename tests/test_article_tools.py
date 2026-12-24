@@ -4,6 +4,7 @@
 import sys
 import unittest
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -86,6 +87,32 @@ class ArticlePageTests(WebTestCase):
         )
         self.assertIn('id="side-by-side"', page)
         self.assertIn("article_extras.js", page)
+
+    def test_without_a_translation_key_a_visitor_is_not_sent_to_the_owners_settings(self):
+        from newsreader.services import translation
+
+        visitor = {"headers": {"Host": "sites.duckdns.org"}, "environ_overrides": {"homepage.visitor": True}}
+        said = "いまは翻訳を止めているため"
+        read = lambda page: page.get_data(as_text=True).replace("<wbr>", "")  # noqa: E731
+        page = read(self.client.get(f"/a/{self.cna}", **visitor))
+        self.assertIn(said, page)
+        self.assertIn(" data-off>", page)
+        self.assertIn('<div class="tc-buttons" hidden', page)
+        self.assertIn(said, read(self.client.get("/", **visitor)))
+        self.assertNotIn("翻訳キー未設定", read(self.client.get("/stories", **visitor)))
+        token = translation.visitor_translations.set(True)
+        try:
+            with self.assertRaisesRegex(translation.TranslationError, said):
+                raise translation._no_key()
+        finally:
+            translation.visitor_translations.reset(token)
+        # the owner keeps the controls and the message on where to add the key
+        owner = read(self.client.get(f"/a/{self.cna}", headers=H))
+        self.assertNotIn(said, owner)
+        self.assertIn('<div class="tc-buttons" role="group"', owner)
+        self.assertIn("設定画面から登録", str(translation._no_key()))
+        with mock.patch.object(translation, "provider_ready", return_value=True):
+            self.assertNotIn(said, read(self.client.get(f"/a/{self.cna}", **visitor)))
 
 
 if __name__ == "__main__":

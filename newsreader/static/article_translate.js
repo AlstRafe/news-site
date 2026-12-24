@@ -4,6 +4,7 @@
   // the path the site is served under ("/news" behind the front page; "" on its own)
   const base = document.querySelector('meta[name="app-base"]')?.content || "";
   const controls = document.getElementById("translation-controls");
+  const off = controls?.hasAttribute("data-off"); // a visitor, and no translation provider is set up
   if (!controls) return;
 
   const csrf = document.querySelector('meta[name="csrf-token"]')?.content || "";
@@ -1052,7 +1053,7 @@
     let barVisible = true;
     let textVisible = false;
     const update = () => {
-      biFloat.hidden = barVisible || !textVisible;
+      biFloat.hidden = off || barVisible || !textVisible;
     };
     new IntersectionObserver((entries) => {
       barVisible = entries[0].isIntersecting;
@@ -1137,7 +1138,7 @@
       }
       if (biAuto.checked && !biTarget) biButton.click();
     });
-    if (biAuto.checked && !openedFor) toggleBilingual(true);
+    if (biAuto.checked && !openedFor && !off) toggleBilingual(true);
   }
 
   wholeButton.addEventListener("click", async () => {
