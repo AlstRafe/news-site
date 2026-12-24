@@ -1,5 +1,5 @@
-// Same-news pages (and the related block on an article): translated headlines, the two views of a
-// group, translated openings side by side, and "別のニュース" corrections. No inline scripts (CSP).
+// Same-news pages (and the related block on an article): the views of a group, translated openings side by
+// side, and "別のニュース" corrections (the translated headlines: app.js 3b). No inline scripts (CSP).
 (() => {
   "use strict";
   const T = NR.t; // a text in the page's language (i18n.js)
@@ -43,7 +43,7 @@
     if (!response.ok) throw new Error(payload.error || T("処理できませんでした。"));
     return payload;
   };
-  const errorBox = document.getElementById("story-gloss-error");
+  const errorBox = document.getElementById("story-error");
   const say = (text) => {
     if (errorBox) {
       errorBox.textContent = text;
@@ -51,65 +51,7 @@
     }
   };
 
-  // 1. Headlines in the reader's language under each original (on by default; remembered).
-  const GLOSS_KEY = "news-html-reader-story-gloss";
-  const toggle = document.getElementById("story-gloss-toggle");
-  const glossTargets = () => [...document.querySelectorAll("[data-gloss-id]")];
-  const clearGloss = () => document.querySelectorAll(".story-gloss").forEach((node) => node.remove());
-  async function showGloss() {
-    clearGloss();
-    const ids = [
-      ...new Set(
-        glossTargets()
-          .map((el) => Number(el.dataset.glossId))
-          .filter(Boolean),
-      ),
-    ];
-    const translations = {};
-    const phrases = {};
-    try {
-      for (let i = 0; i < ids.length; i += 40) {
-        const payload = await post(base + "/api/translate-titles", {
-          ids: ids.slice(i, i + 40),
-          target: targetLang(),
-          auto: true,
-        });
-        Object.assign(translations, payload.translations || {});
-        Object.assign(phrases, payload.phrases || {});
-      }
-      say("");
-    } catch (error) {
-      say(T("見出しを翻訳できませんでした: {reason}", { reason: error.message }));
-    }
-    if (toggle && toggle.getAttribute("aria-pressed") !== "true") return;
-    for (const el of glossTargets()) {
-      const text = translations[el.dataset.glossId];
-      if (!text || text === el.textContent.trim()) continue;
-      const line = document.createElement("span");
-      line.className = "story-gloss";
-      line.lang = langTag(targetLang());
-      NR.phrased(line, phrases[el.dataset.glossId], text);
-      el.before(line); // the reader's language first, the original under it (product.css .story-gloss)
-    }
-  }
-  const setGloss = (on) => {
-    if (toggle) {
-      toggle.setAttribute("aria-pressed", String(on));
-      toggle.textContent = on ? T("訳を隠す") : T("見出しを訳す");
-    }
-    writeLocal(GLOSS_KEY, on ? "1" : "0");
-    if (on) showGloss();
-    else {
-      clearGloss();
-      say("");
-    }
-  };
-  if (glossTargets().length) {
-    toggle?.addEventListener("click", () => setGloss(toggle.getAttribute("aria-pressed") !== "true"));
-    setGloss(readLocal(GLOSS_KEY) !== "0");
-  }
-
-  // 2. A group by outlet or as one timeline (remembered).
+  // 1. A group by outlet or as one timeline (remembered).
   const VIEW_KEY = "news-html-reader-story-view";
   const segs = [...document.querySelectorAll(".segmented .seg")];
   const setView = (view) => {
@@ -125,7 +67,7 @@
     setView(segs.some((seg) => seg.dataset.view === saved) ? saved : "outlets");
   }
 
-  // 3. The opening of every article, in full and translated, to compare how each outlet tells it.
+  // 2. The opening of every article, in full and translated, to compare how each outlet tells it.
   const leadsButton = document.getElementById("translate-leads");
   //    Done when the page opens too (unless translated headlines are off on this device): the
   //    comparison is what the page is for.
@@ -144,7 +86,7 @@
           el.classList.add("full");
         });
         document.querySelectorAll(`[data-lead-tr-for="${id}"]`).forEach((el) => {
-          el.textContent = lead.translation;
+          NR.phrased(el, lead.phrases, lead.translation);
           el.lang = langTag(targetLang());
           el.hidden = !lead.translation;
         });
@@ -177,7 +119,7 @@
     if (readLocal("news-html-reader-list-gloss") !== "0") translateLeads(true);
   }
 
-  // 3b. "言語をそろえる": the other articles' headline and opening in the language of one outlet
+  // 2b. "言語をそろえる": the other articles' headline and opening in the language of one outlet
   //     (e.g. CNA in English beside BBC), hidden until asked for; the reader's own translations
   //     (訳 / 書き出しを訳して比べる) stay as they are, so both can be shown at once.
   const alignButtons = [...document.querySelectorAll("[data-align]")];
@@ -257,7 +199,7 @@
   const askedButton = alignButtons.find((button) => button.dataset.align === askedAlign);
   if (askedButton) alignTo(askedAlign, askedButton);
 
-  // 4. "別のニュース": two taps (the first one asks), then the group is corrected and re-grouped.
+  // 3. "別のニュース": two taps (the first one asks), then the group is corrected and re-grouped.
   const key = document.querySelector('meta[name="story-key"]')?.content || "";
   document.addEventListener("click", async (event) => {
     const button = event.target.closest?.(".exclude-button");
@@ -292,7 +234,7 @@
   });
 })();
 
-// 6. 違いを見る (D-56): the outlets' figures side by side (a count they disagree on is flagged),
+// 4. 違いを見る (D-56): the outlets' figures side by side (a count they disagree on is flagged),
 //    and the words of the headlines only one outlet uses. Fetched when first opened.
 (() => {
   "use strict";

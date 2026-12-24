@@ -14,6 +14,7 @@ Readers (``list_stories``, ``get_story``, ``related``) only query.
 
 from __future__ import annotations
 
+import json
 import logging
 import math
 import sys
@@ -339,7 +340,7 @@ def list_stories(
     page: int = 1,
     per_page: int = 20,
     query: str = "",
-    pivot_words: list[str] | None = None,
+    english: str = "",
     keys: list[str] | None = None,
 ) -> dict:
     """Groups, newest first. scope "multi" = reported by more than one outlet; "all" = any group.
@@ -348,15 +349,12 @@ def list_stories(
     having = "HAVING COUNT(DISTINCT a.source) > 1" if scope != "all" else ""
     page = min(max(1, page), index.MAX_PAGE)
     query = query.strip()[:100]
+    found = index.found(db_path, query, english) if query else {"ids": [], "loose": False}
     with closing(index.connect(db_path)) as db:
         restrict, params = "", []
         if query:
-            ids = index.search_ids(db, query, pivot_words)[:900]
-            restrict = (
-                f" AND m.story_key IN (SELECT story_key FROM story_members WHERE article_id IN"
-                f" ({','.join('?' * len(ids)) or 'NULL'}))"
-            )
-            params = ids
+            restrict = f" AND m.story_key IN (SELECT story_key FROM story_members WHERE article_id IN {index.AMONG})"
+            params = [json.dumps(found["ids"])]
         if keys is not None:
             restrict += f" AND m.story_key IN ({','.join('?' * len(keys)) or 'NULL'})"
             params = params + list(keys)
@@ -394,6 +392,7 @@ def list_stories(
         "pages": max(1, -(-total // per_page)),
         "scope": scope,
         "query": query,
+        "loose": found["loose"],
     }
 
 
@@ -741,24 +740,25 @@ def _body_cosine(bodies: dict, a: int, b: int) -> float | None:
     return sum(w * big.get(t, 0.0) for t, w in small.items())
 
 
-def warm_arcs(db_path: Path, hours: int = 24) -> int:
+def warm_arcs(db_path: Path, hours: int = 72) -> int:
     """Work out the 続報 of the last ``hours``' multi-outlet groups ahead of time (今日のまとめ asks
     for all of them at once; after a collection the first visitor would otherwise wait)."""
     from datetime import timedelta
 
     since = (datetime.now(UTC) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    keys = [
-        g["key"] for g in list_stories(db_path, scope="multi", per_page=60)["stories"] if (g["newest"] or "") >= since
-    ]
-    for key in keys:
-        arc(db_path, key)
-    return len(keys)
+    recent = [g for g in list_stories(db_path, scope="multi", per_page=60)["stories"] if (g["newest"] or "") >= since]
+    windows: dict = {}
+    for group in sorted(recent, key=lambda g: g["oldest"] or ""):  # the groups of one day after each other
+        arc(db_path, group["key"], windows=windows)
+    return len(recent)
 
 
-def arc(db_path: Path, key: str, limit: int = ARC_LIMIT) -> list[dict]:
+def arc(db_path: Path, key: str, limit: int = ARC_LIMIT, windows: dict | None = None) -> list[dict]:
     """Groups of the same developing matter as group ``key``, oldest first, this group included
     (``"current": True``); [] when there is none. Each: {"key", "title", "lead_id", "lead_source",
-    "count", "current", "score", "outlet_counts", "first", "oldest", "newest_time"}."""
+    "count", "current", "score", "outlet_counts", "first", "oldest", "newest_time"}.
+
+    ``windows``: a dict handed over by a caller that asks for many groups in a row (``_Window``)."""
     with closing(index.connect(db_path)) as db:
         state = tuple(
             db.execute(
@@ -770,38 +770,67 @@ def arc(db_path: Path, key: str, limit: int = ARC_LIMIT) -> list[dict]:
         return cached[1]
     if len(_arc_cache) > 2000:
         _arc_cache.clear()
-    result = _arc(db_path, key, limit)
+    result = _arc(db_path, key, limit, {} if windows is None else windows)
     _arc_cache[(str(db_path), key)] = (state, result)
     return result
 
 
-def _arc(db_path: Path, key: str, limit: int) -> list[dict]:
+class _Window:
+    """Every group with an article between two times, and what comparing them needs: the bodies as vectors, the
+    English headlines as a corpus. The larger part of the work of an arc, and the same for all groups of a day."""
+
+    def __init__(self, db_path: Path, low: str, high: str) -> None:
+        with closing(index.connect(db_path)) as db:
+            keys = [
+                row[0]
+                for row in db.execute(
+                    """SELECT DISTINCT m.story_key FROM story_members m JOIN articles a ON a.id = m.article_id
+                   WHERE a.error = '' AND a.published BETWEEN ? AND ?""",
+                    (low, high),
+                )
+            ]
+            self.groups = _members(db, keys)
+        everyone = [m for g in self.groups.values() for m in g]
+        dated = [core.parse_utc(m["published"]) for m in everyone if m.get("published")]
+        self.bodies = _body_vectors(db_path, everyone)
+        # headlines (English pivots) for pairs in different languages
+        pivoted = {m["id"]: m["pivot"] for m in everyone if m.get("pivot")}
+        some_time = next((d for d in dated if d), None)
+        self.items = {i: (f, some_time) for i, f in ((i, core.features(p)) for i, p in pivoted.items()) if f}
+        self.corpus = core.Corpus(self.items) if self.items else None
+        shapes = {i: core.shapes(p) for i, p in pivoted.items()}
+        self.names = core.name_tokens(shapes)
+        # whatever ties two groups, their headlines must share a name (a place, person, organisation):
+        # "military base", "killed" alone tie a fire in Canada to a missile strike in Yemen
+        # (a name here: capitalised in the window's headlines and never written in lower case: not "Military Base")
+        seen: dict[str, set[str]] = {}
+        for shape in shapes.values():
+            for word, found in shape.items():
+                seen.setdefault(word, set()).update(found)
+        self.proper = {
+            w
+            for w, f in seen.items()
+            if "lower" not in f and f & {"name", "quoted", "initial"} and w not in core._GENERIC
+        }
+
+
+def _arc(db_path: Path, key: str, limit: int, windows: dict) -> list[dict]:
     from datetime import timedelta
 
     with closing(index.connect(db_path)) as db:
         mine = _members(db, [key]).get(key, [])
-        dated = [d for d in (core.parse_utc(m["published"]) for m in mine if m.get("published")) if d]
-        if not dated:
-            return []
-        low = (min(dated) - timedelta(days=ARC_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        high = (max(dated) + timedelta(days=ARC_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        keys = [
-            row[0]
-            for row in db.execute(
-                """SELECT DISTINCT m.story_key FROM story_members m JOIN articles a ON a.id = m.article_id
-               WHERE a.error = '' AND a.published BETWEEN ? AND ?""",
-                (low, high),
-            )
-        ]
-        groups = _members(db, keys)
-    groups[key] = mine
-    everyone = [m for g in groups.values() for m in g]
-    bodies = _body_vectors(db_path, everyone)
-    # headlines (English pivots) for pairs in different languages
-    pivoted = {m["id"]: m["pivot"] for m in everyone if m.get("pivot")}
-    items = {i: (f, dated[0]) for i, f in ((i, core.features(p)) for i, p in pivoted.items()) if f}
-    corpus = core.Corpus(items) if items else None
-    names = core.name_tokens({i: core.shapes(p) for i, p in pivoted.items()})
+    dated = [d for d in (core.parse_utc(m["published"]) for m in mine if m.get("published")) if d]
+    if not dated:
+        return []
+    # whole days, and none after today, so that the groups of one day share a window
+    low = (min(dated) - timedelta(days=ARC_DAYS)).strftime("%Y-%m-%dT00:00:00Z")
+    high = min(max(dated) + timedelta(days=ARC_DAYS), max(datetime.now(UTC), *dated)).strftime("%Y-%m-%dT23:59:59Z")
+    if (low, high) not in windows:
+        windows.clear()  # one at a time: the vectors are large
+        windows[low, high] = _Window(db_path, low, high)
+    window = windows[low, high]
+    groups, bodies, corpus, items = window.groups, window.bodies, window.corpus, window.items
+    mine = groups.get(key) or mine
 
     def pair(a: int, b: int) -> float:
         """How strongly two articles tie the groups: 1.0 = just enough."""
@@ -810,25 +839,14 @@ def _arc(db_path: Path, key: str, limit: int) -> list[dict]:
             return body / ARC_BODY_MIN
         if corpus is None or a not in items or b not in items:
             return 0.0
-        common = sum(1 for t in corpus.vectors[a] if t in corpus.vectors[b] and t in names)
+        common = sum(1 for t in corpus.vectors[a] if t in corpus.vectors[b] and t in window.names)
         score = corpus.raw(a, b)
         return score / ARC_HEADLINE_MIN if common >= 2 or (common and score >= ARC_ONE_NAME) else 0.0
-
-    # whatever ties two groups, their headlines must share a name (a place, person, organisation):
-    # "military base", "killed" alone tie a fire in Canada to a missile strike in Yemen
-    # (a name here: capitalised in the window's headlines and never written in lower case: not "Military Base")
-    seen: dict[str, set[str]] = {}
-    for pivot in pivoted.values():
-        for word, found_shapes in core.shapes(pivot).items():
-            seen.setdefault(word, set()).update(found_shapes)
-    proper = {
-        w for w, f in seen.items() if "lower" not in f and f & {"name", "quoted", "initial"} and w not in core._GENERIC
-    }
 
     def group_names(members: list[dict]) -> set[str] | None:
         if not any(m["id"] in items for m in members):
             return None  # headlines not translated yet: nothing to require
-        return {t for m in members if m["id"] in items for t in corpus.vectors[m["id"]] if t in proper}
+        return {t for m in members if m["id"] in items for t in corpus.vectors[m["id"]] if t in window.proper}
 
     my_names = group_names(mine)
     found = []

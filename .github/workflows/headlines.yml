@@ -11,6 +11,8 @@ on:
   push:
     paths:
       - "tools/translate_headlines.py"
+      - "newsreader/library/data/names.toml"
+      - "tests/fixtures/headlines.json"
       - "newsreader/services/headlines.py"
       - ".github/workflows/headlines.yml"
 

@@ -1,0 +1,8 @@
+{#- Headlines in the reader's language. The view hands over ``said`` ({headline: translation}, web/pages.said) with the
+    translations at hand, printed above the original; app.js fetches the ones that are missing (data-gloss-id). -#}
+{#- the translation that goes before an original -#}
+{% macro gloss(title, kind='story') %}{% if title in said %}<span class="{{ kind }}-gloss" lang="{{ gloss_tag }}">{{ said[title]|wbr }}</span>{% endif %}{% endmacro %}
+{#- a headline that is a link itself: both go inside it -#}
+{% macro both(title) %}{% if title in said %}{{ gloss(title, 'card') }}<span class="original">{{ title|wbr }}</span>{% else %}{{ title|wbr }}{% endif %}{% endmacro %}
+{#- 見出しの訳のオン・オフ (app.js 3b); a page arrives with them on -#}
+{% macro gloss_toggle() %}<button type="button" class="gloss-toggle" id="gloss-toggle"{% if gloss_off() %} hidden{% endif %} data-on="true" title="{{ _('見出しの訳を原文の上に表示（見出しだけを翻訳サービスに送信。一度訳した見出しは保存して再送信しません）') }}">{{ _('原文の見出しだけにする') }}</button>{% endmacro %}

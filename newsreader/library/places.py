@@ -1,7 +1,8 @@
 """ニュース地図: which countries the articles are about, counted from headlines and openings (no translation).
 
 A country is found by its name or its capital in the article's own language (English, Traditional
-Chinese, Korean). The map's outlines are Natural Earth's 1:110m countries (public domain) as packed by
+Chinese, Korean); the search (search.py) uses the same words, so a country's search finds what the map counts.
+The map's outlines are Natural Earth's 1:110m countries (public domain) as packed by
 world-atlas 2.0.2 (ISC licence, Mike Bostock), projected equirectangular to 360 x 150 at build time
 (data/world-110m.json: {ISO 3166 numeric: {"n": name, "d": SVG path}}).
 """
@@ -23,7 +24,7 @@ COUNTRIES = [
         "United States",
         "미국",
         "美國",
-        ("US", "U.S.", "America", "Washington", "White House", "워싱턴", "華府", "華盛頓", "白宮", "백악관"),
+        ("US", "U.S.", "USA", "America", "Washington", "White House", "워싱턴", "華府", "華盛頓", "白宮", "백악관"),
     ),
     ("124", "カナダ", "Canada", "캐나다", "加拿大", ("Ottawa", "오타와", "渥太華")),
     ("484", "メキシコ", "Mexico", "멕시코", "墨西哥", ()),
@@ -110,7 +111,7 @@ COUNTRIES = [
     ("404", "ケニア", "Kenya", "케냐", "肯亞", ("Nairobi",)),
     ("566", "ナイジェリア", "Nigeria", "나이지리아", "奈及利亞", ()),
     ("710", "南アフリカ", "South Africa", "남아프리카공화국", "南非", ("South African", "남아공")),
-    ("180", "コンゴ民主共和国", "DR Congo", "콩고민주공화국", "剛果民主共和國", ("Congo", "콩고", "剛果")),
+    ("180", "コンゴ民主共和国", "DR Congo", "콩고민주공화국", "剛果民主共和國", ("Congo", "민주콩고", "콩고", "剛果")),
     ("004", "アフガニスタン", "Afghanistan", "아프가니스탄", "阿富汗", ("Taliban", "Kabul", "탈레반", "塔利班")),
     ("586", "パキスタン", "Pakistan", "파키스탄", "巴基斯坦", ()),
     ("356", "インド", "India", "인도", "印度", ("Delhi", "Indian", "Modi", "뉴델리", "新德里")),
@@ -135,8 +136,15 @@ COUNTRIES = [
     ),
     ("158", "台湾", "Taiwan", "대만", "台灣", ("Taipei", "Taiwanese", "타이베이", "台北", "臺灣", "臺北")),
     ("392", "日本", "Japan", "일본", "日本", ("Tokyo", "Japanese", "도쿄", "東京")),
-    ("410", "韓国", "South Korea", "한국", "南韓", ("Seoul", "Korean", "서울", "韓國", "首爾", "국내")),
-    ("408", "北朝鮮", "North Korea", "북한", "北韓", ("Pyongyang", "Kim Jong Un", "평양", "김정은", "平壤", "金正恩")),
+    ("410", "韓国", "South Korea", "한국", "南韓", ("Seoul", "South Korean", "Korean", "서울", "韓國", "首爾", "국내")),
+    (
+        "408",
+        "北朝鮮",
+        "North Korea",
+        "북한",
+        "北韓",
+        ("North Korean", "Pyongyang", "Kim Jong Un", "평양", "김정은", "平壤", "金正恩"),
+    ),
     ("496", "モンゴル", "Mongolia", "몽골", "蒙古", ()),
     ("398", "カザフスタン", "Kazakhstan", "카자흐스탄", "哈薩克", ()),
     ("036", "オーストラリア", "Australia", "호주", "澳洲", ("Australian", "Canberra", "Sydney", "시드니", "雪梨")),
@@ -153,20 +161,115 @@ def name(country: str, lang: str) -> str:
     return row[NAME_COLUMN.get(lang, 1)] if row else ""
 
 
+#: Other names a reader types for a country; the first ones are also looked for in translated headlines.
+OTHER_NAMES = {
+    "840": ("アメリカ", "US", "U.S.", "USA", "America"),
+    "826": ("イギリス", "UK", "U.K.", "Britain"),
+    "682": ("サウジ", "Saudi", "사우디", "沙烏地"),
+    "784": ("UAE",),
+    "180": ("コンゴ", "Congo", "콩고", "剛果"),
+    "410": ("Korea", "대한민국", "韓國", "大韓民國"),
+    "158": ("臺灣",),
+    "792": ("Türkiye", "터키"),
+    "710": ("남아공",),
+}
+#: What stands before (or after) a word when it is not the country: "보호주의" (protectionism) has 호주
+#: (Australia) in it, "인도적 지원" is humanitarian aid, 中國信託 a bank of Taiwan.
+_NOT_AFTER = {
+    **{"Korean": ("North ",), "Mexico": ("New ",), "England": ("New ",), "Ireland": ("Northern ",)},
+    **{"America": ("Latin ", "South ", "Central ", "North "), "Sudan": ("South ",), "蘇丹": ("南",)},
+    "멕시코": ("뉴",),
+}
+_NOT_BEFORE = {
+    "인도": "적|주의|양|차이나|로 돌진",
+    "수단": "과|을|으로|은|도|화|이|인|의 하나",
+    "가자": "[!?.…]|고|며",
+    "이란": "성",
+    "러시아": "워",
+    "그리스": "도",
+    "파리": "바게|크라상|채|목숨",
+    "로마": "자|네",
+    "Indian": " Ocean",
+    "印度": "洋|尼西亞",
+    "中國": "信託|時報|醫藥大學|鋼鐵",
+    "インド": "洋",
+    # a newspaper, an airline, a car: not the place in its name
+    "Washington": " Post",
+    "ワシントン": "・ポスト",
+    "워싱턴": " ?포스트",
+    "華盛頓": "郵報",
+    "New York": " (?:Times|Post)",
+    "ニューヨーク": "・タイムズ",
+    "뉴욕": " ?(?:타임스|포스트)",
+    "紐約": "時報|郵報",
+    "아시아": "나",
+    "부산": "물",
+    "메타": "버스",
+    "카니": "발",
+}
+
+#: Korean words that are often a part of another one (태평양 is the Pacific, 볼리비아 Bolivia, 기대만큼 "as hoped"):
+#: only at the start of a word, or after 대 (towards), 친 (pro-), 반 (anti-) and 남 (남북한).
+_WHOLE = frozenset(
+    "평양 리비아 아일랜드 이란 수단 인도 가자 호주 파리 로마 터키 대만 국내 영국 독일 북한 칠레 페루 태국".split()
+)
+
+
+def pattern(word: str) -> str:
+    """The word where it is the country's: a whole word in English and in katakana.
+    It starts with the word itself (what may not stand before it is looked at afterwards), which lets ``re``
+    skip most places at once."""
+    text = re.escape(word)
+    if re.match(r"[A-Za-z]", word):
+        out = rf"{text}(?<![A-Za-z]{text}){'s?' if len(word) > 4 else ''}(?![A-Za-z])"  # Houthis, Iranians
+    elif word in _WHOLE:
+        out = rf"{text}(?:(?<![가-힣]{text})|(?<=(?<![가-힣])[대친반남]{text}))"
+    elif re.match("[ァ-ヴ]", word):
+        out = rf"{text}(?<![ァ-ヴー]{text})(?![ァ-ヴー])"
+    else:
+        out = text
+    out += "".join(f"(?<!{before}{text})" for before in _NOT_AFTER.get(word, ()))
+    return out + (f"(?!{_NOT_BEFORE[word]})" if word in _NOT_BEFORE else "")
+
+
+def _any_of(words) -> str:
+    """One pattern for all of ``words``, a longer one before a shorter one it starts with."""
+    words = sorted(set(words), key=lambda word: (-len(word), word))
+    first = "".join(sorted({re.escape(word[0]) for word in words}))
+    return f"(?=[{first}])(?:{'|'.join(map(pattern, words))})"
+
+
 @functools.cache
-def _patterns() -> list[tuple[str, re.Pattern]]:
-    out = []
-    for row in COUNTRIES:
-        words = [row[2], row[3], row[4], *row[5]]
-        latin = [w for w in words if re.fullmatch(r"[\x20-\x7e’]+", w)]
-        other = [w for w in words if w not in latin]
-        parts = [r"(?<![A-Za-z])" + re.escape(w) + r"(?![A-Za-z])" for w in latin] + [re.escape(w) for w in other]
-        out.append((row[0], re.compile("|".join(sorted(parts, key=len, reverse=True)))))
-    return out
+def _finder() -> tuple[re.Pattern, dict[str, str]]:
+    owner = {word: row[0] for row in COUNTRIES for word in (row[2], row[3], row[4], *row[5])}
+    return re.compile(_any_of(owner)), owner
 
 
 def countries_in(text: str) -> set[str]:
-    return {country for country, pattern in _patterns() if pattern.search(text)}
+    pattern, owner = _finder()
+    return {owner.get(word) or owner[word.removesuffix("s")] for word in pattern.findall(text)}  # Houthis: Houthi
+
+
+@functools.cache
+def _named() -> dict[str, str]:
+    return {name.casefold(): row[0] for row in COUNTRIES for name in names_of(row[0])}
+
+
+def names_of(country: str) -> tuple[str, ...]:
+    """What a country is called in the four languages, its short names included."""
+    return (*BY_ID[country][1:5], *OTHER_NAMES.get(country, ()))
+
+
+def words_of(name: str) -> tuple[str, ...]:
+    """Every word for a country in any language (its names, its capital, …) when ``name`` is one of its names;
+    () for anything else."""
+    row = BY_ID.get(_named().get(name.casefold(), ""))
+    return tuple(dict.fromkeys((*row[1:5], *row[5], *OTHER_NAMES.get(row[0], ())))) if row else ()
+
+
+@functools.cache
+def pattern_of(words: tuple[str, ...]) -> str:
+    return _any_of(words)
 
 
 @functools.cache

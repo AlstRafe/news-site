@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_headline.html' import gloss, gloss_toggle with context %}
 {% block head %}<title>{{ title_ja or story.lead_title }}｜{{ _('読み比べ') }} | {{ app_name }}</title><meta name="story-key" content="{{ story.key }}">{% endblock %}
 {% block og_title %}{{ title_ja or story.lead_title }}｜{{ _('{count} 媒体の読み比べ', count=story.columns|length) }}{% endblock %}
 {% block description %}{{ _('{outlets} が報じた同じニュースを、媒体ごとに並べて読み比べ。', outlets=story.columns|map('first')|map('outlet')|join(_('・'))) }}{% endblock %}
@@ -7,30 +8,30 @@
 <a class="story-link" href="{{ url_for('show_article', article_id=m.id) }}">
 {% if m.thumb %}<img src="{{ m.thumb }}" alt="" loading="lazy" decoding="async">{% endif %}
 <span class="story-time">{% if show_source %}<span class="badge" data-lang="{{ m.source|src_lang }}">{{ (m.source or '未分類')|outlet }}</span> {% endif %}{{ m.published|localtime }}{% set lag = m.published|lag(story.oldest) %}{% if lag %} <span class="lag" title="{{ _('最初の報道から') }}">{{ lag }}</span>{% elif story.oldest and m.published == story.oldest and story.members|length > 1 %} <span class="lag first">{{ _('最初の報道') }}</span>{% endif %}</span>
-<strong data-gloss-id="{{ m.id }}"{{ m.source|lang_attr }}>{{ m.title|wbr }}</strong></a>
+{{ gloss(m.title) }}<strong data-gloss-id="{{ m.id }}"{{ m.source|lang_attr }}>{{ m.title|wbr }}</strong></a>
 {% if m.lead %}<p class="story-lead" data-lead-for="{{ m.id }}"{{ m.source|lang_attr }}>{{ m.lead|wbr }}</p>{% endif %}
 {% if provenance.lines[m.id] %}<p class="story-prov">{{ provenance.lines[m.id] }}</p>{% endif %}
-<p class="lead-tr" data-lead-tr-for="{{ m.id }}" hidden></p>
+<p class="lead-tr" data-lead-tr-for="{{ m.id }}"{% if m.lead in openings %} lang="{{ gloss_tag }}">{{ openings[m.lead]|wbr }}{% else %} hidden>{% endif %}</p>
 <div class="cmp-tr" data-cmp-for="{{ m.id }}" hidden></div>
 {% if not visitor() %}<button type="button" class="text-button exclude-button" data-exclude-id="{{ m.id }}">{{ _('別のニュース') }}</button>{% endif %}
 </article>{% endmacro %}
 {% block content %}<a class="back" href="{{ url_for('stories_page') }}">{{ _('読み比べの一覧へ') }}</a>
 <div class="eyebrow">{{ _('読み比べ · {outlets} 媒体 · {count} 本', outlets=story.columns|length, count=story.members|length) }}</div>
-<h1><span data-gloss-id="{{ story.lead_id }}"{{ story.lead_source|lang_attr }}>{{ story.lead_title|wbr }}</span></h1>
+<h1>{{ gloss(story.lead_title) }}<span data-gloss-id="{{ story.lead_id }}"{{ story.lead_source|lang_attr }}>{{ story.lead_title|wbr }}</span></h1>
 <p class="story-summary">{% if story.first %}{{ _('最初の報道:') }} <span class="badge" data-lang="{{ story.first.source|src_lang }}">{{ story.first.source|outlet }}</span> {{ story.first.published|localtime }}{% endif %}{% if story.newest_time and story.newest_time != story.oldest %} · {{ _('最新: {when}', when=story.newest_time|localtime) }}{% endif %}{% if arc %} · <a href="#arc-title">{{ _('このニュースの流れ（ほか {count} 件）', count=arc|length - 1) }}</a>{% endif %}</p>
 <div class="story-tools">
 <div class="segmented" role="group" aria-label="{{ _('並べ方') }}"><button type="button" class="seg" data-view="outlets" aria-pressed="true">{{ _('媒体ごと') }}</button><button type="button" class="seg" data-view="timeline" aria-pressed="false">{{ _('時系列') }}</button>{% if countries %}<button type="button" class="seg" data-view="countries" aria-pressed="false">{{ _('国・地域ごと') }}</button>{% endif %}</div>
 <button type="button" class="secondary" id="translate-leads"{% if gloss_off() %} hidden{% endif %}>{{ _('書き出しを訳して比べる') }}</button>
-<button type="button" class="gloss-toggle" id="story-gloss-toggle"{% if gloss_off() %} hidden{% endif %} aria-pressed="true">{{ _('訳を隠す') }}</button>
+{{ gloss_toggle() }}
 <button type="button" class="text-button share-button" data-share>{{ _('共有') }}</button>
 </div>
 {% if story.languages|length > 1 %}<div class="align-langs"{% if gloss_off() %} hidden{% endif %} role="group" aria-label="{{ _('ほかの媒体の言語にそろえて比べる') }}"><span class="align-label">{{ _('言語をそろえる') }}</span>{% for l in story.languages %}<button type="button" class="chip-button" data-align="{{ l.target }}" aria-pressed="false" title="{{ _('{outlets} と同じ{language}に、ほかの記事の見出しと書き出しを訳します', outlets=l.outlets|map('outlet')|join(_('・')), language=l.target|lang_name) }}">{{ l.target|lang_name }}<small>{{ l.outlets|map('outlet')|join(_('・')) }}</small></button>{% endfor %}</div>{% endif %}
-<p class="gloss-error hint" id="story-gloss-error" role="status" hidden></p>
+<p class="gloss-error hint" id="story-error" role="status" hidden></p>
 {% if chart %}<figure class="story-chart" aria-labelledby="chart-caption">
 <div class="chart-body"><div class="chart-labels">{% for row in chart.rows %}<span class="badge" data-lang="{{ row.source|src_lang }}">{{ row.source|outlet }}</span>{% endfor %}</div>
 <svg class="chart-plot" width="100%" height="{{ chart.height }}" role="group" aria-label="{{ _('報道のタイムライン: {list}', list=chart.rows|map(attribute='label')|join(_('、'))) }}">
 {% for row in chart.rows %}<line class="chart-track" x1="0" x2="100%" y1="{{ row.y }}" y2="{{ row.y }}"/>
-{% for p in row.points %}<a href="{{ url_for('show_article', article_id=p.id) }}"><title>{{ p.published|localtime_short }} {{ p.title }}</title><circle class="chart-dot" data-lang="{{ row.source|src_lang }}" cx="{{ p.x }}%" cy="{{ row.y }}" r="6"/></a>{% endfor %}
+{% for p in row.points %}<a href="{{ url_for('show_article', article_id=p.id) }}"><title>{{ p.published|localtime_short }} {{ said.get(p.title, p.title) }}</title><circle class="chart-dot" data-lang="{{ row.source|src_lang }}" cx="{{ p.x }}%" cy="{{ row.y }}" r="6"/></a>{% endfor %}
 {% endfor %}</svg></div>
 <figcaption id="chart-caption" class="chart-axis"><span>{{ chart.first|localtime_short }}</span><span>{{ _('報道のタイムライン（点を指すか押すと見出し）') }}</span><span>{{ chart.last|localtime_short }}</span></figcaption></figure>{% endif %}
 <div class="story-view" data-view-panel="outlets"><div class="story-columns">{% for source, members in story.columns %}
@@ -58,7 +59,7 @@
 {% if arc %}<section class="story-arc" aria-labelledby="arc-title"><h2 id="arc-title">{{ _('このニュースの流れ')|wbr }}</h2>
 <ol class="arc-list">{% for g in arc %}<li{% if g.current %} class="current" aria-current="true"{% endif %}>
 <span class="arc-time">{{ g.oldest|localtime_short }}</span>
-<div class="arc-body">{% if g.current %}<strong data-gloss-id="{{ g.lead_id }}"{{ g.lead_source|lang_attr }}>{{ g.title|wbr }}</strong> <span class="arc-here">{{ _('このページ') }}</span>{% else %}<a href="{{ url_for('story_page', key=g.key) }}"><strong data-gloss-id="{{ g.lead_id }}"{{ g.lead_source|lang_attr }}>{{ g.title|wbr }}</strong></a>{% endif %}
+<div class="arc-body">{% if g.current %}{{ gloss(g.title) }}<strong data-gloss-id="{{ g.lead_id }}"{{ g.lead_source|lang_attr }}>{{ g.title|wbr }}</strong> <span class="arc-here">{{ _('このページ') }}</span>{% else %}<a href="{{ url_for('story_page', key=g.key) }}">{{ gloss(g.title) }}<strong data-gloss-id="{{ g.lead_id }}"{{ g.lead_source|lang_attr }}>{{ g.title|wbr }}</strong></a>{% endif %}
 <span class="arc-outlets">{% for source, n in g.outlet_counts %}<span class="badge" data-lang="{{ source|src_lang }}">{{ source|outlet }}</span>{% endfor %} {{ _('{count} 本', count=g.count) }}</span></div></li>{% endfor %}</ol>
 <p class="hint">{{ _('前後 10 日の読み比べのうち、同じ言語の記事どうしは本文の書き出し、言語が違えば見出しの英訳と固有名詞が近いものです（新たな翻訳はしません）。') }}</p></section>{% endif %}
 {% if not visitor() %}<p class="hint">{{ _('「別のニュース」を押した記事は、このグループから外れ、以後この記事どうしが同じグループになることはありません（状態画面でまとめて取り消せます）。') }}</p>{% endif %}

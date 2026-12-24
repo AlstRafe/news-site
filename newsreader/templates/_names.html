@@ -1,0 +1,2 @@
+{#- よく出た名前 (stories_view.named_lately), in the reader's language where it is known; each opens ``page`` for it -#}
+{% macro name_links(names, page) %}<ul class="name-chips">{% for n in names %}<li><a href="{{ url_for(page, q=n.said or n.name) }}" title="{{ _('{name}・{outlets} の見出し {count} 本', name=n.said or n.name, outlets=n.outlets|map('outlet')|join(_('・')), count=n.articles) }}">{% if n.said %}<span>{{ n.said }}</span>{% else %}<span lang="en">{{ n.name }}</span>{% endif %}<small>{{ n.articles }}</small></a></li>{% endfor %}</ul>{% endmacro %}

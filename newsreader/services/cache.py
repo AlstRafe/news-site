@@ -159,6 +159,26 @@ def get_many(kind: str, keys: list[str]) -> dict:
     return found
 
 
+def find(kind: str, start: str, likes: list[str]) -> dict:
+    """The kept values of ``kind`` whose key begins with ``start`` and whose text is LIKE one of ``likes``
+    (SQL patterns, ``\\`` escapes)."""
+    found: dict = {}
+    if not likes:
+        return found
+    wanted = " OR ".join(["value LIKE ? ESCAPE '\\'"] * len(likes))
+    try:
+        with closing(_connect()) as db, db:
+            for key, value in db.execute(
+                f"SELECT cache_key, value FROM cache WHERE kind=? AND cache_key >= ? AND cache_key < ?"
+                f" AND (expires IS NULL OR expires > ?) AND ({wanted})",
+                (kind, start, start + "\U0010ffff", time.time(), *likes),
+            ):
+                found[key] = json.loads(value)
+    except OSError, sqlite3.Error, ValueError, TypeError:
+        return found
+    return found
+
+
 def put_many(kind: str, values: dict, ttl: int) -> int:
     """Keep many values in one write; each lives ``ttl`` seconds. Returns how many were written."""
     now = time.time()

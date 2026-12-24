@@ -321,7 +321,7 @@ class WebTests(StoryTestCase):
         word = lead.split()[0]
         self.assertEqual(stories.list_stories(self.db, query=word)["total"], 1)
         self.assertEqual(stories.list_stories(self.db, query="zzzqqq")["total"], 0)
-        english = stories.list_stories(self.db, query="xx", pivot_words=index.search_words(NOBEL_ZH_EN))
+        english = stories.list_stories(self.db, query="xx", english=NOBEL_ZH_EN)
         self.assertEqual(english["total"], 1)  # found through the English headline of the CNA article
         html = self.client.get("/stories?q=zzzqqq", headers=H).get_data(as_text=True)
         self.assertIn("に当たるグループはありません", html)

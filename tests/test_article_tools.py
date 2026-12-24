@@ -58,6 +58,22 @@ class NamesTests(unittest.TestCase):
         self.assertNotIn("The", found)
         self.assertNotIn("However", found)
 
+    def test_a_name_ends_with_its_sentence_and_a_first_word_is_no_name_by_itself(self):
+        self.assertEqual(article_tools.names(["Every so often in my job, something takes my breath away."] * 3), [])
+        found = article_tools.names(
+            [
+                "Growth is back, Keir Starmer told Rachel Reeves. Starmer had said growth was slow.",
+                "Teams at Goldman Sachs disagree with J.K. Rowling and Donald J. Trump in the U.S. The company agreed.",
+            ]
+        )
+        self.assertEqual(
+            sorted(found),
+            ["Donald J. Trump", "Goldman Sachs", "J.K. Rowling", "Keir Starmer", "Rachel Reeves", "U.S."],
+        )
+        # In a Headline Like This a capital says nothing; the text under it does
+        headline = "How Kubernetes Became the Control Plane for Every Workload"
+        self.assertEqual(article_tools.names([headline, "Teams built on Kubernetes and like it."]), ["Kubernetes"])
+
 
 class DifferenceTests(unittest.TestCase):
     def test_paragraphs_mostly_new_are_marked(self):

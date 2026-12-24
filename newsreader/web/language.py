@@ -27,8 +27,14 @@ MESSAGES = ("error", "translation_error")
 
 
 def init_app(app) -> None:
+    def _know_language():
+        g.lang = i18n.chosen(request.cookies.get(i18n.COOKIE, ""), request.headers.get("Accept-Language", ""))
+
+    # Before every other check: a refusal (security.py) is said in the reader's language too
+    app.before_request_funcs.setdefault(None, []).insert(0, _know_language)
+
     @app.before_request
-    def _choose_language():
+    def _switch_language():
         asked = request.args.get(i18n.COOKIE) if request.method in ("GET", "HEAD") else None
         if asked in i18n.LANGS and not request.path.startswith(("/api/", "/i18n/", "/static/")):
             rest = urlencode([(key, value) for key, value in request.args.items(multi=True) if key != i18n.COOKIE])
@@ -38,7 +44,6 @@ def init_app(app) -> None:
                 i18n.COOKIE, asked, max_age=i18n.COOKIE_SECONDS, path="/", samesite="Lax", secure=request.is_secure
             )
             return response
-        g.lang = i18n.chosen(request.cookies.get(i18n.COOKIE, ""), request.headers.get("Accept-Language", ""))
         return None
 
     @app.after_request

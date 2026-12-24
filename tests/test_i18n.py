@@ -282,6 +282,8 @@ _NOT_THE_SITE = re.compile(
 _OWN_LANGUAGE = re.compile(r'<(?!html\b)(\w+)\b[^>]*\slang="[^"]+"[^>]*>.*?</\1>', re.S)
 #: A piece of text or an attribute's value.
 _PIECE = re.compile(r'[^<>"]+')
+#: The words a search looks for, in every language: read by app.js (marks), never by a person.
+_HITS = re.compile(r' data-hits="[^"]*"')
 
 
 class PageTests(StoryTestCase):
@@ -385,6 +387,7 @@ class PageTests(StoryTestCase):
                         self.assertIn(f'<html lang="{lang}">', html)
                         site = _NOT_THE_SITE.sub("", html[html.index("<body") :])
                         site = re.sub(r'<p class="foot-outlets">.*?</p>', "", site, flags=re.S)  # outlet names
+                        site = _HITS.sub("", site)
                         left = sorted({m.group(0) for m in re.finditer(r"[^<>\"]*[ぁ-ゖァ-ヺ][^<>\"]*", site)})
                         self.assertEqual(left, [])
 
@@ -412,10 +415,19 @@ class PageTests(StoryTestCase):
                             r'<meta name="translation-targets"[^>]*>', "", html
                         )  # data: each in its own words
                         html = re.sub(r'<p class="foot-outlets">.*?</p>', "", html, flags=re.S)
-                        html = _OWN_LANGUAGE.sub("", html)
+                        html = _HITS.sub("", _OWN_LANGUAGE.sub("", html))
                         self.assertEqual(
                             sorted({m.group(0) for m in _PIECE.finditer(html) if left_over.search(m.group(0))}), []
                         )
+
+    def test_a_refusal_comes_in_the_language(self):
+        # turned away before the page's own code runs (security.py: no CSRF token)
+        self.client.set_cookie("lang", "zh-TW")
+        answer = self.client.post("/api/translate-titles", json={"ids": [1], "target": "zh-hant"})
+        self.assertEqual((answer.status_code, answer.get_json()["error"][:5]), (400, "請求無效。"))
+        page = self.client.post("/translation-settings").get_data(as_text=True)
+        self.assertIn('<html lang="zh-Hant-TW"', page.replace("zh-TW", "zh-Hant-TW"))
+        self.assertNotIn("リクエスト", page)
 
     def test_api_messages_come_in_the_language(self):
         self.client.set_cookie("lang", "en-GB")

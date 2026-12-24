@@ -790,7 +790,7 @@ def quote_groups(members: list[dict], limit: int = 8) -> list[dict]:
 
 # ---- names -------------------------------------------------------------------------------------
 
-_NAME_WORD = r"(?:[A-Z][a-z]+(?:[A-Z][A-Za-z]*)?(?:-[a-z]+)?|[A-Z]{2,}[a-z]*)"  # Zelensky, OpenAI, Jae-myung, NATO
+_NAME_WORD = r"(?:[A-Z][a-zà-ÿ]+(?:[A-Z][A-Za-z]*)?(?:-[a-z]+)?|[A-Z]{2,}[a-z]*)"  # Zelensky, OpenAI, Jae-myung, NATO
 #: "Iran-backed", "Saudi-led": the tail is no part of the name.
 _ADJECTIVE_TAIL = re.compile(
     r"-(?:backed|led|based|made|born|owned|run|funded|linked|style|era|related|wide|bound|"
@@ -842,55 +842,3 @@ def names_in(pivot: str, with_initial: bool = False) -> list[str]:
                     current = []
         add(current)
     return found
-
-
-def _name_key(name: str) -> str:
-    """ "Ukrainian" counts as "Ukraine", "Houthis" as "Houthi"."""
-    lowered = _CANON.get(name.lower(), name.lower())
-    return lowered[:-1] if lowered.endswith("s") and len(lowered) > 4 and " " not in lowered else lowered
-
-
-def top_names(items: list[dict], limit: int = 15) -> list[dict]:
-    """The names the most outlets and headlines mention: [{"name", "articles", "outlets": [...]}];
-    ``items`` have "pivot" (English headline) and "source". "Houthis" counts as "Houthi"."""
-    counts: dict[str, dict] = {}
-    # A headline's first word counts only if some headline has it as a name mid-sentence.
-    # Headlines In Title Case capitalise every word: their names count only if known from others.
-    from newsreader.library.stories_core import is_title_case
-
-    known = {
-        _name_key(name)
-        for item in items
-        if not is_title_case(item.get("pivot") or "")
-        for name in names_in(item.get("pivot") or "")
-    }
-    for item in items:
-        seen: set[str] = set()
-        pivot = item.get("pivot") or ""
-        titled = is_title_case(pivot)
-        for name in names_in(pivot, with_initial=True):
-            if (titled or name not in names_in(pivot)) and _name_key(name) not in known:
-                continue
-            key = _name_key(name)
-            if key in seen:
-                continue
-            seen.add(key)
-            entry = counts.setdefault(key, {"forms": {}, "articles": 0, "outlets": set()})
-            entry["forms"][name] = entry["forms"].get(name, 0) + 1
-            entry["articles"] += 1
-            entry["outlets"].add(item.get("source") or "")
-    ranked = sorted(counts.values(), key=lambda e: (-len(e["outlets"]), -e["articles"]))
-    out: list[dict] = []
-    for entry in ranked:
-        if entry["articles"] < 2:
-            continue
-        canonical = [form for form in entry["forms"] if _CANON.get(form.lower(), form.lower()) == form.lower()]
-        forms = {form: n for form, n in entry["forms"].items() if form in canonical} or entry["forms"]
-        name = max(forms.items(), key=lambda kv: (kv[1], -len(kv[0])))[0]
-        # a part of a longer name already listed ("Jong Un" in "Kim Jong Un") is left out
-        if any(f" {name} " in f" {other['name']} " for other in out):
-            continue
-        out.append({"name": name, "articles": entry["articles"], "outlets": sorted(entry["outlets"])})
-        if len(out) >= limit:
-            break
-    return out

@@ -214,6 +214,15 @@ class HostingTests(Library):
             made["preview"]("en-GB")["items"], [("Heavy snow closes Alpine passes", f"/a/{self.article}", "10:00")]
         )
         self.assertIsInstance(made["version"](), str)
+        path = f"/a/{self.article}"
+        self.assertEqual(
+            [item[:2] for item in made["find"]("alpine snow")], [("Heavy snow closes Alpine passes", path)]
+        )
+        self.assertRegex(made["find"]("snow")[0][2], r"^BBC.* · .*10:00$")
+        self.assertEqual(made["find"]("地図"), [("ニュース地図", "/map", "")])
+        self.assertEqual(made["find"]("map", "en-GB")[0][1], "/map")
+        self.assertEqual(made["find"]("alpine volcano"), [])  # the nearest ones are for the site's own search
+        self.assertEqual(made["find"](" "), [])
 
     def test_the_front_pages_preview_shows_only_headlines_in_the_language(self):
         stories = [{"lead_title": f"Headline {n}", "key": f"s{n}", "outlets": 2} for n in range(1, 6)]

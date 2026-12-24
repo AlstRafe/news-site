@@ -7,6 +7,7 @@ and the article come from the index; images are fetched lazily by ``/img`` (D-04
 from __future__ import annotations
 
 import re
+from collections.abc import Iterable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
@@ -14,7 +15,7 @@ from flask import abort, current_app, jsonify, redirect, render_template, reques
 
 from newsreader import changes, i18n, paths
 from newsreader.branding import APP_NAME, APP_TAGLINE, source_language
-from newsreader.library import index
+from newsreader.library import index, search
 from newsreader.library.files import resolve_html_file, validate_directory
 from newsreader.services import images as image_service
 from newsreader.sources import IMAGE_EXTENSIONS, ReaderError, extract_article
@@ -109,12 +110,13 @@ def _error_page(message: str, status: int):
 
 def query_in_english(query: str) -> str:
     """A non-English search, translated to English (cached; sent once per distinct search) so it
-    also matches the English headlines kept for every article. "" without a key or on failure."""
+    also matches the English headlines kept for every article. "" without a key or on failure, and
+    for a search in English."""
     from newsreader.services import translation
     from newsreader.services.settings import SecretStoreError
 
     try:
-        if not translation.provider_ready():
+        if query.isascii() or not translation.provider_ready():
             return ""
         return translation.translate_titles_to_english([query])[0].strip()
     except translation.TranslationError, SecretStoreError:
@@ -129,10 +131,7 @@ TOPIC_SHOWN = 3
 def topic_digest(db: Path, topic: str) -> dict:
     """The newest articles matching a followed topic in any language (the same search as the
     list: headlines and openings, and the English headlines of every article)."""
-    english = query_in_english(topic) if re.search(r"[^\x00-\x7f]", topic) else ""
-    result = index.list_articles(
-        db, query=topic, page=1, per_page=TOPIC_SCAN, pivot_words=index.search_words(english or topic)
-    )
+    result = index.list_articles(db, query=topic, page=1, per_page=TOPIC_SCAN, english=query_in_english(topic))
     since = (datetime.now(UTC) - timedelta(hours=24)).strftime("%Y-%m-%dT%H:%M:%SZ")
     recent = sum(1 for item in result["items"] if (item.get("published") or "") >= since)
     return {
@@ -263,6 +262,13 @@ def muted() -> tuple[tuple[str, ...], tuple[str, ...]]:
     return clean(value.get("w"), 40), clean(value.get("s"), 100)
 
 
+def _other_words() -> list[dict]:
+    """What to look for instead, under a search that found nothing: the names in the last three days' headlines."""
+    from newsreader.web.stories_view import named_lately
+
+    return named_lately(72)
+
+
 def _since(days: int) -> str:
     """The start of the last ``days`` days, to the hour (one cached list per hour, not per second)."""
     from datetime import UTC, datetime, timedelta
@@ -283,15 +289,14 @@ def index_page():
     except ValueError:
         page = 1
     db = db_path()
-    english = query_in_english(query) if re.search(r"[^\x00-\x7f]", query) else ""
-    pivot_words = index.search_words(english or query)
+    english = query_in_english(query)
     result = index.list_articles(
         db,
         source=source,
         query=query,
         page=page,
         per_page=PER_PAGE,
-        pivot_words=pivot_words,
+        english=english,
         genre=genre,
         since=_since(int(keep["days"])) if "days" in keep else "",
         sources_in=tuple(sorted(n for n, lang in SOURCE_LANGUAGES.items() if lang == keep.get("lang"))),
@@ -352,14 +357,16 @@ def index_page():
             indexing=indexing,
             progress=state.get("progress") or [0, 0],
             items=result["items"],
-            sources=index.sources(db, query, pivot_words if query else None, genre=genre),
-            genres=genres.menu(index.genre_counts(db, source, query, pivot_words if query else None)),
+            sources=index.sources(db, query, english, genre=genre),
+            genres=genres.menu(index.genre_counts(db, source, query, english)),
             genre=genre,
             genre_names=genres.LABELS,
             genre_label=genres.LABELS.get(genre, "その他" if genre else ""),
             source=source,
             query=query,
             english_query=english,
+            loose=result["loose"],
+            hits=search.hits(query, english),
             page=result["page"],
             pages=result["pages"],
             total=result["total"],
@@ -376,6 +383,7 @@ def index_page():
             mute_sources=mute_sources,
             list_days=LIST_DAYS,
             hourly=collects_hourly(),
+            names=_other_words() if query and not result["total"] else [],
         )
     )
     response.headers["Cache-Control"] = CACHE_LIST
@@ -410,10 +418,14 @@ def page_target() -> str:
     return i18n.TARGETS[i18n.current()]
 
 
-def _kept_title(title: str) -> str:
+def said(titles: Iterable[str | None], kind: str = "title") -> dict[str, str]:
+    """{headline: the same in the page's language}, for the ones with a translation kept. A page that lists
+    articles arrives with these printed (templates/_headline.html); its script fetches only the rest."""
     from newsreader.services import translation
 
-    return translation.cached_titles([title], page_target())[0] if title else ""
+    asked = list(dict.fromkeys(title for title in titles if title))
+    kept = translation.cached_titles(asked, page_target(), kind)
+    return {title: text for title, text in zip(asked, kept) if text and text != title}
 
 
 @routes.get("/a/<int:article_id>", "show_article")
@@ -474,6 +486,9 @@ def show_article(article_id: int):
         ("names", *stamp, index.db_stamp(db_path())),
         lambda: article_tools.related_names(db_path(), record, paragraphs, language),
     )
+    from newsreader.library.names import in_english
+
+    names = [{**n, "said": known.said(page_target()) if (known := in_english(n["name"])) else ""} for n in names]
     earlier = article_tools.earlier_report(db_path(), record, related)
     diff = None
     if earlier:
@@ -490,6 +505,10 @@ def show_article(article_id: int):
         known = [{"w": w["word"], "m": w["meaning"]} for w in reading.words(marks_db) if w["word"].lower() in text][
             :200
         ]
+    neighbours = index.neighbours(db_path(), article_id)
+    similar = stories.similar(db_path(), article_id)
+    listed = [*(related or {}).get("members", []), *similar, *(a for a in neighbours.values() if a)]
+    headlines = said([record.get("title"), *(a["title"] for a in listed)])
     response = current_app.make_response(
         render_template(
             "article.html",
@@ -503,11 +522,12 @@ def show_article(article_id: int):
             csrf=csrf_token(),
             saved=saved,
             related=related,
-            neighbours=index.neighbours(db_path(), article_id),
+            neighbours=neighbours,
             prov=prov,
             prov_links=prov_links,
-            similar=stories.similar(db_path(), article_id),
-            title_ja=_kept_title(record.get("title") or ""),
+            similar=similar,
+            title_ja=headlines.get(record.get("title") or "", ""),
+            said=headlines,
             minutes=reading_minutes(paragraphs, language),
         )
     )
@@ -533,14 +553,13 @@ def atom_feed():
 
     source, genre, query = _list_filters()
     db = db_path()
-    english = query_in_english(query) if re.search(r"[^\x00-\x7f]", query) else ""
     items = index.list_articles(
         db,
         source=source,
         query=query,
         page=1,
         per_page=FEED_ENTRIES,
-        pivot_words=index.search_words(english or query),
+        english=query_in_english(query),
         genre=genre,
     )["items"]
     kept = translation.cached_titles([item["title"] for item in items], page_target())

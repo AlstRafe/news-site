@@ -11,11 +11,13 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
+from collections.abc import Callable
 
 import truststore
 
 from newsreader import i18n
 from newsreader.services import headlines
+from newsreader.services.cache import find as cache_find
 from newsreader.services.cache import get as cache_get
 from newsreader.services.cache import get_many as cache_get_many
 from newsreader.services.cache import put as cache_put
@@ -459,14 +461,21 @@ def translate_titles(titles: list[str], target: str, *, kind: str = "title", max
     return [value if isinstance(value, str) else "" for value in results]
 
 
-def _finished(kind: str, target: str, source: str, text: str) -> str:
-    """A translated headline or opening as it is shown: polished, and a headline in headline form."""
-    text = polished(target, source, text)
-    if kind == "title" and target == "ja":
-        from newsreader.services import ja_polish
+#: Where a headline parts in two: 「台積電股價創新高　分析師看好AI需求」.
+_PARTED = re.compile(r"\u3000|\s{2,}")
 
-        text = ja_polish.headline(text)
-    return text
+
+def _finished(kind: str, target: str, source: str, text: str) -> str:
+    """A translated headline or opening as it is shown: polished, and a headline in headline form, with a
+    wide space between its parts."""
+    if kind != "title" or target not in ("ja", "zh-hant"):
+        return polished(target, source, text)
+    from newsreader.services import ja_polish
+
+    said = ja_polish.parts(text, len(_PARTED.findall(source.strip())))
+    if target == "ja":
+        said = [ja_polish.headline(polished(target, source, part)) for part in said]
+    return "\u3000".join(said).replace("\xa0", " ")
 
 
 def _outside(texts: list[str], target: str, kind: str) -> list[str]:
@@ -475,6 +484,33 @@ def _outside(texts: list[str], target: str, kind: str) -> list[str]:
         texts = [headlines.opening(text) for text in texts]
     said = headlines.kept(texts, target, kind)
     return [_finished(kind, target, source, text) if text else "" for source, text in zip(texts, said)]
+
+
+def kept_with(target: str, likes: list[str]) -> Callable[[str, str], str] | None:
+    """For the search: a lookup ``(kind, text) -> translation`` over the translations into ``target`` at hand
+    that have one of ``likes`` (SQL patterns); "" for a text whose translation has none, None when none has."""
+    outside = headlines.holding(target, likes)
+    try:
+        prefix = _key_prefix(active_provider(), target)
+    except Exception:  # no provider configured: only what was made outside
+        prefix = ""
+    own = {kind: cache_find(kind, "", likes) if prefix else {} for kind in ("title", "lead")}
+    if not outside and not any(own.values()):
+        return None
+
+    def lookup(kind: str, text: str) -> str:
+        text = (text or "").strip()[:1_000]
+        if not text:
+            return ""
+        if own[kind]:
+            name = hashlib.sha256((prefix + "\0" + target + "\0" + text).encode("utf-8")).hexdigest()
+            if isinstance(said := own[kind].get(name), str):
+                return said
+        if not outside:
+            return ""
+        return outside.get(headlines.key(kind, headlines.opening(text) if kind == "lead" else text), "")
+
+    return lookup
 
 
 def cached_titles(titles: list[str], target: str, kind: str = "title") -> list[str]:
