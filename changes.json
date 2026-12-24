@@ -3,6 +3,15 @@
     {
       "day": "2026-12-25",
       "kind": "better",
+      "pr": [47],
+      "ja": "話題や媒体で絞り込んだとき、検索したときに、ブラウザーのタブと履歴の名前にもその条件が入ります。前は、どれも「NewsBridge」でした。",
+      "ko": "주제나 매체로 골라 보거나 검색하면 브라우저 탭과 방문 기록의 이름에도 그 조건이 표시됩니다. 전에는 모두 ‘NewsBridge’였습니다.",
+      "en-GB": "When you pick a topic or an outlet, or search, the browser’s tab and history show it. Before, they all said “NewsBridge”.",
+      "zh-TW": "依主題或媒體篩選，或進行搜尋時，瀏覽器的分頁與瀏覽紀錄也會顯示該條件。以前全都只顯示「NewsBridge」。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "better",
       "pr": [46],
       "ja": "記事のページと検索が速くなりました。初めて開く記事や、初めて探す言葉でも、数秒待つことがなくなります。",
       "ko": "기사 페이지와 검색이 빨라졌습니다. 처음 여는 기사나 처음 찾는 단어도 몇 초씩 기다리지 않아도 됩니다.",

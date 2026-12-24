@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block head %}<title>{{ _('ニュース地図') }} | {{ app_name }}</title>{% endblock %}
+{% block head %}<title>{{ _('ニュース地図') }} · {% if days == 1 %}{{ _('24 時間') }}{% else %}{{ _('{n} 日', n=days) }}{% endif %} | {{ app_name }}</title>{% endblock %}
 {% block main_class %} map-page{% endblock %}
 {% block content %}<a class="back" href="{{ url_for('index') }}">{{ _('記事一覧へ戻る') }}</a>
 <div class="list-head"><h1>{{ _('ニュース地図')|wbr }}</h1><span class="count">{{ _('{count} 件', count='{:,}'.format(total)) }}</span></div>
