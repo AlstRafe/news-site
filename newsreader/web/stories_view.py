@@ -9,8 +9,7 @@ from pathlib import Path
 
 from flask import abort, current_app, jsonify, render_template, request, url_for
 
-from newsreader.branding import SOURCE_LANGUAGES
-from newsreader.library import index, names, status, stories
+from newsreader.library import article_tools, index, names, status, stories
 from newsreader.web.pages import article_picture, db_path, page_target, reader_lead, said
 from newsreader.web.routing import Routes
 
@@ -125,18 +124,13 @@ def stories_page():
 @index.kept_until_changed
 def _named(db: Path, hours: int) -> list[dict]:
     """``names.most_named`` in the headlines of the last ``hours`` (all of them tell which words are ordinary)."""
-    since = _since(hours)
     with closing(index.connect(db)) as connection:
         rows = connection.execute(
-            "SELECT s.pivot, a.source, a.published, a.lead FROM articles a JOIN story_items s ON s.article_id = a.id "
-            "WHERE a.error = '' AND s.pivot IS NOT NULL"
+            "SELECT s.pivot, a.source FROM articles a JOIN story_items s ON s.article_id = a.id "
+            "WHERE a.error = '' AND s.pivot IS NOT NULL AND a.published >= ?",
+            (_since(hours),),
         ).fetchall()
-    english = [source for source, language in SOURCE_LANGUAGES.items() if language == "en"]
-    common = names.ordinary(
-        text for row in rows for text in (row["pivot"], row["lead"] if row["source"] in english else "") if text
-    )
-    recent = [{"pivot": row["pivot"], "source": row["source"]} for row in rows if (row["published"] or "") >= since]
-    return names.most_named(recent, common=common)
+    return names.most_named([dict(row) for row in rows], common=article_tools.ordinary_words(db))
 
 
 def named_lately(hours: int) -> list[dict]:

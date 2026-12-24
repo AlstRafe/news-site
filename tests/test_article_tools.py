@@ -74,6 +74,49 @@ class NamesTests(unittest.TestCase):
         headline = "How Kubernetes Became the Control Plane for Every Workload"
         self.assertEqual(article_tools.names([headline, "Teams built on Kubernetes and like it."]), ["Kubernetes"])
 
+    def test_what_is_no_name_is_left_out(self):
+        text = [
+            "Ukrainian President Volodymyr Zelensky met the owners of the Meta smart glasses.",
+            "An AI-driven tool from Seoul-based Naver drew the Draw for Issue, said the Ministry of Housing, "
+            "Communities and Local Government, and the European Commission.",
+            "Owners of Meta glasses wear them outside, said a buyer in Oct 2026, and because of Inkling I’ll follow.",
+            "The owner said I'll wait. Because of Inkling, It’s Later.",
+        ]
+        found = article_tools.names(text, {"draw", "issue", "communities", "local"})
+        self.assertIn("Volodymyr Zelensky", found)
+        self.assertIn("European Commission", found)
+        self.assertIn("Naver", found)
+        self.assertIn("Meta", found)
+        self.assertIn("Inkling", found)
+        for none in (
+            "AI-driven",
+            "Seoul-based Naver",
+            "Draw",
+            "Issue",
+            "Communities",
+            "of Meta",
+            "Oct",
+            "I'll",
+            "I’ll",
+        ):
+            self.assertNotIn(none, found)
+
+    def test_words_for_one_country_are_one_name(self):
+        from unittest import mock
+
+        found = {"Russia": {1, 2, 3}, "Russian": {3, 4}, "Kyiv": {1}, "Nowhere": set()}
+        record = {"id": 1, "title": "Russia strikes Kyiv as Russian drones cross Nowhere"}
+        with (
+            mock.patch.object(article_tools, "names", return_value=list(found)),
+            mock.patch.object(article_tools, "ordinary_words", return_value=set()),
+            mock.patch("newsreader.library.index.connect"),
+            mock.patch("newsreader.library.search.find_each", return_value=list(found.values())),
+        ):
+            self.assertEqual(
+                article_tools.related_names(Path("x"), record, [], "en"),
+                [{"name": "Russia", "count": 3}],
+            )
+
 
 class DifferenceTests(unittest.TestCase):
     def test_paragraphs_mostly_new_are_marked(self):

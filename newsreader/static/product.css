@@ -3385,8 +3385,8 @@ a:hover > .chart-dot {
   color: var(--ink);
   font-size: 1.05rem;
   font-weight: 700;
+  line-height: 1.35;
   text-decoration: none;
-  white-space: nowrap;
 }
 .name-chips a:hover {
   color: var(--link);
