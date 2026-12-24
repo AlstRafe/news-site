@@ -141,6 +141,12 @@
       "One more right than last time is a pass. The next seven days are planned from the result",
       "比上次多答對 1 題就合格。會依結果重新安排接下來的 7 天",
     ],
+    retestup: [
+      "弱かったところの数字が上がっていたら合格。結果で次の 7 日を組み直します",
+      "약했던 부분의 수치가 올랐으면 합격. 결과로 다음 7일을 다시 짭니다",
+      "A higher number on your weak spot is a pass. The next seven days are planned from the result",
+      "弱項的數字提高就合格。會依結果重新安排接下來的 7 天",
+    ],
     review: [
       "まちがえた設問の理由を読み直す",
       "틀린 문항의 이유를 다시 읽기",
@@ -380,7 +386,14 @@
     const quiz = def.questions.some((q) => q.options.some((o) => o.right));
     const days = [];
     for (const slot of order.length ? [0, 0, 1, REVIEW, 0, 2, AGAIN] : [0, 0, 0, 0, 0, 0, 0]) {
-      if (slot === AGAIN) days.push({ id: AGAIN, min: 3, text: WORDS.retest, pass: WORDS.retestpass, href: def.self });
+      if (slot === AGAIN)
+        days.push({
+          id: AGAIN,
+          min: 3,
+          text: WORDS.retest,
+          pass: quiz ? WORDS.retestpass : WORDS.retestup, // 正解のない診断（好み・習慣）では数字で見る
+          href: def.self,
+        });
       else if (slot === REVIEW && quiz && result.missed.length)
         days.push({ id: REVIEW, min: 5, text: WORDS.review, pass: WORDS.reviewpass, href: def.self });
       else {
