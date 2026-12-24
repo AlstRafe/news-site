@@ -68,6 +68,12 @@ def kept(texts: list[str], target: str, kind: str = "title") -> list[str]:
     return [value if isinstance(value := found.get(name), str) else "" for name in names]
 
 
+def holding(target: str, likes: list[str]) -> dict[str, str]:
+    """The translations into ``target`` that have one of ``likes`` (SQL patterns), by ``key``: for the search."""
+    start = target + ":"
+    return {name.removeprefix(start): said for name, said in cache.find(KIND, start, likes).items()}
+
+
 def english(titles: list[str]) -> list[str]:
     """Headlines in English, for grouping the same news across languages ("" = not translated yet)."""
     return kept(titles, "en")
@@ -151,8 +157,8 @@ def _read(body: bytes) -> dict[str, str]:
             continue
         for target in TARGETS:
             text = said.get(target)
-            if isinstance(text, str) and 0 < len(text) <= MAX_TEXT:
-                out[f"{target}:{name}"] = text
+            if isinstance(text, str) and len(text) <= MAX_TEXT:
+                out[f"{target}:{name}"] = text  # "" takes back one that was wrong
     return out
 
 

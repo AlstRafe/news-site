@@ -162,6 +162,16 @@ class AlertAndTimelineTests(WebTestCase):
         self.assertEqual(self.client.get("/timeline", **VISITOR).status_code, 200)
         self.assertIn('<p class="empty">', self.client.get("/timeline?q=zzzz", headers=H).get_data(as_text=True))
 
+    def test_the_bars_of_the_timeline_keep_the_languages_in_order_and_say_which_is_which(self):
+        page = self.client.get("/timeline?q=headline", headers=H).get_data(as_text=True)
+        order = [("en", "英語"), ("zh", "中国語"), ("ko", "韓国語")]
+        key = re.findall(r'<li><span class="tl-swatch" data-lang="(\w+)"[^>]*></span>(\S+) <small>\d+</small>', page)
+        self.assertEqual(key, [entry for entry in order if entry in key])
+        self.assertGreater(len(key), 1)
+        for bar in re.findall(r'<svg class="tl-bar".*?</svg>', page, re.S):
+            pieces = [[lang for lang, _ in order].index(lang) for lang in re.findall(r'data-lang="(\w+)"', bar)]
+            self.assertEqual(pieces, sorted(pieces))
+
 
 class OfflineAndStatsTests(WebTestCase):
     def test_the_service_worker_covers_the_site_path(self):

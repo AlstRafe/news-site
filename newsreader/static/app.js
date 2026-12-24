@@ -239,106 +239,104 @@
     });
   });
 
-  // 3b. Headlines in the reader's language on the article list, printed above each original
-  //     (on unless turned off on this device). The page arrives with the headlines already translated
-  //     into its language (NR.target); only the rest — or all of them for another 翻訳先 — are fetched.
-  const glossToggle = document.getElementById("gloss-toggle");
-  if (glossToggle) {
+  // 3b. Headlines in the reader's language above each original, wherever articles are listed (on unless turned off on
+  //     this device; the page's inline script puts "gloss-off" on <html> before it is drawn). A page arrives with
+  //     the ones already translated into its language; the rest are fetched where a translator is set up, and all of
+  //     them for another 翻訳先.
+  const glossed = () => [...document.querySelectorAll("a.card[data-id] h2, [data-gloss-id]")];
+  if (glossed().length) {
     const GLOSS_KEY = "news-html-reader-list-gloss";
-    const readLocal = (key) => {
+    const GLOSS = ".card-gloss, .story-gloss";
+    const glossToggle = document.getElementById("gloss-toggle");
+    const root = document.documentElement;
+    const isOn = () => !root.classList.contains("gloss-off");
+    const chosen = () => {
       try {
-        return localStorage.getItem(key);
+        const saved = localStorage.getItem("news-html-reader-translation-target");
+        const menu = JSON.parse(document.querySelector('meta[name="translation-targets"]')?.content || "{}");
+        return menu[saved]?.available ? saved : NR.target;
       } catch (_) {
-        return null;
+        return NR.target;
       }
     };
-    const writeLocal = (key, value) => {
-      try {
-        localStorage.setItem(key, value);
-      } catch (_) {
-        /* private mode */
-      }
-    };
-    const target = () => {
-      const saved = readLocal("news-html-reader-translation-target");
-      let menu;
-      try {
-        menu = JSON.parse(document.querySelector('meta[name="translation-targets"]')?.content || "{}");
-      } catch (_) {
-        menu = {};
-      }
-      return menu[saved]?.available ? saved : NR.target;
-    };
-    const langTag = (code) => (code === "zh-hant" ? "zh-Hant" : code); // BCP 47
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.content || "";
-    const originals = () => [...document.querySelectorAll("a.card[data-id] h2, [data-gloss-id]")];
+    const translates = Boolean(document.querySelector('meta[name="translates"]'));
     const idOf = (el) => Number(el.closest("a.card[data-id]")?.dataset.id || el.dataset.glossId);
-    const glossOf = (el) =>
-      [el.previousElementSibling, el.firstElementChild].find((n) => n?.classList.contains("card-gloss")) || null;
-    const clear = () => document.querySelectorAll(".card-gloss, .gloss-error").forEach((node) => node.remove());
-    const show = async () => {
+    const glossOf = (el) => [el.previousElementSibling, el.firstElementChild].find((node) => node?.matches(GLOSS));
+    const place = (el, text, phrases, lang) => {
+      const line = document.createElement(el.matches("h2") ? "p" : "span");
+      line.className = el.closest(".story-page, .stories-page, .timeline-page, .article")
+        ? "story-gloss"
+        : "card-gloss";
+      line.lang = lang === "zh-hant" ? "zh-Hant" : lang; // BCP 47
+      NR.phrased(line, phrases, text);
+      // where the headline is the link itself (first reports, an outlet's own news) both go inside it
+      if (el.matches("a")) {
+        if (!el.querySelector(".original")) {
+          const original = document.createElement("span");
+          original.className = "original";
+          original.append(...el.childNodes);
+          el.append(original);
+        }
+        el.prepend(line);
+      } else el.before(line);
+    };
+    let inPlace = NR.target; // the language of the ones on the page
+    const fetchRest = async (asked) => {
       document.querySelectorAll(".gloss-error").forEach((node) => node.remove());
-      const lang = target();
-      if (lang !== NR.target) clear();
-      const ids = [
-        ...new Set(
-          originals()
-            .filter((el) => !glossOf(el))
-            .map(idOf)
-            .filter(Boolean),
-        ),
-      ].slice(0, 40);
-      if (!ids.length) return;
-      glossToggle.disabled = true;
+      const lang = chosen();
+      if (lang !== inPlace) {
+        document.querySelectorAll(GLOSS).forEach((node) => node.remove());
+        inPlace = lang;
+      }
+      if (lang === NR.target && !translates) return; // the page has all there are
+      const missing = glossed().filter((el) => !glossOf(el));
+      const ids = [...new Set(missing.map(idOf).filter(Boolean))].slice(0, 200);
+      if (glossToggle) glossToggle.disabled = true;
       try {
-        const response = await fetch(base + "/api/translate-titles", {
-          method: "POST",
-          credentials: "same-origin",
-          headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
-          body: JSON.stringify({ ids, target: lang, auto: true }),
-        });
-        const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.error || T("見出しを翻訳できませんでした。"));
-        if (glossToggle.getAttribute("aria-pressed") !== "true") return; // switched off meanwhile
-        for (const el of originals()) {
-          const text = payload.translations?.[idOf(el)];
-          if (!text || glossOf(el) || text === el.textContent.trim()) continue;
-          const line = document.createElement(el.matches("h2, strong") ? "p" : "span");
-          line.className = "card-gloss";
-          line.lang = langTag(lang);
-          NR.phrased(line, payload.phrases?.[idOf(el)], text);
-          // A headline reads in the reader's language first, the original under it; where the headline is the
-          // link itself (first reports, an outlet's own news) both go inside it.
-          if (el.matches("a")) {
-            if (!el.querySelector(".original")) {
-              const original = document.createElement("span");
-              original.className = "original";
-              original.append(...el.childNodes);
-              el.append(original);
-            }
-            el.prepend(line);
-          } else el.before(line);
+        for (let i = 0; i < ids.length && isOn(); i += 40) {
+          const response = await fetch(base + "/api/translate-titles", {
+            method: "POST",
+            credentials: "same-origin",
+            headers: { "Content-Type": "application/json", "X-CSRF-Token": csrfToken },
+            body: JSON.stringify({ ids: ids.slice(i, i + 40), target: lang, auto: true }),
+          });
+          const payload = await response.json().catch(() => ({}));
+          if (!response.ok) throw new Error(payload.error || T("見出しを翻訳できませんでした。"));
+          for (const el of missing) {
+            const text = payload.translations?.[idOf(el)];
+            if (text && !glossOf(el) && text !== el.textContent.trim())
+              place(el, text, payload.phrases?.[idOf(el)], lang);
+          }
         }
       } catch (error) {
+        if (!asked) return; // the page did it by itself: the originals are there to read
         const note = document.createElement("p");
         note.className = "gloss-error hint";
         note.setAttribute("role", "status");
         note.textContent = error.message || T("見出しを翻訳できませんでした。");
-        glossToggle.closest(".list-head")?.after(note);
+        glossToggle.closest(".list-tools, .list-head, .story-tools, .stories-note")?.after(note);
       } finally {
-        glossToggle.disabled = false;
+        if (glossToggle) glossToggle.disabled = false;
       }
     };
-    const set = (on) => {
-      glossToggle.setAttribute("aria-pressed", String(on));
-      glossToggle.textContent = on ? T("原文の見出しだけにする") : T("見出しを訳す");
-      document.documentElement.classList.toggle("gloss-off", !on);
-      writeLocal(GLOSS_KEY, on ? "1" : "0");
-      if (on) show();
-      else clear();
+    const set = (on, asked) => {
+      root.classList.toggle("gloss-off", !on);
+      if (glossToggle) {
+        glossToggle.dataset.on = String(on);
+        glossToggle.textContent = on ? T("原文の見出しだけにする") : T("見出しを訳す");
+      }
+      if (on) fetchRest(asked);
     };
-    glossToggle.addEventListener("click", () => set(glossToggle.getAttribute("aria-pressed") !== "true"));
-    set(readLocal(GLOSS_KEY) !== "0");
+    glossToggle?.addEventListener("click", () => {
+      set(!isOn(), true);
+      try {
+        localStorage.setItem(GLOSS_KEY, isOn() ? "1" : "0");
+      } catch (_) {
+        /* private mode: for this page only */
+      }
+    });
+    set(isOn());
   }
 
   // 3c. 前回からの新着: on the plain list (first page, no filter), a 新着 mark on each article and a line
@@ -687,14 +685,29 @@
     setTimeout(() => (button.textContent = label), 2200);
   });
 
-  // 7. The words searched for, marked in the headlines and openings of the results (and the English
-  //    words the search was translated to, which the English headlines matched).
-  const hits = document.querySelector(".search-note[data-hits]")?.dataset.hits || "";
-  const words = [...new Set(hits.split(/\s+/).filter((w) => w.length > 1 || w.charCodeAt(0) > 127))];
-  if (words.length) {
+  // 7. The words searched for (and a country's names in every language), marked in the headlines and openings of
+  //    the results. Latin words from the start of a word; "US" in capitals is not the word "us" (library/search.py).
+  const hits = JSON.parse(document.querySelector(".search-note[data-hits]")?.dataset.hits || "[]");
+  if (hits.length) {
     const escape = (w) => w.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-    const pattern = new RegExp(`(${words.map(escape).join("|")})`, "giu");
-    document.querySelectorAll(".card h2, .card-lead, .card-gloss").forEach((node) => {
+    const anyCase = (w) =>
+      [...w].map((c) => (/[a-z]/i.test(c) ? `[${c.toLowerCase()}${c.toUpperCase()}]` : escape(c))).join("");
+    const found = (w) => {
+      if (/[^\x20-\x7e]/.test(w)) return escape(w);
+      const short = w.length <= 3 || w === w.toUpperCase();
+      return `(?<![A-Za-z0-9])${short && w === w.toUpperCase() ? escape(w) : anyCase(w)}${short ? "(?![A-Za-z0-9])" : ""}`;
+    };
+    let pattern = null;
+    try {
+      const longest = [...hits].sort((a, b) => b.length - a.length);
+      pattern = new RegExp(`(${longest.map(found).join("|")})`, "u");
+    } catch {
+      // a browser without (?<!): nothing is marked
+    }
+    const nodes = pattern
+      ? document.querySelectorAll(".card h2, .card-lead, .card-gloss, .story-gloss, .story-title")
+      : [];
+    nodes.forEach((node) => {
       const walker = document.createTreeWalker(node, NodeFilter.SHOW_TEXT);
       const texts = [];
       while (walker.nextNode()) texts.push(walker.currentNode);

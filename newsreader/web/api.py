@@ -318,7 +318,8 @@ def compare_translate():
 
 @routes.post("/api/translate-leads", "translate_story_leads")
 def translate_story_leads():
-    """Opening paragraphs of the articles on a same-news page: {"leads": {id: {"original", "translation"}}}."""
+    """Opening paragraphs of the articles on a same-news page:
+    {"leads": {id: {"original", "translation", "phrases": its pieces or null}}}."""
     found, error = _ids_request(MAX_LEADS_PER_REQUEST)
     if error:
         return error
@@ -336,8 +337,14 @@ def translate_story_leads():
             translated = translate_titles([text for _, text in found], target, kind="lead", max_chars=LEAD_CHARS)
     except TranslationError as exc:
         return jsonify({"error": str(exc)}), 503
+    cut = _phrases({str(i): tr for (i, _), tr in zip(found, translated) if tr})
     return jsonify(
-        {"leads": {str(i): {"original": text, "translation": tr} for (i, text), tr in zip(found, translated)}}
+        {
+            "leads": {
+                str(i): {"original": text, "translation": tr, "phrases": cut.get(str(i))}
+                for (i, text), tr in zip(found, translated)
+            }
+        }
     )
 
 

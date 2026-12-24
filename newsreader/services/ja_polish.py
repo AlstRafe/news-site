@@ -248,6 +248,50 @@ def polish(text: str) -> str:
     return "".join(polish_pieces([text])) if text else text
 
 
+# ---- 見出しの切れ目（「前半　後半」） -------------------------------------------------
+
+_GAP = re.compile(r"(?<=\S)[ \t\u3000]+(?=\S)")
+_WIDE = re.compile(r"[々〆〇ぁ-ヿ㐀-䶿一-鿿豈-﫿「『（」』）！？％]")
+_KATAKANA = re.compile(r"[゠-ヿ]")
+_OPEN, _CLOSED = "「『（(［[【《〈“", "」』）)］]】》〉”"
+#: What a break never follows: a comma has parted the halves already, 【速報】 belongs to what comes next.
+_NOT_AFTER = "、。，；：…・:;,［[【］]】"
+
+
+def parts(text: str, breaks: int = 0) -> list[str]:
+    """The parts of a translated headline, which Japanese and Chinese papers set apart with a wide space.
+
+    A translation has a plain space there. Between two letters it can only be such a break; beside a Latin
+    word it is one when the source has ``breaks`` and no better place is found. A space inside brackets or
+    between two katakana words belongs to a name (「セブンナイツ リバース」) and comes back as a no-break one,
+    which ``typography`` leaves."""
+    if not _HAS_JA.search(text):
+        return [text]
+    sure, maybe, names = [], [], []
+    for gap in _GAP.finditer(text):
+        before, after, head = text[gap.start() - 1], text[gap.end()], text[: gap.start()]
+        wide = bool(_WIDE.match(before)) + bool(_WIDE.match(after))
+        inside = sum(map(head.count, _OPEN)) > sum(map(head.count, _CLOSED)) or head.count('"') % 2
+        if inside or (_KATAKANA.match(before) and _KATAKANA.match(after) and "\u3000" not in gap.group()):
+            if wide == 2:
+                names.append(gap.span())
+        elif before in _NOT_AFTER or not wide:
+            continue
+        elif wide == 2 or "\u3000" in gap.group():
+            sure.append(gap.span())
+        else:
+            maybe.append(gap.span())
+    if len(sure) < breaks:  # the one nearest the middle: the halves of a headline are about as long
+        maybe.sort(key=lambda span: abs(span[0] - len(text) / 2))
+        sure = sorted([*sure, *maybe[: breaks - len(sure)]])
+    out, start = [], 0
+    for begin, end in [*sure, (len(text), len(text))]:
+        piece = "".join("\xa0" if any(a <= i < b for a, b in names) else text[i] for i in range(start, begin))
+        out.append(re.sub("\xa0+", "\xa0", piece))
+        start = end
+    return out
+
+
 # ---- 見出し（文の形 → 見出しの形） ---------------------------------------------------
 
 #: Passive and plain endings a headline drops after a サ変 noun: 確認した → 確認, 逮捕された → 逮捕.

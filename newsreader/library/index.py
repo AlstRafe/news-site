@@ -18,7 +18,6 @@ import functools
 import json
 import logging
 import os
-import re
 import sqlite3
 import threading
 import time
@@ -28,7 +27,7 @@ from contextlib import closing
 from pathlib import Path
 
 from newsreader import paths
-from newsreader.library import genres
+from newsreader.library import genres, search
 from newsreader.library.files import FileInfo, scan_library
 from newsreader.sources import MAX_HTML_BYTES, PARSER_VERSION, ReaderError, extract_article
 
@@ -605,47 +604,48 @@ def kept_until_changed(read):
 # --------------------------------------------------------------- queries ----
 
 
-def _counts(
-    db: sqlite3.Connection, column: str, query: str, pivot_words: list[str] | None, where: str = "", params: tuple = ()
-) -> tuple[list[str], dict[str, int]]:
-    """Every value of ``column`` (so chips never disappear) and how many articles have it,
-    within a search and the extra condition."""
+#: SQL for "one of these articles", given as a JSON list (SQLite has a limit for parameters).
+AMONG = "(SELECT value FROM json_each(?))"
+
+
+def _counts(db: sqlite3.Connection, column: str, ids: list[int] | None, where: str = "", params: tuple = ()):
+    """Every value of ``column`` (so chips never disappear) and how many articles have it, among ``ids``
+    (None = all) and within the extra condition."""
     values = [
         r[0]
         for r in db.execute(f"SELECT DISTINCT {column} FROM articles WHERE error='' ORDER BY {column} COLLATE NOCASE")
     ]
-    counts: dict[str, int] = {}
     condition = f" AND {where}" if where else ""
-    query = query.strip()[:100]
-    if query:
-        ids = search_ids(db, query, pivot_words)
-        for start in range(0, len(ids), 900):
-            chunk = ids[start : start + 900]
-            for value, n in db.execute(
-                f"SELECT {column}, COUNT(*) FROM articles WHERE id IN ({','.join('?' * len(chunk))})"
-                f"{condition} GROUP BY {column}",
-                (*chunk, *params),
-            ):
-                counts[value] = counts.get(value, 0) + n
-    else:
-        counts = dict(
-            db.execute(
-                f"SELECT {column}, COUNT(*) FROM articles WHERE error=''{condition} GROUP BY {column}", params
-            ).fetchall()
-        )
-    return values, counts
+    if ids is not None:
+        condition += f" AND id IN {AMONG}"
+        params = (*params, json.dumps(ids))
+    counts = db.execute(f"SELECT {column}, COUNT(*) FROM articles WHERE error=''{condition} GROUP BY {column}", params)
+    return values, dict(counts.fetchall())
 
 
 @kept_until_changed
-def sources(db_path: Path, query: str = "", pivot_words: list[str] | None = None, genre: str = "") -> list[dict]:
+def found(db_path: Path, query: str, english: str = "") -> dict:
+    """What a search finds: ``{"ids": [...], "loose": bool}`` (search.find); ``english``: the search in English
+    when a provider translated it."""
+    with closing(connect(db_path)) as db:
+        return search.find(db, query, english)
+
+
+def _searched(db_path: Path, query: str, english: str) -> list[int] | None:
+    query = query.strip()[:100]
+    return found(db_path, query, english)["ids"] if query else None
+
+
+@kept_until_changed
+def sources(db_path: Path, query: str = "", english: str = "", genre: str = "") -> list[dict]:
     """Outlets with their article counts — with a search or a kind of news, how many of each
     match it (every outlet is still listed, so the chips do not jump around)."""
+    ids = _searched(db_path, query, english)
     with closing(connect(db_path)) as db:
         names, counts = _counts(
             db,
             "source",
-            query,
-            pivot_words,
+            ids,
             "genre = ?" if genre else "",
             ("" if genre == genres.OTHER else genre,) if genre else (),
         )
@@ -665,14 +665,11 @@ def outlet_pictures(db_path: Path) -> set[str]:
 
 
 @kept_until_changed
-def genre_counts(
-    db_path: Path, source: str = "", query: str = "", pivot_words: list[str] | None = None
-) -> dict[str, int]:
+def genre_counts(db_path: Path, source: str = "", query: str = "", english: str = "") -> dict[str, int]:
     """How many articles of each kind of news (genres.py) — within an outlet and a search."""
+    ids = _searched(db_path, query, english)
     with closing(connect(db_path)) as db:
-        _, counts = _counts(
-            db, "genre", query, pivot_words, "source = ?" if source else "", (source,) if source else ()
-        )
+        _, counts = _counts(db, "genre", ids, "source = ?" if source else "", (source,) if source else ())
     return counts
 
 
@@ -710,10 +707,6 @@ def index_stats(db_path: Path) -> dict:
     return {"total": total, "pending": pending or 0, "bytes": size}
 
 
-def _like(text: str) -> str:
-    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
-
-
 #: The order of the article lists (newest first; undated articles last, by file time). The id
 #: only settles exact ties so that "next article" below follows the list exactly.
 _LIST_ORDER = "CASE WHEN published = '' THEN 1 ELSE 0 END, published DESC, mtime DESC, id DESC"
@@ -721,60 +714,16 @@ _LIST_ORDER = "CASE WHEN published = '' THEN 1 ELSE 0 END, published DESC, mtime
 _LIST_ORDER_OLD = "CASE WHEN published = '' THEN 1 ELSE 0 END, published ASC, mtime ASC, id ASC"
 
 
-_SEARCH_STOP = frozenset(
-    "the and for with from into over after about than that this what when where who why how "
-    "are was were has have had its his her their our not but says said will would can could "
-    "new news".split()
-)
-
-
-def search_words(text: str) -> list[str]:
-    """Lower-case English words of a search (at most 6) for matching the English headlines that
-    same-news grouping keeps for every article (story_items.pivot)."""
-    words: list[str] = []
-    for raw in re.findall(r"[A-Za-z][A-Za-z0-9'’-]*|\d{2,}", text):
-        word = re.sub(r"['’]s$", "", raw.lower()).strip("'’-")
-        if len(word) > 4 and word.endswith("s") and not word.endswith("ss"):
-            word = word[:-1]
-        if len(word) >= 3 and word not in _SEARCH_STOP and word not in words:
-            words.append(word)
-    return words[:6]
-
-
-#: At most this many articles are found through their English headline (an SQL parameter list).
-MAX_PIVOT_MATCHES = 900
 #: Highest page number a list goes to: past it the offset would not fit SQLite's integers
 #: (``?page=99999999999999999999`` was a server error).
 MAX_PAGE = 100_000
 
 
-def _pivot_matches(db: sqlite3.Connection, words: list[str]) -> list[int]:
-    """Articles whose English headline has the words at word starts ("strike" finds "strikes").
-    One or two words must all be there; of more, two thirds."""
-    patterns = [re.compile(r"(?<![A-Za-z0-9])" + re.escape(word), re.IGNORECASE) for word in words]
-    need = len(patterns) if len(patterns) <= 2 else -(-2 * len(patterns) // 3)
-    found = []
-    for article_id, pivot in db.execute(
-        "SELECT article_id, pivot FROM story_items WHERE pivot IS NOT NULL ORDER BY article_id DESC"
-    ):
-        if sum(1 for pattern in patterns if pattern.search(pivot)) >= need:
-            found.append(article_id)
-            if len(found) >= MAX_PIVOT_MATCHES:
-                break
-    return found
-
-
-def search_ids(db: sqlite3.Connection, query: str, pivot_words: list[str] | None) -> list[int]:
-    """Articles whose headline or opening contains ``query``, or whose English headline matches
-    ``pivot_words`` (at most MAX_PIVOT_MATCHES of the latter)."""
-    ids = [
-        row[0]
-        for row in db.execute(
-            "SELECT id FROM articles WHERE error = '' AND (title LIKE ? ESCAPE '\\' OR lead LIKE ? ESCAPE '\\')",
-            (_like(query), _like(query)),
-        )
-    ]
-    return list(dict.fromkeys(ids + (_pivot_matches(db, pivot_words) if pivot_words else [])))
+@kept_until_changed
+def with_any(db_path: Path, words: tuple[str, ...]) -> list[int]:
+    """The articles that have one of ``words`` (表示しない語), in any language."""
+    with closing(connect(db_path)) as db:
+        return sorted(set().union(*search.find_each(db, words)))
 
 
 @kept_until_changed
@@ -784,7 +733,7 @@ def list_articles(
     query: str = "",
     page: int = 1,
     per_page: int = 24,
-    pivot_words: list[str] | None = None,
+    english: str = "",
     genre: str = "",
     since: str = "",
     sources_in: tuple[str, ...] = (),
@@ -795,8 +744,8 @@ def list_articles(
 ) -> dict:
     """Newest first. Articles without a parsed date fall back to file time. Never loads bodies.
 
-    ``pivot_words`` (from ``search_words``) also finds articles whose English headline matches,
-    so an English (or translated) search reaches headlines written in Chinese or Korean.
+    ``query`` finds articles in every language (search.py); ``loose`` in the answer says that none has all
+    of its words and these are the nearest ones. ``english``: see ``found``.
 
     Narrowing (検索の絞り込み): ``since`` (ISO, published at or after), ``sources_in`` (outlets of one
     language), ``photo`` (with a picture), ``oldest_first``. ``mute_words`` / ``mute_sources`` (表示しない
@@ -820,20 +769,21 @@ def list_articles(
         where.append("genre = ?")
         params.append("" if genre == genres.OTHER else genre)
     query = query.strip()[:100]
+    loose = False
+    if query:
+        result = found(db_path, query, english)
+        loose = result["loose"]
+        where.append(f"id IN {AMONG}")
+        params.append(json.dumps(result["ids"]))
     page = min(max(1, page), MAX_PAGE)
+    mute, mute_params = [], []
+    if mute_sources:
+        mute.append(f"source NOT IN ({','.join('?' * len(mute_sources))})")
+        mute_params += list(mute_sources)
+    if mute_words:
+        mute.append(f"id NOT IN {AMONG}")
+        mute_params.append(json.dumps(with_any(db_path, tuple(mute_words))))
     with closing(connect(db_path)) as db:
-        if query:
-            matches = _pivot_matches(db, pivot_words) if pivot_words else []
-            extra = f" OR id IN ({','.join('?' * len(matches))})" if matches else ""
-            where.append(f"(title LIKE ? ESCAPE '\\' OR lead LIKE ? ESCAPE '\\'{extra})")
-            params += [_like(query), _like(query), *matches]
-        mute, mute_params = [], []
-        if mute_sources:
-            mute.append(f"source NOT IN ({','.join('?' * len(mute_sources))})")
-            mute_params += list(mute_sources)
-        for word in mute_words:
-            mute.append("title NOT LIKE ? ESCAPE '\\' AND lead NOT LIKE ? ESCAPE '\\'")
-            mute_params += [_like(word), _like(word)]
         clause = " AND ".join(where)
         muted = 0
         if mute:
@@ -853,6 +803,7 @@ def list_articles(
     return {
         "items": [dict(r) for r in rows],
         "total": total,
+        "loose": loose,
         "muted": muted,
         "page": page,
         "pages": max(1, -(-total // per_page)),
@@ -956,20 +907,15 @@ ALERT_ITEMS = 3
 
 
 def newer_matching(db_path: Path, words: list[str], since: str) -> list[dict]:
-    """キーワード通知: per word, the articles published after ``since`` whose headline or opening has it
-    (or whose English headline matches it, for an English word): [{"word", "count", "items"}] for the
-    words that have any, newest first."""
+    """キーワード通知: per word, the articles published after ``since`` that a search for it finds:
+    [{"word", "count", "items"}] for the words that have any, newest first."""
     out = []
     with closing(connect(db_path)) as db:
-        for word in words:
-            pivot = search_words(word) if re.fullmatch(r"[\x00-\x7f]+", word) else []
-            matches = [i for i in _pivot_matches(db, pivot)] if pivot else []
-            extra = f" OR id IN ({','.join('?' * len(matches))})" if matches else ""
+        for word, ids in zip(words, search.find_each(db, words, since)):
             rows = db.execute(
                 f"""SELECT id, source, title, published FROM articles
-                    WHERE error = '' AND published > ? AND (title LIKE ? ESCAPE '\\' OR lead LIKE ? ESCAPE '\\'{extra})
-                    ORDER BY {_LIST_ORDER}""",
-                (since, _like(word), _like(word), *matches),
+                    WHERE published > ? AND id IN {AMONG} ORDER BY {_LIST_ORDER}""",
+                (since, json.dumps(sorted(ids))),
             ).fetchall()
             if rows:
                 out.append({"word": word, "count": len(rows), "items": [dict(r) for r in rows[:ALERT_ITEMS]]})

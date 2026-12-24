@@ -2,14 +2,16 @@
 
 from __future__ import annotations
 
-import re
 import threading
-from datetime import UTC
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 from flask import abort, current_app, jsonify, render_template, request, url_for
 
-from newsreader.library import status, stories
-from newsreader.web.pages import _kept_title, article_picture, db_path, reader_lead
+from newsreader.branding import SOURCE_LANGUAGES
+from newsreader.library import index, names, status, stories
+from newsreader.web.pages import article_picture, db_path, page_target, reader_lead, said
 from newsreader.web.routing import Routes
 
 routes = Routes()
@@ -24,8 +26,6 @@ CHART_ROW = 30
 def timeline_chart(story: dict) -> dict | None:
     """Who reported when, one row per outlet (the first to report on top): x in percent of the
     time between the first and the last report (at least an hour)."""
-    from datetime import datetime
-
     dated = []
     for member in story["members"]:
         try:
@@ -65,6 +65,10 @@ def timeline_chart(story: dict) -> dict | None:
     }
 
 
+def _since(hours: int) -> str:
+    return (datetime.now(UTC) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _with_thumbs(members: list[dict]) -> list[dict]:
     for member in members:
         member["thumb"] = article_picture(member)
@@ -78,12 +82,11 @@ def stories_page():
         page = int(request.args.get("page", "1"))
     except ValueError:
         page = 1
-    from newsreader.library import index
+    from newsreader.library import facts_watch, search
     from newsreader.web.pages import query_in_english
 
     query = request.args.get("q", "").strip()[:100]
-    english = query_in_english(query) if re.search(r"[^\x00-\x7f]", query) else ""
-    from newsreader.library import facts_watch
+    english = query_in_english(query)
 
     keys = facts_watch.disputed_keys(db_path()) if scope == "disputes" else None
     result = stories.list_stories(
@@ -91,11 +94,12 @@ def stories_page():
         scope="multi" if scope == "disputes" else scope,
         page=page,
         query=query,
-        pivot_words=index.search_words(english or query),
+        english=english,
         keys=keys,
     )
     result["scope"] = scope
     result["english_query"] = english
+    result["hits"] = search.hits(query, english)
     disputes = facts_watch.disputed(db_path(), [story["key"] for story in result["stories"]])
     for story in result["stories"]:
         reader_lead(story)
@@ -106,45 +110,60 @@ def stories_page():
         story["picture"] = next((m["thumb"] for m in ordered if m["thumb"]), "")
     info = status.read(current_app.config["STATUS_PATH"]).get("stories") or {}
     response = current_app.make_response(
-        render_template("stories.html", result=result, info=info, refreshed_ago=status.ago(info.get("refreshed", "")))
+        render_template(
+            "stories.html",
+            result=result,
+            info=info,
+            refreshed_ago=status.ago(info.get("refreshed", "")),
+            said=said(t for s in result["stories"] for t in (s["lead_title"], *(m["title"] for m in s["preview"]))),
+        )
     )
     response.headers["Cache-Control"] = "no-cache"
     return response
 
 
-def named_lately(since: str) -> list[dict]:
-    """The people, places and organisations most named in the headlines since then, with the name in the page's
-    language as ``ja`` where one is kept."""
-    from contextlib import closing
+@index.kept_until_changed
+def _named(db: Path, hours: int) -> list[dict]:
+    """``names.most_named`` in the headlines of the last ``hours`` (all of them tell which words are ordinary)."""
+    since = _since(hours)
+    with closing(index.connect(db)) as connection:
+        rows = connection.execute(
+            "SELECT s.pivot, a.source, a.published, a.lead FROM articles a JOIN story_items s ON s.article_id = a.id "
+            "WHERE a.error = '' AND s.pivot IS NOT NULL"
+        ).fetchall()
+    english = [source for source, language in SOURCE_LANGUAGES.items() if language == "en"]
+    common = names.ordinary(
+        text for row in rows for text in (row["pivot"], row["lead"] if row["source"] in english else "") if text
+    )
+    recent = [{"pivot": row["pivot"], "source": row["source"]} for row in rows if (row["published"] or "") >= since]
+    return names.most_named(recent, common=common)
 
-    from newsreader.library import compare, index
 
-    with closing(index.connect(db_path())) as db:
-        headlines = [
-            {"pivot": pivot, "source": source}
-            for pivot, source in db.execute(
-                "SELECT s.pivot, a.source FROM articles a JOIN story_items s ON s.article_id = a.id "
-                "WHERE a.error = '' AND s.pivot IS NOT NULL AND a.published >= ?",
-                (since,),
-            )
-        ]
-    names = compare.top_names(headlines)
-    # The names in the page's language (each kept once translated; an automatic translation, so it
-    # stops at the month's limit and the English names stay; an English page has them as they are).
+def named_lately(hours: int) -> list[dict]:
+    """The people, places and organisations most named in the headlines of the last ``hours``: ``name`` in English
+    and ``said`` in the page's language ("" where that is not known)."""
     from newsreader.services import translation
-    from newsreader.web.pages import page_target
 
     target = page_target()
-    try:
-        if target != "en":
-            with translation.automatic(True):
-                for name, ja in zip(
-                    names, translation.translate_titles([n["name"] for n in names], target, kind="name", max_chars=60)
-                ):
-                    name["ja"] = ja if ja and ja.casefold() != name["name"].casefold() else ""
+    named = _named(db_path(), hours)
+    for entry in named:
+        entry["said"] = entry["known"].said(target) if entry["known"] else ""
+    unknown = [entry for entry in named if not entry["known"]]
+    if target == "en" or not unknown:
+        return named
+    try:  # an automatic translation, kept for good: it stops at the month's limit
+        with translation.automatic(True):
+            said = translation.translate_titles([e["name"] for e in unknown], target, kind="name", max_chars=60)
     except Exception:  # no key, quota, network: the English names are still right
-        pass
-    return names
+        return named
+    for entry, text in zip(unknown, said):
+        entry["said"] = text if text and text.casefold() != entry["name"].casefold() else ""
+    return named
+
+
+def own_news(stats: dict) -> list[str]:
+    """The headlines under "only this outlet reported" of every outlet."""
+    return [article["title"] for outlet in stats["outlets"] for article in outlet.get("recent_scoops", [])]
 
 
 @routes.get("/digest", "digest_page")
@@ -152,15 +171,13 @@ def digest_page():
     """今日の読み比べ (D-68): the last 24 hours across outlets and languages on one page — the news
     several outlets reported (who first, how much later, disagreements on counts) and each
     outlet's own news. Nothing is translated here; the headlines can be glossed on the page."""
-    from datetime import datetime, timedelta
-
     from newsreader.library import facts_watch, outlets
 
     try:
         hours = min(72, max(6, int(request.args.get("hours", "24"))))
     except ValueError:
         hours = 24
-    since = (datetime.now(UTC) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+    since = _since(hours)
     groups = [
         g
         for g in stories.list_stories(db_path(), scope="multi", per_page=60)["stories"]
@@ -182,9 +199,12 @@ def digest_page():
     groups.sort(key=lambda g: g["newest"] or "", reverse=True)
     groups.sort(key=lambda g: (-len(g["firsts"]), not g["disputes"]))  # stable: newest first within
     stats = outlets.stats(db_path(), days=max(1, hours // 24))
-    names = named_lately(since)
+    shown = [title for g in groups for title in (g["lead_title"], *(m["title"] for m in g["firsts"]))]
+    shown += [g["earlier"]["title"] for g in groups if g["earlier"]] + own_news(stats)
     response = current_app.make_response(
-        render_template("digest.html", groups=groups, stats=stats, hours=hours, names=names)
+        render_template(
+            "digest.html", groups=groups, stats=stats, hours=hours, names=named_lately(hours), said=said(shown)
+        )
     )
     response.headers["Cache-Control"] = "no-cache"
     return response
@@ -201,11 +221,13 @@ def outlets_page():
         days = 7
     from newsreader.library import provenance
 
+    stats = outlets.stats(db_path(), days=days)
     response = current_app.make_response(
         render_template(
             "outlets.html",
-            stats=outlets.stats(db_path(), days=days),
+            stats=stats,
             profiles=provenance.profiles(db_path(), days=days),
+            said=said(own_news(stats)),
         )
     )
     response.headers["Cache-Control"] = "no-cache"
@@ -233,15 +255,19 @@ def story_page(key: str):
         if member.get("source") not in entry["outlets"]:
             entry["outlets"].append(member.get("source"))
         entry["members"].append(member)
+    arc = stories.arc(db_path(), story["key"])
+    headlines = said([story["lead_title"], *(m["title"] for m in story["members"]), *(g["title"] for g in arc)])
     response = current_app.make_response(
         render_template(
             "story.html",
             countries=list(countries.values()) if len(countries) > 1 else [],
             story=story,
             chart=timeline_chart(story),
-            title_ja=_kept_title(story["lead_title"] or ""),
+            title_ja=headlines.get(story["lead_title"], ""),
+            said=headlines,
+            openings=said((m["lead"] for m in story["members"]), "lead"),
             disputes=disputes,
-            arc=stories.arc(db_path(), story["key"]),
+            arc=arc,
             provenance=provenance.story(db_path(), story["members"]),
         )
     )

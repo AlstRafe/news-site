@@ -27,6 +27,18 @@ LEGACY_DIRECT = ("/relay/",)
 HOSTED_PATH = paths.INSTANCE_DIR / "hosted.json"
 #: Headlines the host's front page shows.
 PREVIEW = 5
+#: What the host's search over all its sites finds here: these pages by their name, and this many articles.
+PAGES = (
+    ("読み比べ", "/stories"),
+    ("今日のまとめ", "/digest"),
+    ("媒体くらべ", "/outlets"),
+    ("ニュース地図", "/map"),
+    ("話題の時系列", "/timeline"),
+    ("保存した記事", "/saved"),
+    ("読書の記録", "/reading"),
+    ("読み方診断", "/survey"),
+)
+FOUND = 5
 
 
 def site(mount: str = "/news", host: dict | None = None) -> dict:
@@ -35,7 +47,7 @@ def site(mount: str = "/news", host: dict | None = None) -> dict:
 
     Returns the WSGI ``app`` and what the host's front page shows: ``name``, ``subtitle``,
     ``preview(lang)`` (the stories several outlets carried, and how fresh the collection is, in the
-    visitor's language: newsreader/i18n.py),
+    visitor's language: newsreader/i18n.py), ``find(words, lang)`` (for the host's search over all its sites),
     ``disallow`` (for robots.txt), ``legacy`` (old addresses: the host redirects unknown ones under the
     mount and passes these prefixes as they are) and ``version()`` (the deployed version)."""
     from newsreader.services.preset import import_relay_token
@@ -56,6 +68,7 @@ def site(mount: str = "/news", host: dict | None = None) -> dict:
         "name": branding.APP_NAME,
         "subtitle": branding.APP_TAGLINE,
         "preview": lambda lang=i18n.DEFAULT: news_now(app, lang),
+        "find": lambda words, lang=i18n.DEFAULT: find(app, words, lang),
         "disallow": DISALLOW,
         "legacy": LEGACY_DIRECT,
         "version": paths.deployed_version,
@@ -155,3 +168,27 @@ def news_now(news_app, lang: str = i18n.DEFAULT) -> dict:
         "image": image if first else "",
         "items": [(said or headline, path, extra) for (headline, path, _, extra), said in shown],
     }
+
+
+def find(news_app, words: str, lang: str = i18n.DEFAULT) -> list[tuple[str, str, str]]:
+    """What the host's search shows from here as (title, path under the site, note): pages of that name, then the
+    newest articles with all the words, their headline in the visitor's language where it is at hand."""
+    from flask import g
+
+    from newsreader.library import index
+    from newsreader.services import translation
+    from newsreader.web.assets import localtime_short_filter
+
+    asked = words.casefold().split()
+    if not asked:
+        return []
+    with news_app.test_request_context("/"):
+        g.lang = lang if lang in i18n.LANGS else i18n.DEFAULT
+        names = [(i18n.text(name), path, "") for name, path in PAGES]
+        found = index.list_articles(news_app.config["LIBRARY_DB"], query=words, per_page=FOUND)
+        rows = [] if found["loose"] else found["items"]  # near matches are for the site's own search
+        said = translation.cached_titles([row["title"] for row in rows], i18n.TARGETS.get(g.lang, "ja"))
+        note = lambda row: " · ".join(filter(None, (row.get("source"), localtime_short_filter(row["published"]))))
+        return [page for page in names if all(part in page[0].casefold() for part in asked)] + [
+            (kept or row["title"], f"/a/{row['id']}", note(row)) for row, kept in zip(rows, said)
+        ]

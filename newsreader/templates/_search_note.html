@@ -1,0 +1,2 @@
+{#- What a search looked at, or that no article has all of its words and these are the nearest; ``hits``: the words app.js marks -#}
+{% macro search_note(query, english, loose, hits='') %}<p class="hint search-note"{% if hits %} data-hits="{{ hits }}"{% endif %}>{% if loose %}{{ _('「{q}」をすべて含む記事がないため、近い記事を表示しています。', q=query)|wbr }}{% elif english %}{{ _('英語に訳した「{q}」でも探しています。', q=english)|wbr }}{% else %}{{ _('見出しと書き出しを、原文と訳文の両方から探しています。')|wbr }}{% endif %}</p>{% endmacro %}

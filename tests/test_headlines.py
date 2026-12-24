@@ -28,13 +28,21 @@ class PrepareTests(unittest.TestCase):
             ("1조2천억원 투자", "ko", "en", "1.2 trillion원 투자"),
             ("1만2345명", "ko", "en", "12,345명"),
             ("成交金額6.67億美元", "zh-hant", "ja", "成交金額6億6700万美元"),
+            ("聯準會升息1碼", "zh-hant", "ja", "聯準會升息0.25ポイント"),
+            ("利率不變　補貼維持2碼", "zh-hant", "en", "利率不變　補貼維持0.5 percentage points"),
+            ("密碼外洩　末3碼", "zh-hant", "en", "密碼外洩　末3碼"),
             ("a $700m settlement, 1.2bn people", "en", "ko", "a $7억 settlement, 12억 people"),
+            ("2천339억원 계약", "ko", "ja", "2339億원 계약"),
+            ("13조4천억원, 9천900억원", "ko", "en", "13.4 trillion원, 990 billion원"),
+            ("1천408㎞, 2천500원", "ko", "ja", "1408㎞, 2500원"),
+            ("38만2천500원, 5억6천570만원", "ko", "zh-hant", "38萬2500원, 5億6570萬원"),
+            ("3백만명, 3千多名", "ko", "en", "3 million명, 3,000多名"),
         ):
             with self.subTest(text=text, target=target):
-                self.assertEqual(tool.prepare(text, language, target), expected)
+                self.assertEqual(tool.write_amounts(text, language, target), expected)
 
     def test_other_numbers_stay(self):
-        for text, language in (("5m wide, 24일 3.469%", "en"), ("4만 5천 1만2345명", "ko"), ("2026年12月24日", "ja")):
+        for text, language in (("5m wide, 24일 3.469%", "en"), ("4만 1만2345명", "ko"), ("2026年12月24日", "ja")):
             self.assertEqual(tool.write_amounts(text, language, "ko"), text)
 
     def test_korean_one_letter_names_are_spelled_out(self):
@@ -42,6 +50,20 @@ class PrepareTests(unittest.TestCase):
             tool.spell_out("美 사형집행, 韓美日 회담…北 대러 지원"), "미국 사형집행, 한미일 회담…북한 대러 지원"
         )
         self.assertEqual(tool.spell_out('국힘 "日노동생산성"'), '국민의힘 "일본 노동생산성"')
+
+    def test_names_are_sent_in_the_readers_language(self):
+        for text, language, target, expected, names in (
+            ("台灣好市多　個資外洩", "zh-hant", "ja", "台灣コストコ　個人情報外洩", ["コストコ", "個人情報"]),
+            ("台灣好市多　個資外洩", "zh-hant", "ko", "台灣코스트코…개인정보外洩", ["코스트코", "개인정보"]),
+            ("美超微、超微", "zh-hant", "en", "Supermicro、AMD", ["Supermicro", "AMD"]),
+            ("高通膨、第一個資料中心、公共機構", "zh-hant", "ja", "高通膨、第一個資料中心、公共機構", []),
+            ("피치 전망, 금융위기", "ko", "ja", "フィッチ 전망, 금융위기", ["フィッチ"]),
+            ("충남 서천 지진, 포천시 지원", "ko", "ja", "忠清南道 舒川 지진, 抱川市 지원", ["舒川", "抱川"]),
+            ("내년 예산 심의, 영덕군수", "ko", "ja", "내년 예산 심의, 盈徳군수", ["盈徳"]),
+            ("포천시 지원", "ko", "en", "포천시 지원", []),
+        ):
+            with self.subTest(text=text, target=target):
+                self.assertEqual(tool.prepare(text, language, target), (expected, names))
 
 
 class FitsTests(unittest.TestCase):
@@ -64,6 +86,10 @@ class FitsTests(unittest.TestCase):
     def test_quotation_marks_the_model_added_are_taken_off(self):
         self.assertEqual(tool.tidy('"Peru landslide"\n', "Peru landslide"), "Peru landslide")
         self.assertEqual(tool.tidy("「安定」と発言", "“안정” 발언"), "「安定」と発言")
+
+    def test_an_answer_that_goes_on_about_itself_is_refused(self):
+        self.assertEqual(tool.tidy("ペルーの土砂崩れ\n\n（注: 直訳です）", "Peru landslide"), "")
+        self.assertEqual(tool.tidy("ペルーの\n土砂崩れ\n", "Peru landslide"), "ペルーの 土砂崩れ")
 
 
 class Model:
@@ -96,16 +122,16 @@ class RunTests(unittest.TestCase):
         items = tool.load(self.folder)
         for row in SAMPLE:
             said = items[headlines.key(row["k"], row["t"])]
-            self.assertEqual(set(said) - {"d"}, set(headlines.TARGETS) - {row["l"]})
+            self.assertEqual(set(said) - {"d", "ok"}, set(headlines.TARGETS) - {row["l"]})
         again = Model()
         self.assertEqual(tool.run(lambda: SAMPLE, again, self.folder, 30), 0)
         self.assertEqual(again.asked, [])
 
     def test_a_refused_translation_is_not_asked_for_again(self):
-        model = Model(bad=("zh-hant",))
-        self.assertEqual(tool.run(lambda: SAMPLE[:1], model, self.folder, 30), 0)
+        model, korean = Model(bad=("zh-hant",)), next(row for row in SAMPLE if row["l"] == "ko")
+        self.assertEqual(tool.run(lambda: [korean], model, self.folder, 30), 0)
         items = tool.load(self.folder)
-        self.assertEqual(items[headlines.key("title", SAMPLE[0]["t"])]["zh-hant"], "")
+        self.assertEqual(items[headlines.key("title", korean["t"])]["zh-hant"], "")
         self.assertIn("News", model.asked[-1])  # the last try went by way of the English one
 
     def test_the_most_useful_come_first(self):
@@ -113,6 +139,26 @@ class RunTests(unittest.TestCase):
         first_lead = next(i for i, (kind, _) in enumerate(order) if kind == "lead")
         self.assertTrue(all(kind == "title" for kind, _ in order[:first_lead]))
         self.assertEqual({target for _, target in order[:4]}, {"en", "ja"})
+        with mock.patch.object(tool, "STEP", 5):  # the first five in every language before the last ones in one
+            order = [(text, target) for _, text, _, target in tool.missing(SAMPLE, {})]
+        texts = [row["t"] for row in SAMPLE]
+        self.assertLess(order.index((texts[0], "ko")), order.index((texts[-3], "ja")))
+
+    def test_a_translation_with_a_wrong_number_or_name_is_made_again(self):
+        title = {"k": "title", "l": "ko", "t": "피치, 2천339억원 계약"}
+        name = headlines.key("title", title["t"])
+        said = {
+            "en": "Moody's: 233.9 billion won deal",
+            "ja": "フィッチ、2兆339億ウォンの契約",
+            "zh-hant": "惠譽：2339億韓元合約",
+        }
+        self.assertEqual([row[3] for row in tool.missing([title], {name: said})], ["en", "ja"])
+        # the best the model could do is kept, and not asked for in every run
+        self.assertEqual(tool.missing([title], {name: said | {"ok": ["en", "ja"]}}), [])
+        with mock.patch.object(Model, "say", lambda self, prompt, attempt: "Moody's: 233.9 billion won"):
+            tool.run(lambda: [title | {"t": "피치 2천339억원"}], Model(), self.folder, 30)
+        entry = tool.load(self.folder)[headlines.key("title", "피치 2천339억원")]
+        self.assertEqual((entry["en"], "en" in entry["ok"]), ("Moody's: 233.9 billion won", True))
 
     def test_no_time_left(self):
         self.assertGreater(tool.run(lambda: SAMPLE, Model(), self.folder, 0), 0)
@@ -162,6 +208,27 @@ class SiteTests(unittest.TestCase):
         for answer in ([(b"<html>", "")], [(self.file({}), "")], [(gzip.compress(b"[1]"), "")], OSError("offline")):
             self.assertEqual(self.pull(answer)[0], 0)
         self.assertFalse(headlines.available())
+
+    def test_the_halves_of_a_headline_stay_apart(self):
+        for source, said, expected in (
+            ("成長放緩　央行：不升息", "成長が減速した 中央銀行：利上げせず", "成長が減速　中央銀行：利上げせず"),
+            ("輝達大漲　AI需求強", "エヌビディア急騰 AI需要が堅調", "エヌビディア急騰　AI需要が堅調"),
+            ("輝達　傳推新品", "エヌビディア、新製品か", "エヌビディア、新製品か"),
+            (
+                "[영상] 신작 '세븐나이츠 리버스'",
+                "[動画] 新作「セブンナイツ リバース」",
+                "[動画] 新作「セブンナイツ リバース」",
+            ),
+            ("Deal in sight", "合意へ、 米国が発表", "合意へ、米国が発表"),
+        ):
+            with self.subTest(source=source):
+                self.assertEqual(translation._finished("title", "ja", source, said), expected)
+                self.assertEqual(translation._finished("title", "ja", source, expected), expected)
+        self.assertEqual(
+            translation._finished("title", "zh-hant", "Fed holds, markets rise", "聯準會按兵不動 股市上漲"),
+            "聯準會按兵不動　股市上漲",
+        )
+        self.assertEqual(translation._finished("lead", "ja", "a　b", "前半 後半。"), "前半後半。")
 
     def test_datelines_are_left_out(self):
         for text, expected in (

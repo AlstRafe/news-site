@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from '_headline.html' import both, gloss_toggle with context %}
 {% block head %}<title>{{ _('媒体くらべ') }} | {{ app_name }}</title>{% endblock %}
 {% block main_class %} outlets-page{% endblock %}
 {% block content %}<a class="back" href="{{ url_for('digest_page') }}">{{ _('今日のまとめへ') }}</a>
@@ -18,7 +19,7 @@
 {% set pr = profiles.get(o.source) %}{% if pr %}{% if pr.kind_rows %}<dt>{{ _('取材のかたち') }}</dt><dd class="prov-kinds">{% for label, n in pr.kind_rows %}<span>{{ _(label) }} <strong>{{ n }}</strong></span>{% endfor %}</dd>{% endif %}
 {% if pr.own %}<dt>{{ _('独自取材の跡') }}</dt><dd>{{ _m('{count} 本', count=pr.own|strong) }}</dd>{% endif %}
 <dt>{{ _('他社を出典に') }}</dt><dd>{% if pr.citing %}{{ _m('{count} 本', count=pr.citing|strong) }}{% if pr.top_cites %}<small class="prov-top">{% for label, n in pr.top_cites[:4] %}{{ label|tr }} {{ n }}{% if not loop.last %}{{ _('・') }}{% endif %}{% endfor %}</small>{% endif %}{% else %}—{% endif %}</dd>{% if pr.bias %}<dt>{{ _('出典の偏り目安') }}</dt><dd class="bias"><strong>{% if pr.bias.level == '偏りが大きい' %}{{ _('偏りが大きい') }}{% elif pr.bias.level == 'やや偏り' %}{{ _('やや偏り') }}{% else %}{{ _('分散') }}{% endif %}</strong> <small>{{ _('いちばん多い {source} が出典の {n}%・出典の 8 割が {count} 社', source=pr.bias.top|tr, n=pr.bias.share, count=pr.bias.spread) }}</small><meter min="0" max="100" low="30" high="50" optimum="0" value="{{ pr.bias.share }}" aria-label="{{ _('いちばん多い出典の割合') }}">{{ pr.bias.share }}%</meter></dd>{% endif %}{% endif %}
-</dl>{% if o.recent_scoops %}<h3 class="outlet-sub">{{ _('この媒体だけが報じた（新しい順）')|wbr }}</h3><ul class="outlet-scoops">{% for a in o.recent_scoops %}<li><a href="{{ url_for('show_article', article_id=a.id) }}"{{ o.source|lang_attr }}>{{ a.title|wbr }}</a><span class="story-time">{{ a.published|localtime_short }}</span></li>{% endfor %}</ul>{% endif %}</section>{% endfor %}</div>
+</dl>{% if o.recent_scoops %}<h3 class="outlet-sub">{{ _('この媒体だけが報じた（新しい順）')|wbr }}</h3><ul class="outlet-scoops">{% for a in o.recent_scoops %}<li><a href="{{ url_for('show_article', article_id=a.id) }}" data-gloss-id="{{ a.id }}"{{ o.source|lang_attr }}>{{ both(a.title) }}</a><span class="story-time">{{ a.published|localtime_short }}</span></li>{% endfor %}</ul>{% endif %}</section>{% endfor %}</div>
 {% if stats.pairs %}<section class="outlet-pairs" aria-labelledby="pairs-head"><h2 id="pairs-head">{{ _('一緒に報じたニュース')|wbr }}</h2>
 <ul>{% for p in stats.pairs %}<li><span class="badge" data-lang="{{ p.a|src_lang }}">{{ p.a|outlet }}</span> × <span class="badge" data-lang="{{ p.b|src_lang }}">{{ p.b|outlet }}</span> {{ _m('{count} 件', count=p.news|strong) }}</li>{% endfor %}</ul></section>{% endif %}
 <p class="hint">{{ _('「出典の偏り目安」は、本文で出典にした報道機関・通信社のうち、いちばん多いものの割合です（5 件以上のときだけ。50% 以上で「偏りが大きい」、30% 以上で「やや偏り」）。内容の正しさや立場の偏りを測るものではありません。')|wbr }}</p>

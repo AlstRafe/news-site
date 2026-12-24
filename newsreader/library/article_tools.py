@@ -77,14 +77,19 @@ def summary(paragraphs: list[str], lang: str) -> dict:
 
 # --- names ---------------------------------------------------------------------------
 
-_NAME = re.compile(r"\b[A-Z][a-zA-Z.’'-]+(?:[ -](?:[A-Z][a-zA-Z.’'-]+|of|de|la|al|bin|von|van))*(?<![ -])")
+#: A word with a capital, or initials ("J.", "U.S."); a full stop after any other word ends the name.
+_CAPITAL = r"(?:(?:[A-Z]\.)+(?:[A-Z]\b)?|[A-Z][a-zA-Z’'-]+)"
+_NAME = re.compile(rf"\b{_CAPITAL}(?:[ -](?:{_CAPITAL}|of|de|la|al|bin|von|van))*(?<![ -])")
 _NOT_NAMES = frozenset(
     "The A An And But Or If In On At For With From By As It Its This That These Those He She They We You I His Her "
     "Their Our There Here When Where What Why How Who While After Before Since During Despite However Meanwhile "
+    "Every Each Another Such Any All Both Few Several Other Others One Two Three Four Five No Not Yet So Then Now "
     "Mr Mrs Ms Dr Sir Monday Tuesday Wednesday Thursday Friday Saturday Sunday January February March April May "
     "June July August September October November December BBC Reuters AP AFP CNA Yonhap Getty Images Image "
     "Watch Read More Also Some Many Most According Officials Police Government President Minister Prime".split()
 )
+#: Where a capital says nothing: at the start of the text, after a full stop, a colon or an opening quotation mark.
+_SENTENCE_START = re.compile(r"(?:^|[.!?…:;]['\"’”)\]]*\s+|(?:^|\s)[\"“‘(\[]+)$")
 #: Names shown per article.
 MAX_NAMES = 8
 
@@ -92,17 +97,32 @@ MAX_NAMES = 8
 def names(texts: list[str]) -> list[str]:
     """Proper names (people, places, organisations) in English text: capitalised words that are not
     only there because a sentence starts with them, most mentioned first."""
+    from newsreader.library import names as known_names
+    from newsreader.library.stories_core import is_title_case
+
+    common = known_names.ordinary(texts)
     counts: Counter[str] = Counter()
+    unsure: Counter[str] = Counter()
     for text in texts:
+        everywhere = is_title_case(text)  # In a Headline Like This capitals say nothing at all
         for match in _NAME.finditer(text):
-            name = re.sub(r"[’']s$", "", match.group(0)).strip(".-")
-            words = name.split()
-            while words and words[0] in _NOT_NAMES:
+            words = re.sub(r"[’']s$", "", match.group(0)).strip(".-").split()
+            starts = everywhere or bool(_SENTENCE_START.search(text[: match.start()]))
+            while words and (words[0] in _NOT_NAMES or starts and words[0].casefold() in common):
                 words.pop(0)
+                starts = everywhere
+            while words and (words[-1] in _NOT_NAMES or words[-1].islower()):
+                words.pop()
             name = " ".join(words)
             if len(name) < 3 or name in _NOT_NAMES or name.isupper() and len(name) > 6:
                 continue
-            counts[name] += 1
+            if starts and (everywhere or len(words) == 1) and not known_names.in_english(name):
+                unsure[name] += 1
+            else:
+                counts[name] += 1
+    for name, n in unsure.items():
+        if name in counts:
+            counts[name] += n
     # a single word that is part of a longer name found here is that name ("Biden" in "Joe Biden")
     for name in list(counts):
         if " " not in name and any(name in other.split() for other in counts if other != name and " " in other):
@@ -122,17 +142,15 @@ def _pivot(db_path: Path, article_id: int) -> str:
 def related_names(db_path: Path, record: dict, paragraphs: list[str], lang: str) -> list[dict]:
     """[{"name", "count"}]: the article's names (from its English text, or its English headline for
     Chinese and Korean) with how many other articles have them, those with none left out."""
-    from newsreader.library import index
+    from newsreader.library import index, search
 
     texts = [record.get("title") or "", *paragraphs] if lang == "en" else [_pivot(db_path, record["id"])]
-    found = []
+    named = names([t for t in texts if t])
     with closing(index.connect(db_path)) as db:
-        for name in names([t for t in texts if t]):
-            ids = index.search_ids(db, name, index.search_words(name) if " " in name else [name.lower()])
-            count = len([i for i in ids if i != record["id"]])
-            if count:
-                found.append({"name": name, "count": count})
-    return found[:6]
+        found = [
+            {"name": name, "count": len(ids - {record["id"]})} for name, ids in zip(named, search.find_each(db, named))
+        ]
+    return [entry for entry in found if entry["count"]][:6]
 
 
 # --- 差分 ----------------------------------------------------------------------------

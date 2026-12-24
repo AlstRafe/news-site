@@ -5,13 +5,14 @@ import unittest
 from contextlib import closing
 from datetime import UTC, datetime
 from pathlib import Path
+from urllib.parse import quote
 from xml.etree import ElementTree as ET
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_web import H, WebTestCase
 
-from newsreader.library import index, places, provenance
+from newsreader.library import index, names, places, provenance
 
 VISITOR = {"headers": {"Host": "sites.duckdns.org"}, "environ_overrides": {"homepage.visitor": True}}
 
@@ -21,6 +22,9 @@ class PlaceTests(unittest.TestCase):
         self.assertEqual(places.countries_in("Talks in Washington; Seoul replies"), {"840", "410"})
         self.assertEqual(places.countries_in("북한, 평양에서 회의"), {"408"})
         self.assertEqual(places.countries_in("日本與台灣合作"), {"392", "158"})
+        # one or many of a people: the same country
+        found = places.countries_in("Houthis and Iranians met a Houthi envoy in the Philippines")
+        self.assertEqual(found, {"887", "364", "608"})
         # whole words only: "Usual" is not the US, "Iranian" is Iran
         self.assertEqual(places.countries_in("Usual business for Iranian firms"), {"364"})
 
@@ -55,14 +59,21 @@ class MapPageTests(WebTestCase):
     def test_the_map_counts_countries_and_links_to_a_search(self):
         page = self.client.get("/map", headers=H).get_data(as_text=True)
         self.assertIn('<svg viewBox="0 0 360 150"', page)
-        self.assertIn('href="/?q=Taiwan"', page)
+        self.assertIn(f'href="/?q={quote("台湾")}"', page)
         self.assertIn("台湾 1 件", page)
         self.assertEqual(self.client.get("/map?days=99", headers=H).status_code, 200)
 
     def test_the_map_in_other_languages(self):
         page = self.client.get("/map?lang=ko", headers=H, follow_redirects=True).get_data(as_text=True)
         self.assertIn("대만", page)
+        self.assertIn(f'href="/?q={quote("대만")}"', page)
         self.assertIn("뉴스 지도", page)
+
+    def test_a_country_is_found_by_its_name_in_every_language(self):
+        for country in places.BY_ID:
+            found = {lang: names.known(places.name(country, lang)) for lang in ("ja", "ko", "en-GB", "zh-TW")}
+            self.assertNotIn(None, found.values(), country)
+            self.assertEqual(len({name.en for name in found.values()}), 1, country)
 
 
 class OpmlTests(WebTestCase):
@@ -71,8 +82,8 @@ class OpmlTests(WebTestCase):
         self.assertEqual(response.mimetype, "text/x-opml")
         root = ET.fromstring(response.data)
         here, original = root.find("body")
-        names = [o.get("text") for o in here]
-        self.assertIn("BBC", names)
+        outlets = [o.get("text") for o in here]
+        self.assertIn("BBC", outlets)
         self.assertTrue(all("/feed.xml?source=" in o.get("xmlUrl") for o in here))
         bbc = [o for o in original if o.get("text") == "BBC"]
         self.assertIn("www.bbc.com", bbc[0].get("hosts"))

@@ -7,29 +7,33 @@
 ``headlines.json.gz`` / ``recent.json.gz`` as published before; ``run`` adds what is missing, writes both files
 every few minutes and runs ``--publish`` after each write. The model is a llama.cpp server with Hy-MT3.
 
-A small model gets two things wrong that a reader must not see: large numbers ("7.1억명" became 7.1 billion)
-and Korean headlines' one-letter names (美, 北). So numbers are written in the reader's units and the letters
-spelled out before the text is sent, and an answer is kept only if it passes ``fits``.
+A small model gets three things wrong that a reader must not see: large numbers ("7.1억명" became 7.1 billion),
+Korean headlines' one-letter names (美, 北), and names it does not know (好市多, Costco, became Walmart). So numbers are
+written in the reader's units, the letters spelled out and the names of ``names.toml`` put in the reader's
+language before the text is sent, and an answer is kept only if it passes ``fits``. What an earlier version of these
+rules let through is translated again (``right``).
 """
 
 from __future__ import annotations
 
 import argparse
+import functools
 import gzip
 import json
-import math
 import re
 import shlex
 import subprocess
 import sys
 import threading
 import time
+import unicodedata
 import urllib.request
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+from newsreader.library import names as known_names
 from newsreader.services.headlines import EVERYTHING, KEEP_SECONDS, RECENT, TARGETS, key
 
 MODEL = "Hy-MT3-7B Q4_K_M"
@@ -115,16 +119,36 @@ def spell_out(text: str) -> str:
     return _HAN.sub(said, text)
 
 
-_VALUE = {
-    **{"천": 10**3, "만": 10**4, "억": 10**8, "조": 10**12, "千": 10**3},
-    **{"萬": 10**4, "万": 10**4, "億": 10**8, "亿": 10**8, "兆": 10**12},
-}
+_VALUE = {"조": 10**12, "兆": 10**12, "억": 10**8, "億": 10**8, "亿": 10**8, "만": 10**4, "萬": 10**4, "万": 10**4}
+_SMALL = ((10**3, "천千"), (10**2, "백百"), (10, "십十"))
+#: Up to 9,999 as it is written before 억 or 만, or alone: "7.1", "4,300", "2천339", "3천5백".
+_COUNT = (
+    r"\d+\s?[천千](?:\s?\d\s?[백百])?(?:\s?\d\s?[십十])?(?:\d{1,3})?"
+    r"|\d+\s?[백百](?:\s?\d\s?[십十])?(?:\d{1,2})?|\d[\d,]*(?:\.\d+)?"
+)
+_PART = re.compile(rf"({_COUNT})\s?([조兆억億亿만萬万])")
+_ASIAN = re.compile(
+    rf"{_PART.pattern}(?:,?\s?{_PART.pattern})*(?:(?<=[만萬万])\s?(?:\d+[천千]\d{{0,3}}|\d{{1,4}}(?![\d.,]*[천千조兆억億亿만萬万])))?"
+    rf"|\d+\s?[천千](?:\s?\d\s?[백百])?(?:\d{{1,3}})?|\d+\s?[백百](?=\s?[명원개여건곳個名人元])"
+)
+
+
+def _count(text: str) -> float:
+    """ "2천339" → 2339, "7.1" → 7.1."""
+    total = 0.0
+    for size, letters in _SMALL:
+        if found := re.match(rf"(\d+)\s?[{letters}]\s?", text):
+            total += int(found.group(1)) * size
+            text = text[found.end() :]
+    return total + float(text.replace(",", "") or 0)
+
+
 _NUMBER = r"\d[\d,]*(?:\.\d+)?"
-_PART = re.compile(rf"({_NUMBER})\s?([천千]?[조兆억億亿만萬万]|[천千])")
-_ASIAN = re.compile(rf"{_PART.pattern}(?:,?\s?{_PART.pattern})*(?:(?<=[만萬万])\d{{1,4}})?")
 _WESTERN = re.compile(rf"({_NUMBER})\s?(trillion|tn|billion|bn|million|mn|m|thousand|k)\b", re.I)
 _WEST_VALUE = {"trillion": 10**12, "tn": 10**12, "billion": 10**9, "bn": 10**9, "million": 10**6, "mn": 10**6}
 _WEST_VALUE |= {"m": 10**6, "thousand": 10**3, "k": 10**3}
+_FEW = {"半": 0.5, "一": 1, "兩": 2, "三": 3, "四": 4}
+_POINTS = {"en": " percentage points", "ja": "ポイント", "ko": "%포인트"}
 _UNITS = {"ja": "兆億万", "zh-hant": "兆億萬", "ko": "조억만"}
 
 
@@ -150,14 +174,14 @@ def write_amounts(text: str, language: str, target: str) -> str:
     """Large numbers in the target language's own units, so that the model only copies them."""
 
     def asian(match: re.Match) -> str:
-        parts, scales, total = _PART.findall(match.group()), [], 0.0
-        for number, unit in parts:
-            scales.append(math.prod(_VALUE[letter] for letter in unit))
-            total += float(number.replace(",", "")) * scales[-1]
+        found, scales, total, end = match.group(), [], 0.0, 0
+        for part in _PART.finditer(found):
+            scales.append(_VALUE[part.group(2)])
+            total += _count(part.group(1)) * scales[-1]
+            end = part.end()
         if scales != sorted(set(scales), reverse=True):  # not one number ("4만 5천 1만")
-            return match.group()
-        rest = re.search(r"\d*$", match.group())
-        return amount(round(total) + int(rest.group() or 0), target)
+            return found
+        return amount(round(total + _count(found[end:].strip())), target)
 
     def western(match: re.Match) -> str:
         number, unit = match.group(1), match.group(2).lower()
@@ -168,11 +192,79 @@ def write_amounts(text: str, language: str, target: str) -> str:
 
     if language == "en":
         return _WESTERN.sub(western, text)
+    if language == "zh-hant" and re.search("息|利率|補貼", text):  # 1碼 = a quarter of a point of interest
+        points = lambda match: f"{(_FEW.get(match[1]) or int(match[1])) / 4:g}{_POINTS[target]}"
+        text = re.sub(r"(?<![\d前後末])([1-9]|[半一兩三四])碼", points, text)
     return _ASIAN.sub(asian, text)
 
 
-def prepare(text: str, language: str, target: str) -> str:
-    return write_amounts(spell_out(text) if language == "ko" else text, language, target)
+_PROVINCES = {
+    **{"경기": "京畿道", "강원": "江原道", "충북": "忠清北道", "충남": "忠清南道", "전북": "全羅北道"},
+    **{"전남": "全羅南道", "경북": "慶尚北道", "경남": "慶尚南道"},
+}
+#: The characters of Korean place names that Japanese writes in its own form.
+_JAPANESE = str.maketrans("橫鐵靈龜榮寶禮濟營晉餘實歸德雞", "横鉄霊亀栄宝礼済営晋余実帰徳鶏")
+
+
+@functools.cache
+def _names(language: str, target: str) -> tuple[re.Pattern, list[str]] | None:
+    """One pattern with a group for every name of ``names.toml``, and what each is in ``target``."""
+    table = known_names.table().get(language)
+    if not table:
+        return None
+    column = [other for other in TARGETS if other != language].index(target)
+    words = sorted(table, key=lambda word: (-len(known_names.plain(word)), word))
+    start = "(?<![가-힣])" if language == "ko" else ""
+    return re.compile(start + "(?:" + "|".join(f"({word})" for word in words) + ")"), [
+        table[word][column] for word in words
+    ]
+
+
+@functools.cache
+def _places() -> tuple[re.Pattern, dict[str, str]]:
+    table = known_names.table()["places"]
+    names = "|".join(sorted(table, key=len, reverse=True))
+    provinces = "|".join(_PROVINCES)
+    return re.compile(
+        rf"(?<![가-힣])(?:({provinces}) ({names})(?![가-힣]{{2}})|({names})(시|군)(?![키켜작즌간절대스]))"
+    ), table
+
+
+def name_names(text: str, language: str, target: str) -> tuple[str, list[str]]:
+    """The text with the names the model does not know in the reader's language, and those names."""
+    said: list[str] = []
+    if language == "ko" and target in ("ja", "zh-hant"):
+        pattern, table = _places()
+
+        def place(match: re.Match) -> str:
+            province, after, alone, kind = match.groups()
+            name = table[after or alone]
+            if target == "ja":
+                name = name.translate(_JAPANESE)
+            said.append(name)
+            if province:
+                return f"{_PROVINCES[province]} {name}"
+            holder = text[match.end() : match.end() + 1]  # 시장 (mayor) and 군수 stay for the model
+            return name + (kind if holder in ("장", "수") else {"시": "市", "군": "郡"}[kind])
+
+        text = pattern.sub(place, text)
+    if found := _names(language, target):
+        pattern, names = found
+
+        def name(match: re.Match) -> str:
+            said.append(names[match.lastindex - 1])
+            return said[-1]
+
+        text = pattern.sub(name, text)
+    return text, said
+
+
+def prepare(text: str, language: str, target: str) -> tuple[str, list[str]]:
+    """What is sent to the model, and the names its answer should have."""
+    text, names = name_names(spell_out(text) if language == "ko" else text, language, target)
+    if language == "zh-hant" and target == "ko":  # the two halves of a headline, as Korean papers part them
+        text = re.sub(r"\s*\u3000\s*|\s{2,}", "…", text)
+    return write_amounts(text, language, target), names
 
 
 # ---- after: the answer ----------------------------------------------------------------
@@ -188,10 +280,11 @@ def _numbers(text: str) -> set[str]:
     }
 
 
-def _in_big5(said: str) -> bool:
-    """Whether every Chinese character is one Taiwan's Big5 has: a simplified one (「进行中」) is not."""
+def _in_big5(said: str, prepared: str) -> bool:
+    """Whether every Chinese character is one Taiwan's Big5 has (a simplified one, 「进行中」, is not) or one
+    of the source's."""
     try:
-        "".join(_HANZI.findall(said)).encode("cp950")
+        "".join(c for c in _HANZI.findall(said) if c not in prepared).encode("cp950")
     except UnicodeEncodeError:
         return False
     return True
@@ -200,7 +293,7 @@ def _in_big5(said: str) -> bool:
 def fits(prepared: str, said: str, language: str, target: str) -> bool:
     """Whether an answer may be shown: in the right script, of a likely length, with every number kept.
     Numbers up to 12 may be written as words ("1심" → "first trial")."""
-    if not said or "\n\n" in said or len(said) > 4 * len(prepared) + 60:
+    if not said or len(said) > 4 * len(prepared) + 60:
         return False
     hangul, kana, hanzi = (bool(script.search(said)) for script in (_HANGUL, _KANA, _HANZI))
     letters = re.search(r"[^\W\d_]", prepared)
@@ -210,14 +303,33 @@ def fits(prepared: str, said: str, language: str, target: str) -> bool:
         return False
     if target == "ja" and (hangul or (letters and not (kana or hanzi))):
         return False
-    if target == "zh-hant" and (hangul or kana or (letters and not hanzi) or not _in_big5(said)):
+    if target == "zh-hant" and (hangul or kana or (letters and not hanzi) or not _in_big5(said, prepared)):
         return False
     missing = _numbers(prepared) - _numbers(said)
     return not any("." in number or int(number) > 12 for number in missing)
 
 
+def _plain_letters(text: str) -> str:
+    return "".join(c for c in unicodedata.normalize("NFKD", text) if not unicodedata.combining(c)).casefold()
+
+
+def has_names(said: str, names: list[str]) -> bool:
+    said = _plain_letters(said)
+    return all(_plain_letters(name) in said for name in names)
+
+
+def right(text: str, language: str, target: str, said: str) -> bool:
+    """Whether a translation made before passes the rules of today."""
+    prepared, names = prepare(text, language, target)
+    return fits(prepared, said, language, target) and has_names(said, names)
+
+
 def tidy(said: str, source: str) -> str:
-    said = " ".join(said.strip().split())
+    """The answer on one line, without quotation marks of its own; "" when it goes on about itself after an empty
+    line (a note, another version)."""
+    if re.search(r"\n\s*\n", said.strip()) and "\n" not in source.strip():
+        return ""
+    said = " ".join(said.split())
     for left, right in (('"', '"'), ("“", "”"), ("「", "」"), ("『", "』")):
         # quotation marks around the whole answer that the source does not have
         if said.startswith(left) and said.endswith(right) and said.count(left) == (2 if left == right else 1):
@@ -261,13 +373,17 @@ def translate(server, kind: str, text: str, language: str, target: str, english:
     tries = [(text, language, attempt) for attempt in range(ATTEMPTS)]
     if english and target != "en":
         tries[-1] = (english, "en", 0)  # the last try goes by way of the English one
+    names = prepare(text, language, target)[1]
+    nearest = ""  # fits, but without one of the names
     for source, said_in, attempt in tries:
-        prepared = prepare(source, said_in, target)
+        prepared = prepare(source, said_in, target)[0]
         prompt = PROMPT.format(what=WHAT[kind], language=LANGUAGE[target], text=prepared)
         said = tidy(server.say(prompt, attempt), prepared)
         if fits(prepared, said, said_in, target):
-            return said
-    return ""
+            if has_names(said, names):
+                return said
+            nearest = nearest or said
+    return nearest
 
 
 # ---- the work ---------------------------------------------------------------------------
@@ -304,18 +420,27 @@ def save(folder: Path, items: dict[str, dict]) -> None:
         (folder / file).write_bytes(packed)
 
 
+#: The list is worked through in steps of this many texts (``missing``).
+STEP = 100
+
+
 def missing(texts: list[dict], items: dict[str, dict]) -> list[tuple[str, str, str, str]]:
-    """What is still to do as (kind, text, language, target), the most useful first: headlines in English
-    (they group the news) and Japanese, then in the other languages, then the openings; newest first."""
+    """What is still to do as (kind, text, language, target), the most useful first. The newest headlines come
+    first in English (they group the news) and Japanese; while the next step's are done in those two, the step
+    before gets the other languages, and the one before that its openings. So no reader waits for the whole
+    list. A translation that is not ``right`` is done once more."""
     ranked = []
     for place, row in enumerate(texts):
         kind, language, text = row["k"], row["l"], row["t"]
         done = items.get(key(kind, text), {})
         for order, target in enumerate(TARGETS):
-            if target != language and target not in done:
-                ranked.append(((kind == "lead") * 2 + (order > 1), place, order, (kind, text, language, target)))
-    ranked.sort(key=lambda row: row[:3])
-    return [row[3] for row in ranked]
+            if target == language or target in done.get("ok", ()):
+                continue
+            if target not in done or not right(text, language, target, done[target]):
+                step = place // STEP + (2 if kind == "lead" else order > 1)
+                ranked.append(((step, place, order), (kind, text, language, target)))
+    ranked.sort(key=lambda row: row[0])
+    return [row[1] for row in ranked]
 
 
 def run(read_list, server, folder: Path, seconds: float, publish=lambda: None, refresh: float = REFRESH) -> int:
@@ -346,9 +471,13 @@ def run(read_list, server, folder: Path, seconds: float, publish=lambda: None, r
                 except Exception as exc:
                     failure.append(exc)
                     return
+                good = right(text, language, target, said)
                 with lock:
-                    entry = items.setdefault(key(kind, text), {"d": datetime.now(UTC).strftime("%Y-%m-%d")})
+                    entry = items.setdefault(key(kind, text), {})
+                    entry["d"] = datetime.now(UTC).strftime("%Y-%m-%d")  # the site reads the last days' only
                     entry[target] = said
+                    if not good:  # as good as it gets: not tried again
+                        entry["ok"] = [*entry.get("ok", ()), target]
                     count, refused = count + bool(said), refused + (not said)
 
         workers = [threading.Thread(target=work) for _ in range(WORKERS)]

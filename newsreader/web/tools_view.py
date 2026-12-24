@@ -7,13 +7,14 @@ the server only holds it under a sync code when they ask for one (library/sync.p
 from __future__ import annotations
 
 import re
-from datetime import UTC, datetime, timedelta
+from collections import Counter
 from pathlib import Path
 
 from flask import abort, current_app, jsonify, render_template, request
 
-from newsreader.library import index, sync
-from newsreader.web.pages import db_path, query_in_english
+from newsreader.branding import source_language
+from newsreader.library import index, search, sync
+from newsreader.web.pages import db_path, query_in_english, said
 from newsreader.web.routing import Routes
 
 routes = Routes()
@@ -134,6 +135,14 @@ def service_worker():
 
 #: 話題の時系列: the most articles one timeline shows.
 TIMELINE_MAX = 300
+#: The languages of the outlets, in the order of a bar's pieces and of its key (an outlet not known comes last).
+_LANGUAGES = {"en": "英語", "zh": "中国語", "ko": "韓国語"}
+
+
+def _in_bar(source: str) -> tuple[int, str]:
+    order = list(_LANGUAGES)
+    language = source_language(source)
+    return (order.index(language) if language in order else len(order), source)
 
 
 @routes.get("/timeline", "timeline_page")
@@ -145,21 +154,19 @@ def timeline_page():
     query = request.args.get("q", "").strip()[:100]
     days: list[dict] = []
     total = 0
-    english = ""
+    english, loose = "", False
     names: list[dict] = []
+    key: list[dict] = []
     if not query:  # somewhere to start: who and what the last three days' headlines name most
         from newsreader.web.stories_view import named_lately
 
-        names = named_lately((datetime.now(UTC) - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+        names = named_lately(72)
     else:
-        english = query_in_english(query) if re.search(r"[^\x00-\x7f]", query) else ""
+        english = query_in_english(query)
         db = db_path()
-        from contextlib import closing
-
-        with closing(index.connect(db)) as conn:
-            ids = index.search_ids(conn, query, index.search_words(english or query))
-        total = len(ids)
-        rows = [r for r in index.get_many(db, ids) if r.get("published")]
+        found = index.found(db, query, english)
+        total, loose = len(found["ids"]), found["loose"]
+        rows = [r for r in index.get_many(db, found["ids"]) if r.get("published")]
         rows.sort(key=lambda r: r["published"])
         rows = rows[-TIMELINE_MAX:]
         marks = stories.badges(db, [r["id"] for r in rows])
@@ -175,16 +182,29 @@ def timeline_page():
             days[-1]["outlets"][source] = days[-1]["outlets"].get(source, 0) + 1
         most = max((len(d["articles"]) for d in days), default=1)
         for d in days:
-            d["outlets"] = sorted(d["outlets"].items(), key=lambda kv: -kv[1])
-            # one bar per day as an inline SVG (the CSP allows no style attributes): a piece per outlet
+            # one bar per day as an inline SVG (the CSP allows no style attributes): a piece per outlet, the
+            # languages in the same order every day, so that a language can be followed from bar to bar
             x = 0.0
             d["segments"] = []
-            for source, n in d["outlets"]:
+            for source, n in sorted(d["outlets"].items(), key=lambda kv: _in_bar(kv[0])):
                 width = 100 * n / most
                 d["segments"].append({"source": source, "n": n, "x": round(x, 2), "w": round(width, 2)})
                 x += width
+        written = Counter(source_language(row.get("source")) for row in rows)
+        key = [{"lang": lang, "name": name, "n": written[lang]} for lang, name in _LANGUAGES.items() if written[lang]]
     response = current_app.make_response(
-        render_template("timeline.html", query=query, english_query=english, days=days, total=total, names=names)
+        render_template(
+            "timeline.html",
+            query=query,
+            english_query=english,
+            loose=loose,
+            hits=search.hits(query, english),
+            days=days,
+            total=total,
+            key=key,
+            names=names,
+            said=said(a["title"] for d in days for a in d["articles"]),
+        )
     )
     response.headers["Cache-Control"] = "no-cache"
     return response
@@ -214,14 +234,12 @@ def news_map_page():
                 "level": entry["level"] if entry else 0,
                 "count": entry["count"] if entry else 0,
                 "name": places.name(country, lang) if entry else "",
-                "q": places.BY_ID[country][2] if entry else "",
             }
         )
     ranking = sorted(found["countries"].items(), key=lambda kv: -kv[1]["count"])
     rows = [
         {
             "name": places.name(country, lang),
-            "q": places.BY_ID[country][2],
             "count": entry["count"],
             "level": entry["level"],
             "sources": sorted(entry["sources"].items(), key=lambda kv: -kv[1])[:3],
