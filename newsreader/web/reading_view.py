@@ -12,11 +12,10 @@ from datetime import UTC, datetime
 from flask import abort, current_app, jsonify, render_template, request, url_for
 
 from newsreader.library import index, reading, retention
-from newsreader.services import images as image_service
 from newsreader.services.translation import TARGETS
 from newsreader.web import public
 from newsreader.web.assets import localtime_short_filter
-from newsreader.web.pages import db_path, image_url, page_target
+from newsreader.web.pages import article_picture, db_path, page_target
 from newsreader.web.routing import Routes
 
 routes = Routes()
@@ -72,7 +71,6 @@ def article_cards():
     kept = translation.cached_titles([r.get("title") or "" for r in records], page_target())
     items = []
     for record, ja in zip(records, kept):
-        thumb = record.get("thumb_src", "")
         language = source_language(record.get("source"))
         items.append(
             {
@@ -84,7 +82,7 @@ def article_cards():
                 "lang": language,
                 "lang_tag": LANG_TAGS.get(language, ""),
                 "time": localtime_short_filter(record.get("published") or ""),
-                "thumb": image_url(record["id"], 0, thumb) if image_service.allowed_image_url(thumb) else "",
+                "thumb": article_picture(record),
                 "ja": ja,
                 # both headlines cut between their phrases (Japanese, Chinese) for NR.phrased
                 "title_phrases": chunks(record.get("title") or "", i18n.current()),
@@ -123,14 +121,13 @@ def saved_page():
         if record is None:  # the file is gone: still listed, without a link
             items.append({**mark, "id": 0})
             continue
-        thumb = record.get("thumb_src", "")
         items.append(
             {
                 **record,
                 "saved_at": mark["saved_at"],
                 "left": _days_left(mark["saved_at"], saved_days),
                 "read": mark["read"],
-                "thumb": image_url(record["id"], 0, thumb) if image_service.allowed_image_url(thumb) else "",
+                "thumb": article_picture(record),
             }
         )
     from newsreader.services import translation

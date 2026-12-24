@@ -26,7 +26,7 @@ LEGACY_DIRECT = ("/relay/",)
 #: Written here while another server hosts News Site (read by launcher.py).
 HOSTED_PATH = paths.INSTANCE_DIR / "hosted.json"
 #: Headlines the host's front page shows.
-PREVIEW = 3
+PREVIEW = 5
 
 
 def site(mount: str = "/news", host: dict | None = None) -> dict:
@@ -113,6 +113,7 @@ def news_now(news_app, lang: str = i18n.DEFAULT) -> dict:
     from newsreader.library.stories import LANG_TARGETS
     from newsreader.services import translation
     from newsreader.services.settings import collects_hourly
+    from newsreader.web.assets import localclock_filter
     from newsreader.web.pages import front_stories
     from newsreader.web.status_view import status_data
 
@@ -124,21 +125,33 @@ def news_now(news_app, lang: str = i18n.DEFAULT) -> dict:
         # headline waits until someone has opened it in their language here).
         stories = front_stories(db)
         if stories:
-            rows = [(s["lead_title"], f"/stories/{quote(s['key'])}", s.get("lead_source") or "") for s in stories]
+            rows = [
+                (
+                    s["lead_title"],
+                    f"/stories/{quote(s['key'])}",
+                    s.get("lead_source") or "",
+                    i18n.text("{n} 媒体", n=s["outlets"]) if s.get("outlets") else "",
+                )
+                for s in stories
+            ]
         else:
             rows = [
-                (a["title"], f"/a/{a['id']}", a.get("source") or "")
+                (a["title"], f"/a/{a['id']}", a.get("source") or "", localclock_filter(a["published"]))
                 for a in index.list_articles(db, page=1, per_page=PREVIEW * 3)["items"]
             ]
-        kept = translation.cached_titles([title for title, _, _ in rows], target)
+        image = stories[0].get("thumb") or "" if stories else ""
+        kept = translation.cached_titles([row[0] for row in rows], target)
         badge = status.badge(status_data(), collects=collects_hourly())
         title = i18n.text("各社が伝えた話題" if stories else "新着記事")
     readable = lambda row, said: bool(said) or LANG_TARGETS.get(branding.source_language(row[2]), "") == target
     # Only headlines in the visitor's language: an untranslated one would mix another language into the list
     # (the host then shows the site's shortcuts instead).
     shown = [pair for pair in zip(rows, kept) if readable(*pair)][:PREVIEW]
+    first = bool(shown) and shown[0][0] is rows[0]
     return {
         "title": title,
         "note": badge["label"] if badge.get("tone") != "idle" else "",
-        "items": [(said or headline, path) for (headline, path, _), said in shown],
+        # The front page's lead comes first when it can be read in this language, and then its picture too
+        "image": image if first else "",
+        "items": [(said or headline, path, extra) for (headline, path, _, extra), said in shown],
     }

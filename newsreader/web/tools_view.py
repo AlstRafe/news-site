@@ -7,6 +7,7 @@ the server only holds it under a sync code when they ask for one (library/sync.p
 from __future__ import annotations
 
 import re
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
 from flask import abort, current_app, jsonify, render_template, request
@@ -145,7 +146,12 @@ def timeline_page():
     days: list[dict] = []
     total = 0
     english = ""
-    if query:
+    names: list[dict] = []
+    if not query:  # somewhere to start: who and what the last three days' headlines name most
+        from newsreader.web.stories_view import named_lately
+
+        names = named_lately((datetime.now(UTC) - timedelta(days=3)).strftime("%Y-%m-%dT%H:%M:%SZ"))
+    else:
         english = query_in_english(query) if re.search(r"[^\x00-\x7f]", query) else ""
         db = db_path()
         from contextlib import closing
@@ -178,7 +184,7 @@ def timeline_page():
                 d["segments"].append({"source": source, "n": n, "x": round(x, 2), "w": round(width, 2)})
                 x += width
     response = current_app.make_response(
-        render_template("timeline.html", query=query, english_query=english, days=days, total=total)
+        render_template("timeline.html", query=query, english_query=english, days=days, total=total, names=names)
     )
     response.headers["Cache-Control"] = "no-cache"
     return response

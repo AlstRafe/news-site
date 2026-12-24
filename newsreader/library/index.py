@@ -575,6 +575,10 @@ def _frozen(value):
     return value
 
 
+#: From this many articles on, one picture is the outlet's own (its logo), not a photo of the news.
+SHARED_PICTURE = 5
+
+
 def kept_until_changed(read):
     """For a read of the index that depends on its arguments alone: the answer is kept until the
     index changes (``db_stamp``, at most KEEP_SECONDS), so a list page asked for again runs none of
@@ -646,6 +650,18 @@ def sources(db_path: Path, query: str = "", pivot_words: list[str] | None = None
             ("" if genre == genres.OTHER else genre,) if genre else (),
         )
     return [{"name": name, "count": counts.get(name, 0)} for name in names]
+
+
+@kept_until_changed
+def outlet_pictures(db_path: Path) -> set[str]:
+    """The pictures an outlet puts on articles that have none of their own (its logo): the ones on many
+    articles. They say nothing about the news, so the pages leave them out."""
+    with closing(connect(db_path)) as db:
+        rows = db.execute(
+            "SELECT thumb_src FROM articles WHERE thumb_src != '' GROUP BY source, thumb_src HAVING COUNT(*) >= ?",
+            (SHARED_PICTURE,),
+        ).fetchall()
+    return {row[0] for row in rows}
 
 
 @kept_until_changed
@@ -797,7 +813,9 @@ def list_articles(
         where.append(f"source IN ({','.join('?' * len(sources_in))})")
         params += list(sources_in)
     if photo:
-        where.append("thumb_src != ''")
+        logos = sorted(outlet_pictures(db_path))
+        where.append(f"thumb_src NOT IN ('',{','.join('?' * len(logos))})" if logos else "thumb_src != ''")
+        params += logos
     if genre:
         where.append("genre = ?")
         params.append("" if genre == genres.OTHER else genre)

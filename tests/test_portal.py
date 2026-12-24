@@ -56,16 +56,19 @@ class PortalTests(Library):
         self.assertIn('"/news/a/*"', page)  # prefetch rules
         self.assertIn("/news/static/style.css", page)
         # the way back to the site list, always in reach as on the PC's other sites (Home Page CONVENTIONS): the
-        # header's first link (the header stays at the top), on phones the bottom tab bar's first tab; and the footer
+        # first link of the menu row (the row that stays at the top), on phones the bottom tab bar's first tab; and the footer
         arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 5.5 4.5 12l6.5 6.5"/></svg>'
         back = f'href="/" title="サイト一覧へ戻る" aria-label="サイト一覧へ戻る">{arrow}<span>サイト一覧</span></a>'
-        self.assertIn(f'<div class="wrap brand"><a class="portal-link" {back}<a class="brand-link"', page)
+        self.assertIn(f'<div class="menu-row"><div class="wrap"><a class="portal-link" {back}<nav class="topnav"', page)
         self.assertIn(
             f'<nav class="tabbar with-home" aria-label="メインメニュー（下）"><a class="tab-home" {back}', page
         )
         self.assertIn('<a href="/">← サイト一覧</a>', page)
         css = self.client.get("/news/static/product.css", headers=H).get_data(as_text=True)
-        self.assertRegex(css, r"@media \(min-width: 651px\) \{\n  \.topbar \{\n    position: sticky;\n    top: 0;")
+        self.assertRegex(
+            css,
+            r"@media \(min-width: 651px\) \{\n  \.topbar \{\n    position: sticky;\n    top: calc\(-1 \* var\(--mast\)\);",
+        )
         self.assertRegex(css, r"\n  \.portal-link \{\n    display: none;\n  \}")
         self.assertEqual(self.client.get(f"/news/a/{self.article}", headers=H).status_code, 200)
         response = self.client.get("/news", headers=H)
@@ -207,11 +210,14 @@ class HostingTests(Library):
         now = made["preview"]()
         self.assertEqual(now["title"], "新着記事")  # no 読み比べ groups in this library yet
         self.assertEqual(now["items"], [])  # the BBC headline is not in Japanese (and not translated yet)
-        self.assertEqual(made["preview"]("en-GB")["items"], [("Heavy snow closes Alpine passes", f"/a/{self.article}")])
+        self.assertEqual(
+            made["preview"]("en-GB")["items"], [("Heavy snow closes Alpine passes", f"/a/{self.article}", "10:00")]
+        )
         self.assertIsInstance(made["version"](), str)
 
     def test_the_front_pages_preview_shows_only_headlines_in_the_language(self):
-        stories = [{"lead_title": f"Headline {n}", "key": f"s{n}"} for n in range(1, 6)]
+        stories = [{"lead_title": f"Headline {n}", "key": f"s{n}", "outlets": 2} for n in range(1, 6)]
+        stories[0]["thumb"] = "/img/1/0"
         kept = {"Headline 2": "見出し2", "Headline 4": "見出し4"}
         with (
             unittest.mock.patch("newsreader.web.pages.front_stories", return_value=stories),
@@ -222,7 +228,8 @@ class HostingTests(Library):
         ):
             now = hosting.news_now(self.app)
         self.assertEqual(now["title"], "各社が伝えた話題")
-        self.assertEqual(now["items"], [("見出し2", "/stories/s2"), ("見出し4", "/stories/s4")])
+        self.assertEqual(now["items"], [("見出し2", "/stories/s2", "2 媒体"), ("見出し4", "/stories/s4", "2 媒体")])
+        self.assertEqual(now["image"], "")  # the lead's picture only beside the lead's headline
 
     def test_the_host_takes_over_the_start_at_logon(self):
         from newsreader.services import settings

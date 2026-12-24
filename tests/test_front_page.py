@@ -1,0 +1,160 @@
+"""The front page (一面): who reported a story when, each country's top story, the wire, and the chosen kinds of news."""
+
+import json
+import sys
+import unittest
+from contextlib import closing
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from unittest import mock
+from urllib.parse import quote
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+
+from test_stories import NOBEL_ZH, NOBEL_ZH_EN, FakeTranslator, StoryTestCase, bbc
+
+from newsreader.library import genres, index
+from newsreader.phrases import mark
+from newsreader.web import create_app, front_view
+from newsreader.web.pages import article_picture
+
+H = {"Host": "127.0.0.1"}
+
+
+def ago(hours: float) -> str:
+    return (datetime.now(UTC) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def report(n: int, source: str, hours: float) -> dict:
+    return {"id": n, "source": source, "published": ago(hours)}
+
+
+class AxisTests(unittest.TestCase):
+    def test_each_outlet_stands_at_its_first_report(self):
+        story = {"members": [report(1, "Yonhap", 2), report(2, "BBC", 10), report(3, "BBC", 1), report(4, "CNA", 5)]}
+        axis = front_view.axis(story, ["Yonhap", "BBC", "CNA", "InfoQ"])
+        self.assertEqual([(m["source"], m["id"]) for m in axis["marks"]], [("BBC", 2), ("CNA", 4), ("Yonhap", 1)])
+        places = [m["x"] for m in axis["marks"]]
+        self.assertEqual(places, sorted(places))
+        self.assertTrue(all(0 <= x <= 100 for x in places))
+        self.assertEqual(axis["marks"][0]["after"], "")
+        self.assertEqual(axis["silent"], ["InfoQ"])
+
+    def test_labels_of_close_marks_do_not_share_a_line(self):
+        story = {"members": [report(n, name, 9 - n / 10) for n, name in enumerate(("BBC", "CNA", "Yonhap"), 1)]}
+        marks = front_view.axis(story, [])["marks"]
+        self.assertEqual(sorted(m["level"] for m in marks), [0, 1, 2])
+
+    def test_without_times_there_is_no_axis(self):
+        self.assertIsNone(front_view.axis({"members": [{"id": 1, "source": "BBC", "published": ""}]}, []))
+
+
+class WordsTests(unittest.TestCase):
+    def test_only_words_no_other_headline_has(self):
+        first, second = front_view.only_here(["米中、貿易休戦を6か月延長", "米中の貿易休戦、半導体は対象外"])
+        self.assertEqual(first[0], "6か月")
+        self.assertIn("半導体", second)
+        self.assertNotIn("貿易休戦", first + second)
+        self.assertEqual(front_view.only_here(["ひとつだけ 600人"]), [[]])
+
+    def test_the_marked_words_stay_escaped(self):
+        self.assertEqual(str(front_view.marked("<b> 600 dead", ["600"])), "&lt;b&gt; <mark>600</mark> dead")
+
+
+class PhraseTests(unittest.TestCase):
+    def test_no_break_inside_a_word_a_number_or_after_an_opening_mark(self):
+        for text, wrong in (
+            ("ウルジュ市施設公社SNSサポーターズ、コンテンツ121件を制作", "サ<wbr>ポ"),
+            ("日本自衛隊員惨死事件容疑者、死亡した隊員を50回以上鞭打ったと供述", "50<wbr>回"),
+            ("中国も米国との貿易休戦を6か月延長することを確認", "か<wbr>月"),
+            ("一覧に出しません（その媒体を選んだときは出します）。", "（<wbr>"),
+            ("[ショート] ロシア軍基地ドカン！…ウクライナ製弾道ミサイル", "<wbr>！"),
+        ):
+            with self.subTest(text=text):
+                self.assertNotIn(wrong, mark(text, "ja"))
+                self.assertIn("<wbr>", mark(text, "ja"))
+
+
+class FrontPageTests(StoryTestCase):
+    def setUp(self):
+        super().setUp()
+        self.refresh(FakeTranslator({NOBEL_ZH: NOBEL_ZH_EN}))
+        self.app = create_app(library_root=self.root, db_path=self.db, start_background=False)
+        self.client = self.app.test_client()
+
+    def page(self, cookie: str = "") -> str:
+        if cookie:
+            self.client.set_cookie(front_view.SECTIONS_COOKIE, quote(cookie), domain="127.0.0.1")
+        response = self.client.get("/", headers=H)
+        self.assertEqual(response.status_code, 200)
+        return response.get_data(as_text=True)
+
+    def test_the_lead_has_its_axis_and_every_outlets_headline(self):
+        page = self.page()
+        lead = page[page.index('class="lead-story"') : page.index('class="abroad"')]
+        self.assertIn("誰がいつ報じたか", lead)
+        self.assertEqual(lead.count('class="version"'), 2)  # BBC and CNA
+        self.assertIn('class="wire"', page)
+        self.assertNotIn(' style="', page)  # the CSP allows no inline style
+
+    def test_a_search_or_a_filter_shows_the_list_alone(self):
+        page = self.client.get("/?source=BBC", headers=H).get_data(as_text=True)
+        self.assertNotIn('class="lead-story"', page)
+        self.assertNotIn('class="wire"', page)
+
+    def test_the_reader_chooses_the_kinds_of_news(self):
+        chosen = {"Cookie": f"{front_view.SECTIONS_COOKIE}={quote(json.dumps(['tech', 'x', 'dev']))}"}
+        with self.app.test_request_context("/", headers=chosen):
+            self.assertEqual(front_view.chosen_sections(), ["tech", "dev"])
+        for broken in ("", "nonsense", "3", '{"a": 1}', "null", '[["tech"]]'):
+            with self.subTest(cookie=broken):
+                cookie = {"Cookie": f"{front_view.SECTIONS_COOKIE}={quote(broken)}"}
+                with self.app.test_request_context("/", headers=cookie):
+                    self.assertEqual(front_view.chosen_sections(), [key for key, _ in genres.GENRES])
+                self.page(broken)
+        self.assertIn('value="tech" checked', self.page(json.dumps(["tech"])))
+        self.assertNotIn('value="economy" checked', self.page(json.dumps(["tech"])))
+
+    def test_an_outlets_logo_is_not_a_photo_of_the_news(self):
+        logo, photo = "https://ichef.bbci.co.uk/logo.jpg", "https://ichef.bbci.co.uk/photo.jpg"
+        for n in range(index.SHARED_PICTURE):
+            self.write("BBC", f"logo{n}.html", bbc(f"Council number {n} meets", ago(3)))
+        self.write("BBC", "photo.html", bbc("Bridge closed after storm in Wales", ago(1)))
+        index.sync(self.root, self.db, force=True)
+        with closing(index.connect(self.db)) as db:
+            db.execute("UPDATE articles SET thumb_src = ? WHERE filename LIKE 'logo%'", (logo,))
+            db.execute("UPDATE articles SET thumb_src = ? WHERE filename = 'photo.html'", (photo,))
+            db.commit()
+        index.outlet_pictures.forget()
+        self.assertEqual(index.outlet_pictures(self.db), {logo})
+        with self.app.test_request_context("/"):
+            self.assertEqual(article_picture({"id": 1, "thumb_src": logo}), "")
+            self.assertIn("/img/1/", article_picture({"id": 1, "thumb_src": photo}))
+        found = index.list_articles(self.db, photo=True)["items"]
+        self.assertEqual([item["title"] for item in found], ["Bridge closed after storm in Wales"])
+
+    def test_a_country_leads_with_what_the_page_does_not_show_yet(self):
+        self.write("BBC", "late.html", bbc("Bridge closed after storm in Wales", ago(1)))
+        index.sync(self.root, self.db, force=True)
+        with self.app.test_request_context("/"):
+            shown = {self.id_of("BBC", name) for name in ("a.html", "b.html")}
+            tops = front_view.countries(self.db, {"no such story"}, shown)
+        self.assertEqual([t["country"] for t in tops], ["英国", "台湾"])
+        self.assertNotIn(tops[0]["id"], shown)
+
+    def test_the_wire_is_not_one_outlets_alone(self):
+        rows = [
+            {"id": n, "title": f"News number {n}", "source": "Yonhap" if n < 40 else "CNA", "published": ago(n)}
+            for n in range(1, 60)
+        ]
+        with (
+            self.app.test_request_context("/"),
+            mock.patch.object(front_view.index, "list_articles", return_value={"items": rows}),
+        ):
+            wire = front_view.wire(self.db)
+        self.assertEqual([a["source"] for a in wire].count("Yonhap"), front_view.WIRE_PER_OUTLET)
+        self.assertEqual(len(wire), front_view.WIRE)
+
+
+if __name__ == "__main__":
+    unittest.main()

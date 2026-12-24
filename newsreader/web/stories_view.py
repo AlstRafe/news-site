@@ -9,8 +9,7 @@ from datetime import UTC
 from flask import abort, current_app, jsonify, render_template, request, url_for
 
 from newsreader.library import status, stories
-from newsreader.services import images as image_service
-from newsreader.web.pages import _kept_title, db_path, image_url, reader_lead
+from newsreader.web.pages import _kept_title, article_picture, db_path, reader_lead
 from newsreader.web.routing import Routes
 
 routes = Routes()
@@ -68,8 +67,7 @@ def timeline_chart(story: dict) -> dict | None:
 
 def _with_thumbs(members: list[dict]) -> list[dict]:
     for member in members:
-        thumb = member.get("thumb_src", "")
-        member["thumb"] = image_url(member["id"], 0, thumb) if image_service.allowed_image_url(thumb) else ""
+        member["thumb"] = article_picture(member)
     return members
 
 
@@ -114,6 +112,41 @@ def stories_page():
     return response
 
 
+def named_lately(since: str) -> list[dict]:
+    """The people, places and organisations most named in the headlines since then, with the name in the page's
+    language as ``ja`` where one is kept."""
+    from contextlib import closing
+
+    from newsreader.library import compare, index
+
+    with closing(index.connect(db_path())) as db:
+        headlines = [
+            {"pivot": pivot, "source": source}
+            for pivot, source in db.execute(
+                "SELECT s.pivot, a.source FROM articles a JOIN story_items s ON s.article_id = a.id "
+                "WHERE a.error = '' AND s.pivot IS NOT NULL AND a.published >= ?",
+                (since,),
+            )
+        ]
+    names = compare.top_names(headlines)
+    # The names in the page's language (each kept once translated; an automatic translation, so it
+    # stops at the month's limit and the English names stay; an English page has them as they are).
+    from newsreader.services import translation
+    from newsreader.web.pages import page_target
+
+    target = page_target()
+    try:
+        if target != "en":
+            with translation.automatic(True):
+                for name, ja in zip(
+                    names, translation.translate_titles([n["name"] for n in names], target, kind="name", max_chars=60)
+                ):
+                    name["ja"] = ja if ja and ja.casefold() != name["name"].casefold() else ""
+    except Exception:  # no key, quota, network: the English names are still right
+        pass
+    return names
+
+
 @routes.get("/digest", "digest_page")
 def digest_page():
     """今日の読み比べ (D-68): the last 24 hours across outlets and languages on one page — the news
@@ -149,35 +182,7 @@ def digest_page():
     groups.sort(key=lambda g: g["newest"] or "", reverse=True)
     groups.sort(key=lambda g: (-len(g["firsts"]), not g["disputes"]))  # stable: newest first within
     stats = outlets.stats(db_path(), days=max(1, hours // 24))
-    from contextlib import closing
-
-    from newsreader.library import compare, index
-
-    with closing(index.connect(db_path())) as db:
-        headlines = [
-            {"pivot": pivot, "source": source}
-            for pivot, source in db.execute(
-                "SELECT s.pivot, a.source FROM articles a JOIN story_items s ON s.article_id = a.id "
-                "WHERE a.error = '' AND s.pivot IS NOT NULL AND a.published >= ?",
-                (since,),
-            )
-        ]
-    names = compare.top_names(headlines)
-    # The names in the page's language (each kept once translated; an automatic translation, so it
-    # stops at the month's limit and the English names stay; an English page has them as they are).
-    from newsreader.services import translation
-    from newsreader.web.pages import page_target
-
-    target = page_target()
-    try:
-        if target != "en":
-            with translation.automatic(True):
-                for name, ja in zip(
-                    names, translation.translate_titles([n["name"] for n in names], target, kind="name", max_chars=60)
-                ):
-                    name["ja"] = ja if ja and ja.casefold() != name["name"].casefold() else ""
-    except Exception:  # no key, quota, network: the English names are still right
-        pass
+    names = named_lately(since)
     response = current_app.make_response(
         render_template("digest.html", groups=groups, stats=stats, hours=hours, names=names)
     )

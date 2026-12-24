@@ -188,6 +188,15 @@ def _numbers(text: str) -> set[str]:
     }
 
 
+def _in_big5(said: str) -> bool:
+    """Whether every Chinese character is one Taiwan's Big5 has: a simplified one (「进行中」) is not."""
+    try:
+        "".join(_HANZI.findall(said)).encode("cp950")
+    except UnicodeEncodeError:
+        return False
+    return True
+
+
 def fits(prepared: str, said: str, language: str, target: str) -> bool:
     """Whether an answer may be shown: in the right script, of a likely length, with every number kept.
     Numbers up to 12 may be written as words ("1심" → "first trial")."""
@@ -201,7 +210,7 @@ def fits(prepared: str, said: str, language: str, target: str) -> bool:
         return False
     if target == "ja" and (hangul or (letters and not (kana or hanzi))):
         return False
-    if target == "zh-hant" and (hangul or kana or (letters and not hanzi)):
+    if target == "zh-hant" and (hangul or kana or (letters and not hanzi) or not _in_big5(said)):
         return False
     missing = _numbers(prepared) - _numbers(said)
     return not any("." in number or int(number) > 12 for number in missing)

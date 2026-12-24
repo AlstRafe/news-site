@@ -75,12 +75,21 @@ def image_url(article_id: int, n: int, source: str, size: str = "s") -> str:
     return url_for("image", article_id=article_id, n=n, k=image_service.image_key(source)[:_KEY_CHARS], **params)
 
 
+def article_picture(article: dict, size: str = "s") -> str:
+    """The address of an article's own picture, "" when it has none (or only its outlet's logo)."""
+    source = article.get("thumb_src") or ""
+    if not image_service.allowed_image_url(source) or source in index.outlet_pictures(db_path()):
+        return ""
+    return image_url(article["id"], 0, source, size)
+
+
 def image_entries(article_id: int, article: dict) -> list[dict]:
     """Images the page may show: only those on the allowed hosts (as in v3), each via /img."""
+    logos = index.outlet_pictures(db_path())
     return [
         {**image, "url": image_url(article_id, n, image["src"], "m")}
         for n, image in enumerate(article["images"][: image_service.MAX_IMAGE_COUNT])
-        if image_service.allowed_image_url(image["src"])
+        if image_service.allowed_image_url(image["src"]) and image["src"] not in logos
     ]
 
 
@@ -140,7 +149,7 @@ ROUTINE_TITLE = re.compile(r"^\s*[\[［【〔](?:인사|부고|동정|알림|게
 FRONT_STORIES = 5
 
 
-def front_stories(db: Path) -> list[dict]:
+def front_stories(db: Path, most: int = FRONT_STORIES) -> list[dict]:
     """The page's top: the newest stories several outlets carried, routine notices left out; the
     first is the one the most outlets carry (newest among equals) and has a picture when any
     of its articles has one."""
@@ -148,9 +157,9 @@ def front_stories(db: Path) -> list[dict]:
 
     found = [
         reader_lead(s)
-        for s in stories.list_stories(db, per_page=FRONT_STORIES * 2)["stories"]
+        for s in stories.list_stories(db, per_page=most * 2)["stories"]
         if not ROUTINE_TITLE.match(s["lead_title"] or "")
-    ][:FRONT_STORIES]
+    ][:most]
     if not found:
         return []
     lead = max(found, key=lambda s: (s["outlets"], s["count"], s["newest"] or ""))
@@ -158,8 +167,8 @@ def front_stories(db: Path) -> list[dict]:
     found.insert(0, lead)
     lead["thumb"] = ""
     for member in sorted(lead["members"], key=lambda m: m.get("id") != lead["lead_id"]):
-        if image_service.allowed_image_url(member.get("thumb_src") or ""):
-            lead["thumb"] = image_url(member["id"], 0, member["thumb_src"], "m")
+        lead["thumb"] = article_picture(member, "m")
+        if lead["thumb"]:
             break
     return found
 
@@ -292,13 +301,12 @@ def index_page():
 
     marks = stories.badges(db, [item["id"] for item in result["items"]])
     for item in result["items"]:
-        thumb = item.get("thumb_src", "")
-        item["thumb"] = image_url(item["id"], 0, thumb) if image_service.allowed_image_url(thumb) else ""
+        item["thumb"] = article_picture(item)
         item["story"] = marks.get(item["id"])
     # The newest stories several outlets reported, on the first page of the plain list only;
     # the one most outlets carry leads the page with its picture.
     narrowed = bool(source or query or genre or keep or result["page"] > 1)
-    highlights = [] if narrowed else front_stories(db)
+    highlights = [] if narrowed else front_stories(db, FRONT_STORIES * 3)
     # Headlines already translated into the page's language are printed with the page (the rest are
     # fetched after load).
     from newsreader.services import translation
@@ -321,6 +329,11 @@ def index_page():
     from newsreader.library import facts_watch
 
     disputes = [] if narrowed else facts_watch.differing(db, limit=3)
+    for item, ja in zip(disputes, translation.cached_titles([d["title"] for d in disputes], page_target())):
+        item["ja"] = ja
+    from newsreader.web import front_view
+
+    front = None if narrowed else front_view.build(db, highlights)
     from newsreader.services.settings import collects_hourly
     from newsreader.services.settings import topics as followed_topics
 
@@ -349,6 +362,7 @@ def index_page():
             total=result["total"],
             csrf=csrf_token(),
             highlights=highlights,
+            front=front,
             disputes=disputes,
             topic_cards=topic_cards,
             following=any(t.casefold() == query.casefold() for t in followed) if query else False,

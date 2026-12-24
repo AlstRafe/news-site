@@ -17,6 +17,7 @@ import threading
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import Flask, Response, abort, request, url_for
 from werkzeug.security import safe_join
@@ -110,6 +111,28 @@ def accepts_gzip() -> bool:
     return request.accept_encodings["gzip"] > 0
 
 
+#: The cities of the masthead's clocks (where the outlets are, and the reader's own).
+CLOCKS = (
+    ("ロンドン", "Europe/London"),
+    ("台北", "Asia/Taipei"),
+    ("ソウル", "Asia/Seoul"),
+    ("東京", "Asia/Tokyo"),
+)
+
+
+def clocks() -> list[tuple[str, str, str]]:
+    """(city, zone, time now) for the masthead; app.js keeps them going. A computer without the zones (Windows
+    without tzdata) leaves the time to the script."""
+    out = []
+    for name, zone in CLOCKS:
+        try:
+            now = datetime.now(ZoneInfo(zone)).strftime("%H:%M")
+        except ZoneInfoNotFoundError:
+            now = "--:--"
+        out.append((name, zone, now))
+    return out
+
+
 def _local(iso_utc: str) -> datetime | None:
     """A stored UTC timestamp in the server's own timezone (no hard-coded zone)."""
     try:
@@ -191,6 +214,7 @@ def init_app(app: Flask, *, dev: bool) -> None:
         return url_for("static", filename=filename, v=entry.digest) if entry else url_for("static", filename=filename)
 
     app.jinja_env.globals["asset"] = asset
+    app.jinja_env.globals["clocks"] = clocks
     app.add_template_filter(localtime_filter, "localtime")
     app.add_template_filter(localtime_short_filter, "localtime_short")
     app.add_template_filter(lag_filter, "lag")

@@ -74,6 +74,22 @@
     }
   });
 
+  // 1d. The masthead's clocks: the time in the outlets' cities, kept going (the server wrote the time it was made at).
+  const clocks = [...document.querySelectorAll(".clocks time")].map((time) => {
+    const zone = { hour: "2-digit", minute: "2-digit", timeZone: time.dataset.zone };
+    const format = new Intl.DateTimeFormat("en-GB", zone);
+    return () => (time.textContent = format.format(new Date()));
+  });
+  if (clocks.length) {
+    const show = () => clocks.forEach((write) => write());
+    const tick = () => {
+      show();
+      setTimeout(tick, 60050 - (Date.now() % 60000));
+    };
+    document.addEventListener("visibilitychange", show);
+    tick();
+  }
+
   // 2. Theme: automatic (follow the OS) -> light -> dark -> automatic. The choice lives in
   //    localStorage("theme"); the inline boot script in <head> applies it before first paint.
   //    The button names what it changes (ダークモード 自動 / オフ / オン), and its spoken name starts
@@ -258,7 +274,7 @@
     const originals = () => [...document.querySelectorAll("a.card[data-id] h2, [data-gloss-id]")];
     const idOf = (el) => Number(el.closest("a.card[data-id]")?.dataset.id || el.dataset.glossId);
     const glossOf = (el) =>
-      [el.previousElementSibling, el.nextElementSibling].find((n) => n?.classList.contains("card-gloss")) || null;
+      [el.previousElementSibling, el.firstElementChild].find((n) => n?.classList.contains("card-gloss")) || null;
     const clear = () => document.querySelectorAll(".card-gloss, .gloss-error").forEach((node) => node.remove());
     const show = async () => {
       document.querySelectorAll(".gloss-error").forEach((node) => node.remove());
@@ -291,10 +307,17 @@
           line.className = "card-gloss";
           line.lang = langTag(lang);
           NR.phrased(line, payload.phrases?.[idOf(el)], text);
-          // A headline reads in the reader's language first; in the small lists (first reports,
-          // earlier reports) the original keeps its place and the translation follows it.
-          if (el.closest(".digest-firsts, .digest-earlier, .outlet-scoops")) el.after(line);
-          else el.before(line);
+          // A headline reads in the reader's language first, the original under it; where the headline is the
+          // link itself (first reports, an outlet's own news) both go inside it.
+          if (el.matches("a")) {
+            if (!el.querySelector(".original")) {
+              const original = document.createElement("span");
+              original.className = "original";
+              original.append(...el.childNodes);
+              el.append(original);
+            }
+            el.prepend(line);
+          } else el.before(line);
         }
       } catch (error) {
         const note = document.createElement("p");

@@ -95,9 +95,11 @@ class ArticlePageTests(WebTestCase):
         said = "いまは翻訳を止めているため"
         read = lambda page: page.get_data(as_text=True).replace("<wbr>", "")  # noqa: E731
         page = read(self.client.get(f"/a/{self.cna}", **visitor))
-        self.assertIn(said, page)
-        self.assertIn(" data-off>", page)
-        self.assertIn('<div class="tc-buttons" hidden', page)
+        self.assertIn("見出しは機械翻訳、本文は原文です。", page)
+        self.assertIn(' data-off data-source-tag="zh-Hant">', page)
+        # the controls come with the browser's own translator, where it has one (local_translate.js)
+        self.assertIn('<div class="tc-buttons" data-needs-translator hidden', page)
+        self.assertIn("local_translate.js", page)
         self.assertIn(said, read(self.client.get("/", **visitor)))
         self.assertNotIn("翻訳キー未設定", read(self.client.get("/stories", **visitor)))
         token = translation.visitor_translations.set(True)
@@ -108,11 +110,12 @@ class ArticlePageTests(WebTestCase):
             translation.visitor_translations.reset(token)
         # the owner keeps the controls and the message on where to add the key
         owner = read(self.client.get(f"/a/{self.cna}", headers=H))
-        self.assertNotIn(said, owner)
+        self.assertNotIn("data-off", owner)
+        self.assertNotIn("local_translate.js", owner)
         self.assertIn('<div class="tc-buttons" role="group"', owner)
         self.assertIn("設定画面から登録", str(translation._no_key()))
         with mock.patch.object(translation, "provider_ready", return_value=True):
-            self.assertNotIn(said, read(self.client.get(f"/a/{self.cna}", **visitor)))
+            self.assertNotIn("data-off", read(self.client.get(f"/a/{self.cna}", **visitor)))
 
 
 if __name__ == "__main__":

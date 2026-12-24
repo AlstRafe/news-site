@@ -57,6 +57,30 @@
     const empty = !mute.w.length && !mute.s.length;
     document.cookie = `${MUTE_COOKIE}=${encodeURIComponent(JSON.stringify({ w: mute.w.slice(0, 20), s: mute.s.slice(0, 20) }))}; path=${base || "/"}; max-age=${empty ? 0 : 31536000}; samesite=lax`;
   };
+
+  // ---- 分野ごとの紙面: the kinds of news on the front page, a cookie the server reads ([] or no cookie: all) ----
+  const SECTIONS_COOKIE = "newsbridge-sections";
+  const picker = document.getElementById("pick-sections");
+  if (picker) {
+    const button = document.querySelector("[data-pick-sections]");
+    button?.addEventListener("click", () => {
+      picker.hidden = !picker.hidden;
+      button.setAttribute("aria-expanded", String(!picker.hidden));
+      if (!picker.hidden) picker.querySelector("input")?.focus();
+    });
+    picker.addEventListener("submit", (event) => {
+      event.preventDefault();
+      const boxes = [...picker.querySelectorAll('input[type="checkbox"]')];
+      const chosen = boxes.filter((box) => box.checked).map((box) => box.value);
+      const all = !chosen.length || chosen.length === boxes.length;
+      document.cookie = `${SECTIONS_COOKIE}=${encodeURIComponent(JSON.stringify(all ? [] : chosen))}; path=${base || "/"}; max-age=${all ? 0 : 31536000}; samesite=lax`;
+      const here = new URL(location.href);
+      here.hash = "kinds-head";
+      history.replaceState(null, "", here);
+      location.reload();
+    });
+  }
+
   const sameWord = (a, b) => a.toLowerCase() === b.toLowerCase();
   const addWord = (items, word) => [word, ...items.filter((w) => !sameWord(w, word))].slice(0, 20);
 
