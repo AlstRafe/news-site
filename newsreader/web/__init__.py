@@ -68,17 +68,15 @@ def open_pages(app: Flask) -> None:
             time.sleep(min(time.monotonic() - began, 2.0))
 
 
-def _speculation_rules(mount: str = "", eagerness: str = "moderate") -> str:
-    # Prefetch article and comparison pages when the pointer rests on a link (moderate),
-    # so the click opens a page that is already in the browser's cache (§6). Visitors of the
-    # public site (web/public.py) come through Tailscale's relays, where every page costs a
-    # long round trip: their browser fetches the linked pages ahead ("eager"; opening an
-    # article leaves no 既読 mark for them, so fetching one unread is harmless).
+def _speculation_rules(mount: str = "") -> str:
+    # Prefetch article and comparison pages when the pointer rests on a link, or on a phone when a scroll ends
+    # near one (moderate), so the click opens a page that is already in the browser's cache (§6). Not "eager": a
+    # phone would then fetch every article that scrolls by, which keeps a small server busy for minutes.
     rules = {
         "prefetch": [
             {
                 "where": {"or": [{"href_matches": f"{mount}/a/*"}, {"href_matches": f"{mount}/stories/*"}]},
-                "eagerness": eagerness,
+                "eagerness": "moderate",
             }
         ]
     }
@@ -145,9 +143,6 @@ def create_app(
 
     app.jinja_env.globals["speculation_rules"] = security.register_inline_script(
         "speculation_rules", _speculation_rules(mount)
-    )
-    app.jinja_env.globals["speculation_rules_visitor"] = security.register_inline_script(
-        "speculation_rules_visitor", _speculation_rules(mount, "eager")
     )
     app.jinja_env.globals["theme_boot"] = security.register_inline_script("theme_boot", THEME_BOOT)
 

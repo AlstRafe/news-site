@@ -635,8 +635,7 @@ def _counts(db: sqlite3.Connection, column: str, ids: list[int] | None, where: s
 def found(db_path: Path, query: str, english: str = "") -> dict:
     """What a search finds: ``{"ids": [...], "loose": bool}`` (search.find); ``english``: the search in English
     when a provider translated it."""
-    with closing(connect(db_path)) as db:
-        return search.find(db, query, english)
+    return search.find(db_path, query, english)
 
 
 def _searched(db_path: Path, query: str, english: str) -> list[int] | None:
@@ -730,8 +729,7 @@ MAX_PAGE = 100_000
 @kept_until_changed
 def with_any(db_path: Path, words: tuple[str, ...]) -> list[int]:
     """The articles that have one of ``words`` (表示しない語), in any language."""
-    with closing(connect(db_path)) as db:
-        return sorted(set().union(*search.find_each(db, words)))
+    return sorted(set().union(*search.find_each(db_path, words)))
 
 
 @kept_until_changed
@@ -919,7 +917,7 @@ def newer_matching(db_path: Path, words: list[str], since: str) -> list[dict]:
     [{"word", "count", "items"}] for the words that have any, newest first."""
     out = []
     with closing(connect(db_path)) as db:
-        for word, ids in zip(words, search.find_each(db, words, since)):
+        for word, ids in zip(words, search.find_each(db_path, words, since)):
             rows = db.execute(
                 f"""SELECT id, source, title, published FROM articles
                     WHERE published > ? AND id IN {AMONG} ORDER BY {_LIST_ORDER}""",

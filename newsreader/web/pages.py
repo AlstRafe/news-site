@@ -487,9 +487,10 @@ def show_article(article_id: int):
     language = source_language(record.get("source"))
     paragraphs = article.get("paragraphs") or []
     stamp = (str(db_path()), article_id, record.get("mtime"), record.get("size"))
+    state = index.db_stamp(db_path())  # what depends on the other articles as well is worked out again when one comes
     summary = article_tools.kept(("summary", *stamp), lambda: article_tools.summary(paragraphs, language))
     names = article_tools.kept(
-        ("names", *stamp, index.db_stamp(db_path())),
+        ("names", *stamp, state),
         lambda: article_tools.related_names(db_path(), record, paragraphs, language),
     )
     from newsreader.library.names import in_english
@@ -512,7 +513,7 @@ def show_article(article_id: int):
             :200
         ]
     neighbours = index.neighbours(db_path(), article_id)
-    similar = stories.similar(db_path(), article_id)
+    similar = article_tools.kept(("similar", *stamp, state), lambda: stories.similar(db_path(), article_id))
     listed = [*(related or {}).get("members", []), *similar, *(a for a in neighbours.values() if a)]
     headlines = said([record.get("title"), *(a["title"] for a in listed)])
     response = current_app.make_response(

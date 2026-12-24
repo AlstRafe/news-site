@@ -12,7 +12,6 @@ import ssl
 import urllib.error
 import urllib.parse
 import urllib.request
-from collections.abc import Callable
 
 import truststore
 
@@ -497,31 +496,28 @@ def _finished_outside(kind: str, target: str, source: str, text: str) -> str:
     return finished(kind, target, source, text, analysed=False)
 
 
-def kept_with(target: str, likes: list[str]) -> Callable[[str, str], str] | None:
-    """For the search: a lookup ``(kind, text) -> translation`` over the translations into ``target`` at hand
-    that have one of ``likes`` (SQL patterns); "" for a text whose translation has none, None when none has."""
-    outside = headlines.holding(target, likes)
-    try:
-        prefix = _key_prefix(active_provider(), target)
-    except Exception:  # no provider configured: only what was made outside
-        prefix = ""
-    own = {kind: cache_find(kind, "", likes) if prefix else {} for kind in ("title", "lead")}
-    if not outside and not any(own.values()):
-        return None
-
-    def lookup(kind: str, text: str) -> str:
-        text = (text or "").strip()[:1_000]
-        if not text:
-            return ""
-        if own[kind]:
+def everything_kept(texts: list[tuple[str, str]]) -> dict[str, list[str]]:
+    """For the search: the translations at hand of all ``texts`` (``(kind, text)``, …), "" for one without, by
+    language; a language without any is left out. Reads them all at once instead of looking each one up."""
+    texts = [(kind, (text or "").strip()[:1_000]) for kind, text in texts]
+    names = [headlines.key(kind, headlines.opening(text) if kind == "lead" else text) for kind, text in texts]
+    out = {}
+    for target in headlines.TARGETS:
+        outside = headlines.everything(target)
+        try:
+            prefix = _key_prefix(active_provider(), target)
+        except Exception:  # no provider configured: only what was made outside
+            prefix = ""
+        own = {kind: cache_find(kind) if prefix else {} for kind in ("title", "lead")}
+        if not outside and not any(own.values()):
+            continue
+        said = [outside.get(name, "") if text else "" for name, (_, text) in zip(names, texts)]
+        for at, (kind, text) in enumerate(texts) if any(own.values()) else ():
             name = hashlib.sha256((prefix + "\0" + target + "\0" + text).encode("utf-8")).hexdigest()
-            if isinstance(said := own[kind].get(name), str):
-                return said
-        if not outside:
-            return ""
-        return outside.get(headlines.key(kind, headlines.opening(text) if kind == "lead" else text), "")
-
-    return lookup
+            if text and isinstance(value := own[kind].get(name), str):
+                said[at] = value
+        out[target] = said
+    return out
 
 
 def cached_titles(titles: list[str], target: str, kind: str = "title") -> list[str]:

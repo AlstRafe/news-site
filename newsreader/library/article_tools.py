@@ -193,10 +193,9 @@ def related_names(db_path: Path, record: dict, paragraphs: list[str], lang: str)
     texts = [record.get("title") or "", *paragraphs] if lang == "en" else [_pivot(db_path, record["id"])]
     named = names([t for t in texts if t], ordinary_words(db_path))
     others: dict[str, set[int]] = {}
-    with closing(index.connect(db_path)) as db:
-        for name, ids in zip(named, search.find_each(db, named)):
-            known = known_names.in_english(name)
-            others.setdefault(known.en if known else name, set()).update(ids - {record["id"]})
+    for name, ids in zip(named, search.find_each(db_path, named)):
+        known = known_names.in_english(name)
+        others.setdefault(known.en if known else name, set()).update(ids - {record["id"]})
     found = [{"name": name, "count": len(ids)} for name, ids in others.items()]
     return [entry for entry in found if entry["count"]][:6]
 

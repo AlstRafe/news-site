@@ -11,12 +11,20 @@ Japanese, Chinese or Korean word most of its pairs of characters ("台湾の台�
 
 from __future__ import annotations
 
+import functools
+import itertools
 import json
 import re
 import sqlite3
+import threading
 import unicodedata
-from collections.abc import Callable, Iterable
+from array import array
+from bisect import bisect_right
+from collections import Counter
+from collections.abc import Iterable, Iterator
+from contextlib import closing
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from newsreader.library import names
 
@@ -37,7 +45,7 @@ def words(query: str) -> list[str]:
     """The words of a search, each of which must be found: split at spaces and 、; "…" is kept together, and
     so is a known name of several words (South Korea, Kim Jong Un)."""
     pieces = []
-    for match in _PIECES.finditer(query):
+    for match in _PIECES.finditer(query.replace("\0", " ")):
         piece = " ".join(next(filter(None, match.groups())).split())
         if not names.known(piece):
             piece = piece.strip(_EDGES)
@@ -56,15 +64,10 @@ class Word:
     """How one word is looked for."""
 
     forms: tuple[str, ...]  # as typed and with full-width letters made plain, or a known name in every language
-    pattern: re.Pattern
+    pattern: re.Pattern  # matches where one of ``forms`` begins and is this word
     targets: frozenset[str]  # languages whose translations are read
     pairs: tuple[str, ...] = field(default=())
-
-    def near(self, text: str) -> bool:
-        if len(self.pairs) < 2:
-            return bool(self.pattern.search(text))
-        need = max(2, -(-3 * len(self.pairs) // 5))
-        return sum(pair in text for pair in self.pairs) >= need or bool(self.pattern.search(text))
+    any_case: bool = True  # a known name is written as it is ("US" is not "us")
 
 
 def _pattern(text: str) -> str:
@@ -80,6 +83,7 @@ def _pattern(text: str) -> str:
     return f"(?-i:{whole})" if len(text) <= 3 and text.isupper() else whole
 
 
+@functools.lru_cache(maxsize=512)
 def word(text: str) -> Word:
     if name := names.known(text):
         forms, pattern = name.forms, f"(?-i:{name.pattern})"
@@ -96,59 +100,121 @@ def word(text: str) -> Word:
         else:
             cut = (forms[-1][at : at + 2] for at in range(len(forms[-1]) - 1))
             pairs = tuple(dict.fromkeys(p for p in cut if not _PARTICLES.intersection(p) and p.isalnum()))
-    return Word(forms, re.compile(pattern, re.IGNORECASE), frozenset(targets), pairs)
+    return Word(forms, re.compile(pattern, re.IGNORECASE), frozenset(targets), pairs, any_case=not name)
 
 
-def like(text: str) -> str:
-    return "%" + text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_") + "%"
+class _Part:
+    """One text of each article (its headline and opening, its translation, …) as one long string, ``\\0`` between two."""
+
+    def __init__(self, texts: list[str]):
+        self.text = "\0".join(texts)
+        self.starts = array("L", itertools.accumulate((len(text) + 1 for text in texts), initial=0))
+
+    @functools.cached_property
+    def small(self) -> str:
+        """The text in small letters, every letter in its place ("İ" would become two)."""
+        small = self.text.lower()
+        return small if len(small) == len(self.text) else "".join(letter.lower()[0] for letter in self.text)
+
+    def having(self, form: str, any_case: bool = False, pattern: re.Pattern | None = None) -> Iterator[int]:
+        """The places (0, 1, …) of the articles with ``form``, where ``pattern`` matches at it."""
+        text = self.text
+        if any_case and form.lower() != form.upper():
+            text, form = self.small, form.lower()
+        at = text.find(form)
+        while at >= 0:
+            if pattern is None or pattern.match(self.text, at):
+                place = bisect_right(self.starts, at) - 1
+                yield place
+                at = text.find(form, self.starts[place + 1])
+            else:
+                at = text.find(form, at + 1)
 
 
-def _marks(db: sqlite3.Connection, looked_for: list[Word], since: str, near: bool = False) -> dict[int, int]:
-    """{article: a bit for each word it has}, the articles with none left out."""
-    from newsreader.services import translation
+class Texts:
+    """Everything the search looks at, as one long string per language: a word is found in 5,000 articles in a few
+    milliseconds, where asking article by article took a hundred times as long."""
 
-    tests: list[Callable[[str], object]] = [w.near if near else w.pattern.search for w in looked_for]
-    # Most articles have none of the words: one look says so.
-    first = re.compile(
-        "|".join(
-            f"(?:{part})"
-            for w in looked_for
-            for part in ([w.pattern.pattern, *map(re.escape, w.pairs)] if near else [w.pattern.pattern])
-        ),
-        re.IGNORECASE,
-    )
-    targets = frozenset().union(*(w.targets for w in looked_for))
-    parts = [like(part) for w in looked_for for part in ((*w.forms, *w.pairs) if near else w.forms)]
-    translated = [translation.kept_with(target, parts) for target in sorted(targets)]
-    translated = [lookup for lookup in translated if lookup]
-    english = {}
-    if "en" in targets:
-        english = dict(db.execute("SELECT article_id, pivot FROM story_items WHERE pivot IS NOT NULL"))
-    found = {}
-    for article, title, lead in db.execute(
-        "SELECT id, title, lead FROM articles WHERE error = '' AND published >= ?", (since,)
-    ):
-        bits = 0
-        texts = [f"{title}\n{lead}", english.get(article, "")]
-        for lookup in translated:
-            texts.append(f"{lookup('title', title)}\n{lookup('lead', lead)}")
-        for text in texts:
-            if len(text) > 1 and first.search(text):
-                bits |= sum(1 << n for n, test in enumerate(tests) if test(text))
-        if bits:
-            found[article] = bits
-    return found
+    #: Words whose articles are remembered.
+    WORDS = 1_000
+
+    def __init__(self, db_path: Path):
+        from newsreader.library import index
+        from newsreader.services import translation
+
+        with closing(index.connect(db_path)) as db:
+            rows = db.execute(
+                "SELECT a.id, a.published, a.title, a.lead, s.pivot FROM articles a "
+                "LEFT JOIN story_items s ON s.article_id = a.id WHERE a.error = ''"
+            ).fetchall()
+        self.ids = [row["id"] for row in rows]
+        self.published = [row["published"] for row in rows]
+        self.parts = {
+            "written": _Part([f"{row['title']}\n{row['lead']}" for row in rows]),
+            "pivot": _Part([row["pivot"] or "" for row in rows]),
+        }
+        written = [(kind, row[kind]) for kind in ("title", "lead") for row in rows]
+        for target, said in translation.everything_kept(written).items():
+            self.parts[target] = _Part(list(map("\n".join, zip(said[: len(rows)], said[len(rows) :]))))
+        self._found: dict[tuple, frozenset[int]] = {}
+
+    def having(self, looked_for: Word, targets: frozenset[str], near: bool = False) -> frozenset[int]:
+        """The places in ``ids`` of the articles that have the word; ``near``: or most of its pairs of characters."""
+        key = (looked_for.forms, targets, near)
+        if (found := self._found.get(key)) is None:
+            names_of_parts = ["written", *(["pivot"] if "en" in targets else []), *sorted(targets)]
+            places = set()
+            for part in (self.parts[name] for name in names_of_parts if name in self.parts):
+                for form in looked_for.forms:
+                    places.update(part.having(form, looked_for.any_case, looked_for.pattern))
+                if near and len(looked_for.pairs) > 1:
+                    need = max(2, -(-3 * len(looked_for.pairs) // 5))
+                    pairs = Counter(place for pair in looked_for.pairs for place in part.having(pair))
+                    places.update(place for place, count in pairs.items() if count >= need)
+            if len(self._found) >= self.WORDS:
+                self._found.clear()
+            self._found[key] = found = frozenset(places)
+        return found
 
 
-def find_each(db: sqlite3.Connection, queries: Iterable[str], since: str = "") -> list[set[int]]:
+_kept: dict[str, tuple[tuple, Texts]] = {}
+_reading = threading.Lock()
+
+
+def texts(db_path: Path) -> Texts:
+    """The texts of ``db_path``, read again when an article or a translation came. One request reads them, those that
+    come meanwhile wait for it."""
+    from newsreader.library import index
+    from newsreader.services import cache
+
+    def at_hand() -> tuple[tuple, Texts | None]:
+        stamp = (index.db_stamp(db_path), index.db_stamp(cache.CACHE_PATH))
+        kept = _kept.get(str(db_path))
+        return stamp, kept[1] if kept and kept[0] == stamp else None
+
+    if found := at_hand()[1]:
+        return found
+    with _reading:
+        stamp, found = at_hand()
+        if found is None:
+            _kept.clear()  # the old ones go first: they are megabytes
+            found = Texts(db_path)
+            _kept[str(db_path)] = (stamp, found)
+        return found
+
+
+def find_each(db_path: Path, queries: Iterable[str], since: str = "") -> list[set[int]]:
     """For each search the articles that have all of its words (published at ``since`` or later)."""
-    split = [words(query) for query in queries]
-    place = {text: n for n, text in enumerate(dict.fromkeys(text for each in split for text in each))}
-    if not place:
+    split = [[word(text) for text in words(query)] for query in queries]
+    targets = frozenset().union(*(each.targets for looked_for in split for each in looked_for))
+    if not targets:
         return [set() for _ in split]
-    marks = _marks(db, [word(text) for text in place], since)
-    needed = [sum(1 << place[text] for text in each) for each in split]
-    return [{article for article, bits in marks.items() if need and bits & need == need} for need in needed]
+    at_hand = texts(db_path)
+    out = []
+    for looked_for in split:
+        places = frozenset.intersection(*(at_hand.having(each, targets) for each in looked_for)) if looked_for else ()
+        out.append({at_hand.ids[place] for place in places if at_hand.published[place] >= since})
+    return out
 
 
 _SMALL_WORDS = frozenset(
@@ -192,20 +258,24 @@ def _most(count: int) -> int:
     return count if count <= 2 else -(-2 * count // 3)
 
 
-def find(db: sqlite3.Connection, query: str, english: str = "") -> dict:
+def find(db_path: Path, query: str, english: str = "") -> dict:
     """``{"ids": the articles, "loose": whether they are only the nearest ones}``; ``english`` is the search
     in English when a translation provider gave it."""
+    from newsreader.library import index
+
     looked_for = [word(text) for text in words(query)]
     if not looked_for:
         return {"ids": [], "loose": False}
-    ids = find_each(db, [query])[0]
+    ids = find_each(db_path, [query])[0]
     if english:
-        ids.update(_by_english(db, english))
+        with closing(index.connect(db_path)) as db:
+            ids.update(_by_english(db, english))
     if ids:
         return {"ids": sorted(ids, reverse=True), "loose": False}
-    marks = _marks(db, looked_for, "", near=True)
+    at_hand, targets = texts(db_path), frozenset().union(*(each.targets for each in looked_for))
+    counts = Counter(place for each in looked_for for place in at_hand.having(each, targets, near=True))
     need = _most(len(looked_for))
-    near = [article for article, bits in marks.items() if bits.bit_count() >= need]
+    near = [at_hand.ids[place] for place, count in counts.items() if count >= need]
     return {"ids": sorted(near, reverse=True), "loose": bool(near)}
 
 
