@@ -152,4 +152,4 @@ class JapaneseFirstTests(ListGlossTests):
         self.assertEqual(manifest.get_json()["start_url"], "/")
         from newsreader.web.assets import localtime_filter
 
-        self.assertRegex(localtime_filter("2026-10-23T07:20:00Z"), r"^2026年10月2[34]日（[月火水木金土日]）\d\d:\d\d$")
+        self.assertEqual(localtime_filter("2026-10-23T07:20:00Z"), "2026年10月23日（金）16:20")

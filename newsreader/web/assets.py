@@ -15,15 +15,15 @@ import mimetypes
 import os
 import threading
 from dataclasses import dataclass
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
-from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from flask import Flask, Response, abort, request, url_for
 from werkzeug.security import safe_join
 
 from newsreader import i18n, paths
 from newsreader.library.stories_core import parse_utc
+from newsreader.web import zones
 
 YEAR = 365 * 24 * 3600
 MIN_GZIP_BYTES = 1024
@@ -112,32 +112,10 @@ def accepts_gzip() -> bool:
     return request.accept_encodings["gzip"] > 0
 
 
-#: The cities of the masthead's clocks (where the outlets are, and the reader's own).
-CLOCKS = (
-    ("ロンドン", "Europe/London"),
-    ("台北", "Asia/Taipei"),
-    ("ソウル", "Asia/Seoul"),
-    ("東京", "Asia/Tokyo"),
-)
-
-
-def clocks() -> list[tuple[str, str, str]]:
-    """(city, zone, time now) for the masthead; app.js keeps them going. A computer without the zones (Windows
-    without tzdata) leaves the time to the script."""
-    out = []
-    for name, zone in CLOCKS:
-        try:
-            now = datetime.now(ZoneInfo(zone)).strftime("%H:%M")
-        except ZoneInfoNotFoundError:
-            now = "--:--"
-        out.append((name, zone, now))
-    return out
-
-
 def _local(iso_utc: str) -> datetime | None:
-    """A stored UTC timestamp in the server's own timezone (no hard-coded zone)."""
+    """A stored UTC timestamp in the reader's own time zone (zones.py)."""
     moment = parse_utc(iso_utc or "")
-    return moment.astimezone() if moment else None
+    return zones.local(moment) if moment else None
 
 
 def localtime_filter(iso_utc: str) -> str:
@@ -157,13 +135,13 @@ def lag_filter(iso_utc: str, first_iso: str) -> str:
 
 
 def localtime_short_filter(iso_utc: str) -> str:
-    """ "10/13 21:00" in the server's timezone (lists where the year is obvious)."""
+    """ "10/13 21:00" (lists where the year is obvious)."""
     moment = _local(iso_utc)
     return i18n.short_time(moment) if moment else ""
 
 
 def localclock_filter(iso_utc: str) -> str:
-    """ "21:00" in the server's timezone (the day is shown by the list's day separators)."""
+    """ "21:00" (the day is shown by the list's day separators)."""
     moment = _local(iso_utc)
     return moment.strftime("%H:%M") if moment else ""
 
@@ -173,7 +151,7 @@ def localday_filter(iso_utc: str, today=None) -> str:
     moment = _local(iso_utc)
     if moment is None:
         return ""
-    days = ((today or datetime.now().astimezone()).date() - moment.date()).days
+    days = ((today or zones.local(datetime.now(UTC))).date() - moment.date()).days
     near = {0: i18n.text("今日"), 1: i18n.text("昨日")}.get(days)
     return f"{near} · {i18n.day(moment)}" if near else i18n.day(moment)
 
@@ -211,7 +189,7 @@ def init_app(app: Flask, *, dev: bool) -> None:
         return url_for("static", filename=filename, v=entry.digest) if entry else url_for("static", filename=filename)
 
     app.jinja_env.globals["asset"] = asset
-    app.jinja_env.globals["clocks"] = clocks
+    app.jinja_env.globals.update(clocks=zones.clocks, zone_city=zones.city)
     app.add_template_filter(localtime_filter, "localtime")
     app.add_template_filter(localtime_short_filter, "localtime_short")
     app.add_template_filter(lag_filter, "lag")

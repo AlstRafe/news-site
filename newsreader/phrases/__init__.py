@@ -121,6 +121,8 @@ CLOSING = set("、。，．；：！？）」』】〉》］)]}・…ーゃゅ�
 TRAILING = re.compile(r"[，。、；：！？）」』\s\u2060]+$")
 #: Chinese characters that go with the words after them, when the model leaves one alone (each, every, this, and...).
 LEADS = set("各每這那第與和及並把被從在對很再又不沒只也就都哪該某最更多幾兩未還已並可")
+#: Chinese characters that belong to the number after them (the 14th, about 300, 3 to 1, half past ten).
+BEFORE_NUMBERS = set("第約近逾達共僅至到於自從在前後滿破超為以佔有將比之成時點分百千萬億數幾")
 CJK = "\u3041-\u30ff\u3400-\u4dbf\u4e00-\u9fff"
 #: Text with none of these letters (English, "another site’s search") breaks at its spaces, as the browser does it.
 ASIAN = re.compile(rf"[{CJK}\uac00-\ud7a3]")
@@ -129,13 +131,14 @@ ASIAN = re.compile(rf"[{CJK}\uac00-\ud7a3]")
 HELD_SPACE = re.compile(rf"(?<=[A-Za-z0-9.)\]]) (?=[{CJK}])|(?<=[{CJK}]) (?=[0-9])")
 #: A number with its counter or unit, and the word that belongs to it (6か月, 7億1000万人, 2月15日, 第28回, 3時間後).
 NUMBER = re.compile(
-    r"第?(?:[0-9０-９][0-9０-９.,．，]*[兆億万萬年月])*[0-9０-９][0-9０-９.,．，]*[ \u00a0]?[十百千万億兆萬]*[ \u00a0]?"
+    r"第?(?:[0-9０-９][0-9０-９.,．，]*[兆億万萬年月時])*[0-9０-９][0-9０-９.,．，]*[ \u00a0]?[十百千万億兆萬]*[ \u00a0]?"
     r"(?:[かカヶヵケ箇個][月国所年]?|ウォン|米?ドル|ユーロ|ポンド|円|元|人民元|ルピー|パーセント|ポイント|"
     r"[美韓日歐港台]元|日圓|英鎊|港幣|盧布|盧比|"
     r"キロ|メートル|トン|ミリ|セント|ページ|サイト|ミッション|バイト|"
     r"[年月週日時分秒][間]?|[小][時]|分鐘|名|人|件|回|次|本|台|臺|社|家|歳|歲|位|度|点|點|章|問|題|枚|頭|匹|隻|機|艘|段階|戸|戶|棟|校|票|句|"
-    r"文|行|語|種|類|種類|段|[号號][機机]?|番|割|倍|つ|처|明|處|座|架|輛|両|塊|項|篇|則|部|條|步|歩|级|級|代)?"
-    r"(?:間|目(?![標的指次])|後|前|内|內|末|初め|度|上旬|中旬|下旬|以上|以下|以内|以內|未満|未滿|ぶり|ごと|分|來|来|連勝|連敗|連覇)?"
+    r"文字?|行|語|種|類|種類|段|[号號][機机]?|番|割|倍速?|つ|처|明|處|座|架|輛|両|塊|項|篇|則|部|條|步|歩|级|級|代|"
+    r"(?:平方|立方)?公[里尺分]|公[斤噸頃升]|噸|奈米|天|屆)?"
+    r"(?:間|目(?![標的指次])|後|前|内|內|末|初め|度|上旬|中旬|下旬|以上|以下|以内|以內|以来|以來|以降|以前|未満|未滿|余り|ぶり|ごと|分|時|來|来|連勝|連敗|連覇)?"
     # Chinese numerals with their measure word (同一個, 一張, 數十張, 近幾個月, 數十萬韓元)
     r"|[幾數][十百千萬億]+[多餘]?(?:[美韓日歐港台]?元|[人名家輛棟台])?"
     r"|[一二三四五六七八九十兩幾數每][十百千]?(?:個月|[個件張次位名天週年場局回條種項頁行句字隊輪顆把套處倍成])"
@@ -330,9 +333,10 @@ def _marked(text: str, lang: str) -> str:
         rest = scores
         scores = {i: LESS_SURE if _seam(text, i) and score < LESS_SURE else score for i, score in scores.items()}
         scores = {i: score for i, score in scores.items() if score >= LESS_SURE}
-    places = sorted({*cuts, *_split_long(text, edges, scores, rest)})
+    counted = {i for i in counted - whole if i < len(text) and not "\u3041" <= text[i] <= "\u309f"}  # 「30分から」
+    places = sorted({*cuts, *_split_long(text, edges, scores, rest, counted)})
     # A sentence does not end on a line of one or two characters (「…と|なる。」), unless what it joins is long
-    if places and len(text) >= 12 and len(TRAILING.sub("", text[places[-1] :])) <= 2:
+    if places and _alone_at_the_end(text, places[-1]):
         before = max(edge for edge in {0, *edges, *places[:-1]} if edge < places[-1])
         if len(text) - before <= LONG + 2:
             places.pop()
@@ -415,20 +419,23 @@ def _may_break(text: str, i: int, lang: str) -> bool:
 
 
 def _seam(text: str, i: int) -> bool:
-    """Whether the text changes its kind at ``i``: at a bracket, after 「…」, or between Chinese and a name in Latin
-    letters (「取代|TGV」「1萬300日圓|（約」), a place that is good in a phrase that must break somewhere."""
+    """Whether the text changes its kind at ``i``: at a bracket, after 「…」, before a number, or between Chinese and a
+    name in Latin letters (「取代|TGV」「1萬300日圓|（約」「移交|251具」), a place that is good in a phrase that must break
+    somewhere."""
     before, after = text[i - 1], text[i]
     if after in OPENING or before in "）」』】》…":
         return True
     if _kanji(before):
-        return bool(LATIN_NAME.match(text, i))
+        return bool(LATIN_NAME.match(text, i)) or (after.isdigit() and before not in BEFORE_NUMBERS)
     return _kanji(after) and bool(LATIN_NAME.fullmatch(text[max(0, i - 3) : i]))
 
 
-def _split_long(text: str, edges: list[int], scores: dict[int, float], rest: dict[int, float]) -> list[int]:
+def _split_long(
+    text: str, edges: list[int], scores: dict[int, float], rest: dict[int, float], counted: set[int]
+) -> list[int]:
     """More places inside the phrases longer than ``LONG``: the model's next best one, preferably near the middle,
     until each piece is short enough or no place is left. Never leaves fewer than two characters. ``rest``: worse
-    places, for a phrase longer than ``LAST_RESORT`` that has no other."""
+    places, for a phrase longer than ``LAST_RESORT`` that has no other. ``counted``: where a number and its unit end."""
     found = []
     todo = list(pairwise(edges))
     while todo:
@@ -440,11 +447,11 @@ def _split_long(text: str, edges: list[int], scores: dict[int, float], rest: dic
         # after 「…」 and 「・」 first (a headline's halves, a list's items), then the surer and the nearer to the middle
         first = a + (text[a] in " \u3000")  # the space before the phrase is none of its characters
         inside = [
-            (near(i, score) + _liking(text, i), i)
+            (near(i, score) + (0 if i in counted else _liking(text, i)) - 600 * _alone_at_the_end(text, i), i)
             for i, score in scores.items()
             if first + 2 <= i <= b - 2
             and (min(i - first, b - i) >= 5 or not _in_katakana(text, i))
-            and (size > LAST_RESORT or not _ending(text, i))
+            and (size > LAST_RESORT or i in counted or not _ending(text, i))
         ]
         if not inside and size > LAST_RESORT:
             inside = [(near(i, score), i) for i, score in rest.items() if first + 3 <= i <= b - 3]
@@ -454,6 +461,11 @@ def _split_long(text: str, edges: list[int], scores: dict[int, float], rest: dic
         found.append(cut)
         todo += [(a, cut), (cut, b)]
     return found
+
+
+def _alone_at_the_end(text: str, i: int) -> bool:
+    """Whether a break at ``i`` leaves one or two characters for the last line of a sentence (「停火正式|生效」)."""
+    return len(text) >= 12 and len(TRAILING.sub("", text[i:])) <= 2
 
 
 def _in_katakana(text: str, i: int) -> bool:

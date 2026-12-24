@@ -92,18 +92,16 @@ if __name__ == "__main__":
 
 class DaySeparatorTests(unittest.TestCase):
     def test_local_day_labels(self):
-        from datetime import datetime
+        from datetime import datetime, timedelta
 
+        from newsreader.web import zones
         from newsreader.web.assets import localday_filter
 
-        stamp = "2026-10-19T03:00:00Z"
-        local = datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC).astimezone()
-        self.assertTrue(localday_filter(stamp, today=local).startswith("今日 · "))
-        from datetime import timedelta
-
-        self.assertTrue(localday_filter(stamp, today=local + timedelta(days=1)).startswith("昨日 · "))
-        label = localday_filter(stamp, today=local + timedelta(days=5))
-        self.assertEqual(label, f"{local.month}月{local.day}日（{'月火水木金土日'[local.weekday()]}）")
+        stamp = "2026-10-18T16:00:00Z"  # past midnight in Japan
+        local = zones.local(datetime.strptime(stamp, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=UTC))
+        self.assertEqual(localday_filter(stamp, today=local), "今日 · 10月19日（月）")
+        self.assertEqual(localday_filter(stamp, today=local + timedelta(days=1)), "昨日 · 10月19日（月）")
+        self.assertEqual(localday_filter(stamp, today=local + timedelta(days=5)), "10月19日（月）")
         self.assertEqual(localday_filter(""), "")
 
 

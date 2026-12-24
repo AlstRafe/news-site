@@ -524,12 +524,11 @@ class WebTests(StoryTestCase):
         self.assertIn(f"本日 {len(NOBEL_ZH)} / 8,000 文字", html)
 
     def test_version_time_is_shown_in_local_time(self):
-        from datetime import datetime
-
         from newsreader.web.status_view import local_version
 
-        expected = datetime(2026, 10, 18, 18, 43, tzinfo=UTC).astimezone().strftime("%Y-%m-%d %H:%M")
-        self.assertEqual(local_version("phase-9 (abc1234) 2026-10-18 18:43 +0000"), f"phase-9 (abc1234) {expected}")
+        self.assertEqual(
+            local_version("phase-9 (abc1234) 2026-10-18 18:43 +0000"), "phase-9 (abc1234) 2026-10-19 03:43"
+        )
         self.assertEqual(local_version("dev"), "dev")
         self.assertEqual(local_version(""), "")
 

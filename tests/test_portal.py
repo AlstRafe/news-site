@@ -210,15 +210,16 @@ class HostingTests(Library):
         now = made["preview"]()
         self.assertEqual(now["title"], "新着記事")  # no 読み比べ groups in this library yet
         self.assertEqual(now["items"], [])  # the BBC headline is not in Japanese (and not translated yet)
+        # 10:00 UTC on a day in October, in the zone of the language asked for (British summer time)
         self.assertEqual(
-            made["preview"]("en-GB")["items"], [("Heavy snow closes Alpine passes", f"/a/{self.article}", "10:00")]
+            made["preview"]("en-GB")["items"], [("Heavy snow closes Alpine passes", f"/a/{self.article}", "11:00")]
         )
         self.assertIsInstance(made["version"](), str)
         path = f"/a/{self.article}"
         self.assertEqual(
             [item[:2] for item in made["find"]("alpine snow")], [("Heavy snow closes Alpine passes", path)]
         )
-        self.assertRegex(made["find"]("snow")[0][2], r"^BBC.* · .*10:00$")
+        self.assertRegex(made["find"]("snow")[0][2], r"^BBC.* · .*19:00$")
         self.assertEqual(made["find"]("地図"), [("ニュース地図", "/map", "")])
         self.assertEqual(made["find"]("map", "en-GB")[0][1], "/map")
         self.assertEqual(made["find"]("alpine volcano"), [])  # the nearest ones are for the site's own search
