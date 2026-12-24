@@ -20,11 +20,11 @@
 <p class="story-summary">{% if story.first %}{{ _('最初の報道:') }} <span class="badge" data-lang="{{ story.first.source|src_lang }}">{{ story.first.source|outlet }}</span> {{ story.first.published|localtime }}{% endif %}{% if story.newest_time and story.newest_time != story.oldest %} · {{ _('最新: {when}', when=story.newest_time|localtime) }}{% endif %}{% if arc %} · <a href="#arc-title">{{ _('このニュースの流れ（ほか {count} 件）', count=arc|length - 1) }}</a>{% endif %}</p>
 <div class="story-tools">
 <div class="segmented" role="group" aria-label="{{ _('並べ方') }}"><button type="button" class="seg" data-view="outlets" aria-pressed="true">{{ _('媒体ごと') }}</button><button type="button" class="seg" data-view="timeline" aria-pressed="false">{{ _('時系列') }}</button>{% if countries %}<button type="button" class="seg" data-view="countries" aria-pressed="false">{{ _('国・地域ごと') }}</button>{% endif %}</div>
-<button type="button" class="secondary" id="translate-leads">{{ _('書き出しを訳して比べる') }}</button>
-<button type="button" class="gloss-toggle" id="story-gloss-toggle" aria-pressed="true">{{ _('訳を隠す') }}</button>
+<button type="button" class="secondary" id="translate-leads"{% if translation_off() %} hidden{% endif %}>{{ _('書き出しを訳して比べる') }}</button>
+<button type="button" class="gloss-toggle" id="story-gloss-toggle"{% if translation_off() %} hidden{% endif %} aria-pressed="true">{{ _('訳を隠す') }}</button>
 <button type="button" class="text-button share-button" data-share>{{ _('共有') }}</button>
 </div>
-{% if story.languages|length > 1 %}<div class="align-langs" role="group" aria-label="{{ _('ほかの媒体の言語にそろえて比べる') }}"><span class="align-label">{{ _('言語をそろえる') }}</span>{% for l in story.languages %}<button type="button" class="chip-button" data-align="{{ l.target }}" aria-pressed="false" title="{{ _('{outlets} と同じ{language}に、ほかの記事の見出しと書き出しを訳します', outlets=l.outlets|map('outlet')|join(_('・')), language=l.target|lang_name) }}">{{ l.target|lang_name }}<small>{{ l.outlets|map('outlet')|join(_('・')) }}</small></button>{% endfor %}</div>{% endif %}
+{% if story.languages|length > 1 %}<div class="align-langs"{% if translation_off() %} hidden{% endif %} role="group" aria-label="{{ _('ほかの媒体の言語にそろえて比べる') }}"><span class="align-label">{{ _('言語をそろえる') }}</span>{% for l in story.languages %}<button type="button" class="chip-button" data-align="{{ l.target }}" aria-pressed="false" title="{{ _('{outlets} と同じ{language}に、ほかの記事の見出しと書き出しを訳します', outlets=l.outlets|map('outlet')|join(_('・')), language=l.target|lang_name) }}">{{ l.target|lang_name }}<small>{{ l.outlets|map('outlet')|join(_('・')) }}</small></button>{% endfor %}</div>{% endif %}
 <p class="gloss-error hint" id="story-gloss-error" role="status" hidden></p>
 {% if chart %}<figure class="story-chart" aria-labelledby="chart-caption">
 <div class="chart-body"><div class="chart-labels">{% for row in chart.rows %}<span class="badge" data-lang="{{ row.source|src_lang }}">{{ row.source|outlet }}</span>{% endfor %}</div>

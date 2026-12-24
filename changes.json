@@ -2,6 +2,24 @@
   "changes": [
     {
       "day": "2026-12-24",
+      "kind": "fix",
+      "pr": [35],
+      "ja": "スマホで、同期コードの入力欄がつぶれていたのと、今日のまとめの見出しが 1 語ずつ折れていたのを直しました。翻訳を止めている間は、使えない翻訳のボタンを出さず、原文のままであることを書きます。",
+      "ko": "휴대폰에서 동기화 코드 입력란이 찌그러지던 문제와 오늘의 요약 제목이 한 단어씩 줄바꿈되던 문제를 고쳤습니다. 번역을 멈춘 동안에는 쓸 수 없는 번역 버튼을 숨기고 원문 그대로라고 알려 줍니다.",
+      "en-GB": "Fixed on phones: the sync code box was squashed, and headlines in Today's digest broke after every word. While translation is switched off, its buttons are hidden and the page says the text is in the original language.",
+      "zh-TW": "修正手機上同步碼輸入欄被壓扁，以及今日總結的標題每個字詞就換行的問題。暫停翻譯期間不再顯示無法使用的翻譯按鈕，並註明內容為原文。"
+    },
+    {
+      "day": "2026-12-24",
+      "kind": "fix",
+      "pr": [35],
+      "ja": "聯合ニュースの記事で、木浦や富川など韓国の地方都市からの記事を「特派員」と数えていたのを直し、地名も画面の言語で出すようにしました。",
+      "ko": "연합뉴스 기사에서 목포, 부천 등 국내 지방 도시에서 쓴 기사를 ‘특파원’으로 세던 문제를 고치고, 지명도 화면 언어로 표시합니다.",
+      "en-GB": "Yonhap stories filed from smaller Korean cities such as Mokpo or Bucheon were counted as foreign correspondents'. They no longer are, and the city names appear in the page's language.",
+      "zh-TW": "修正將韓聯社發自木浦、富川等韓國地方城市的報導算成「特派員」的問題，地名也會以頁面的語言顯示。"
+    },
+    {
+      "day": "2026-12-24",
       "kind": "new",
       "pr": [34],
       "ja": "読み方診断を加えました。9 問に答えると、好きなジャンル、記事の読み方の傾向、補うとよいところと、合う機能がわかります。答えはブラウザの外へ出ません。",

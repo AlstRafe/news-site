@@ -36,6 +36,16 @@ class DatelineTests(unittest.TestCase):
         self.assertEqual((abroad["kind"], abroad["label"]), ("correspondent", "ワシントンの特派員"))
         home = pv.dateline("Yonhap", "(서울=연합뉴스) 곽민서 기자 = 일론 머스크")
         self.assertEqual((home["kind"], home["label"]), ("staff", "ソウルの記者"))
+        # a city of Korea is no correspondent's post, whatever its size (「전남광주の特派員」, 2026-12-24)
+        for place, label in (
+            ("전남광주", "全南光州の記者"),
+            ("목포", "木浦の記者"),
+            ("서울·부천", "ソウル・富川の記者"),
+        ):
+            city = pv.dateline("Yonhap", f"({place}=연합뉴스) 전승현 기자 = 지역 경제계가")
+            self.assertEqual((city["kind"], city["label"]), ("staff", label))
+        both = pv.dateline("Yonhap", "(서울·이스탄불=연합뉴스) 김 기자 = 튀르키예")
+        self.assertEqual((both["kind"], both["label"]), ("correspondent", "ソウル・イスタンブールの特派員"))
         unknown = pv.dateline("Yonhap", "(카라치=연합뉴스) 홍길동 특파원 = 파키스탄")
         self.assertEqual(unknown["label"], "카라치の特派員")  # not in the table: kept as written
 
