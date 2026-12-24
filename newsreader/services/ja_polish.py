@@ -214,8 +214,9 @@ def _depth_after(text: str, depth: int) -> int:
     return depth
 
 
-def polish_pieces(pieces: list[str]) -> list[str]:
-    """Polish consecutive sentences of one text; each output piece renders the same input piece."""
+def polish_pieces(pieces: list[str], analysed: bool = True) -> list[str]:
+    """Polish consecutive sentences of one text; each output piece renders the same input piece.
+    ``analysed=False``: the typography only."""
     out = [typography(piece) for piece in pieces]
     # Spaces at the joins between sentences, where each piece alone cannot see its neighbour.
     for k in range(1, len(out)):
@@ -224,7 +225,7 @@ def polish_pieces(pieces: list[str]) -> list[str]:
                 out[k] = out[k].lstrip(" 　\t")
             elif out[k][:1] and re.match(rf"[{_JA}]", out[k][0]):
                 out[k - 1] = out[k - 1].rstrip(" 　\t")
-    analyser = _analyser() if any(_POLITE.search(piece) for piece in out) else None
+    analyser = _analyser() if analysed and any(_POLITE.search(piece) for piece in out) else None
     if analyser is None:
         return out
     depth = 0
@@ -305,14 +306,18 @@ _SURU_TAIL = (
 )
 
 
+#: The last letter of every ending ``headline`` changes; the analyser is not asked about the other headlines.
+_CHANGED_ENDINGS = ("た", "だ", "る")
+
+
 @functools.lru_cache(maxsize=4096)
-def headline(text: str) -> str:
+def headline(text: str, analysed: bool = True) -> str:
     """A translated headline in the form Japanese papers print them: no closing 。, a noun ending
     instead of ``〜を確認した`` / ``〜予定だ``, and the present ``述べる`` for ``述べた`` / ``述べている``. Only the
-    end of the headline changes; anything not understood is left as it is."""
+    end of the headline changes; anything not understood is left as it is. ``analysed=False``: only the 。 goes."""
     text = text.strip()
     stripped = re.sub(r"[。．.]+$", "", text) if _HAS_JA.search(text) else text
-    analyser = _analyser() if stripped and _HAS_JA.search(stripped[-1]) else None
+    analyser = _analyser() if analysed and stripped.endswith(_CHANGED_ENDINGS) else None
     if analyser is None:
         return stripped
     try:

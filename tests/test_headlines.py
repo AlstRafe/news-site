@@ -14,7 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import translate_headlines as tool
 
-from newsreader.services import cache, headlines, translation
+from newsreader.services import cache, headlines, ja_polish, translation
 
 SAMPLE = json.loads((ROOT / "tests" / "fixtures" / "headlines.json").read_text(encoding="utf-8"))["texts"]
 
@@ -160,6 +160,21 @@ class RunTests(unittest.TestCase):
         entry = tool.load(self.folder)[headlines.key("title", "피치 2천339억원")]
         self.assertEqual((entry["en"], "en" in entry["ok"]), ("Moody's: 233.9 billion won", True))
 
+    def test_japanese_headlines_are_published_in_their_form(self):
+        row, published = {"k": "title", "l": "en", "t": "Fed raises rates"}, []
+        name = headlines.key("title", row["t"])
+        run = lambda model: tool.run(lambda: [row], model, self.folder, 30, publish=lambda: published.append(1))
+        with mock.patch.object(Model, "say", lambda self, prompt, attempt: "FRBが利上げを決定した。"):
+            run(Model())
+        self.assertEqual(tool.load(self.folder)[name]["ja"], "FRBが利上げを決定")
+        items = tool.load(self.folder)
+        items[name] |= {"ja": "FRBが利上げを決定した", "ok": list(headlines.TARGETS)}  # as published before
+        tool.save(self.folder, items)
+        published.clear()
+        for _ in range(2):  # the second run finds nothing to do
+            run(Model())
+        self.assertEqual((tool.load(self.folder)[name]["ja"], published), ("FRBが利上げを決定", [1]))
+
     def test_no_time_left(self):
         self.assertGreater(tool.run(lambda: SAMPLE, Model(), self.folder, 0), 0)
 
@@ -204,6 +219,13 @@ class SiteTests(unittest.TestCase):
         _, asked = self.pull(None)
         self.assertTrue(asked.call_args.args[0].endswith(headlines.RECENT))
 
+    def test_the_server_leaves_the_dictionary_of_japanese_unread(self):
+        items = {headlines.key(kind, "Rates rise"): {"ja": "利上げを決定した。"} for kind in ("title", "lead")}
+        self.pull([(self.file(items), "")])
+        with mock.patch.object(ja_polish, "_analyser", side_effect=AssertionError("80 MB")):
+            self.assertEqual(translation.cached_titles(["Rates rise"], "ja"), ["利上げを決定した"])
+            self.assertEqual(translation.cached_titles(["Rates rise"], "ja", "lead"), ["利上げを決定した。"])
+
     def test_a_broken_or_missing_file_changes_nothing(self):
         for answer in ([(b"<html>", "")], [(self.file({}), "")], [(gzip.compress(b"[1]"), "")], OSError("offline")):
             self.assertEqual(self.pull(answer)[0], 0)
@@ -222,13 +244,13 @@ class SiteTests(unittest.TestCase):
             ("Deal in sight", "合意へ、 米国が発表", "合意へ、米国が発表"),
         ):
             with self.subTest(source=source):
-                self.assertEqual(translation._finished("title", "ja", source, said), expected)
-                self.assertEqual(translation._finished("title", "ja", source, expected), expected)
+                self.assertEqual(translation.finished("title", "ja", source, said), expected)
+                self.assertEqual(translation.finished("title", "ja", source, expected), expected)
         self.assertEqual(
-            translation._finished("title", "zh-hant", "Fed holds, markets rise", "聯準會按兵不動 股市上漲"),
+            translation.finished("title", "zh-hant", "Fed holds, markets rise", "聯準會按兵不動 股市上漲"),
             "聯準會按兵不動　股市上漲",
         )
-        self.assertEqual(translation._finished("lead", "ja", "a　b", "前半 後半。"), "前半後半。")
+        self.assertEqual(translation.finished("lead", "ja", "a　b", "前半 後半。"), "前半後半。")
 
     def test_datelines_are_left_out(self):
         for text, expected in (
