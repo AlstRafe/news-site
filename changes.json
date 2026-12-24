@@ -1,6 +1,24 @@
 {
   "changes": [
     {
+      "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [41],
+      "ja": "日本語と中国語の見出しの折り返しを直しました。長い漢字やカタカナの言葉、数と単位の途中では切れず、最後の行に 1〜2 文字だけが残ることもなくなりました。",
+      "ko": "일본어와 중국어 제목의 줄바꿈을 고쳤습니다. 긴 단어나 숫자와 단위가 중간에서 끊기지 않고, 마지막 줄에 한두 글자만 남지도 않습니다.",
+      "en-GB": "Headlines in Japanese and Chinese no longer break inside a long word or between a number and its unit, and no longer leave one or two characters alone on the last line.",
+      "zh-TW": "修正日文與中文標題的換行：長詞、數字與單位不再從中間斷開，最後一行也不會只剩一兩個字。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [41],
+      "ja": "タブレットくらいの幅の画面や、文字を大きくしたときに、上の帯が画面からはみ出すことがあったのを直しました。「誰がいつ報じたか」のリンクは、Tab キーでたどると一覧で見えます。",
+      "ko": "태블릿 정도의 너비이거나 글자를 크게 했을 때 상단 바가 화면 밖으로 넘치던 문제를 고쳤습니다. ‘누가 언제 보도했나’의 링크는 Tab 키로 이동하면 목록으로 보입니다.",
+      "en-GB": "On tablet-sized screens and with larger text, the bar at the top could run off the screen; it now fits. The links under “Who reported it when” show as a list when you reach them with the Tab key.",
+      "zh-TW": "修正在平板寬度的螢幕或放大文字時，頂端列可能超出畫面的問題。用 Tab 鍵移到「誰在何時報導」的連結時，會以清單顯示。"
+    },
+    {
       "day": "2026-12-24",
       "kind": "better",
       "pr": [40],

@@ -38,6 +38,7 @@ import html
 import json
 import re
 from functools import cache, lru_cache
+from itertools import pairwise
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -56,6 +57,8 @@ LAST_RESORT = 11
 SHORT = 4
 #: Words in Latin letters one after another, with a space between them ("Riot ID", "VAL Tracker 2").
 LATIN_WORDS = re.compile(r"[A-Za-z0-9][\w.+#-]*(?: [A-Za-z0-9][\w.+#-]*)+", re.ASCII)
+#: A name in Latin letters, not an abbreviation of two (AI, UN), which goes with the word beside it.
+LATIN_NAME = re.compile("[A-Za-z]{3}")
 #: Two such words no longer than this together are a name, kept on one line in Japanese, Chinese and Korean text.
 NAME = 12
 #: Punctuation at the end of a Chinese chunk, not counted as its characters.
@@ -67,12 +70,21 @@ WORDS = {
         "として|もう一度|まるごと|いくつ|ひとつ|ときどき|もしか|そろう|そろえ|まとま|まとめ|はみ出|がち|"
         "による|によって|により|に対する|に対して|について|につき|に従って|という|といった|"
         "お気に入り|見えにく|にくかった|にくく|取っておき|見た目|見分け|見落と|手がかり|その他|その後|そのまま|"
-        "活性化|増やし|満たせ|"
+        "活性化|増やし|満たせ|当サイト|"
+        "における|において|に関[しす]|に対し|につれ|をもって|にわた[りるっ]|を通じ|をめぐ|と共に|呼び出|追い風|落ち着|引き起こ|買い越|"
+        "売り越|つり上げ|連れ去|飼い葉|うかがい|役に立|日の出|吊り橋|くるみ割り|もう少し|ちょっとした|こんにちは|騒がし|繰り広|掛け持|もみ合|わくわく|"
+        "うつむ|振る舞|思いがけ|つるはし|平方キロメートル|日本たばこ|東南アジア|学生たち|おばあちゃん|おじいちゃん|"
+        "ヨルダン川|今なお|全国人民代表大会|"
+        "航空|燃料|発電|法定|必需品|防波堤|自動車|住宅|宇宙|電池|空港|事業|気候|景気|"
         "バージョン|バックグラウンド|バックアップ|バックオフ|イメージ|レプリカ|ラウンド|ペレット|スケジュール|"
         r"[分支助]\w?[ちえけ]合[いう]|"
         "[初始]め|代表大会|常務委員|情報通信部|科学技術|公共機関|中央銀行|共同声明|最高裁判所|ショート動画|"
         # 切り替え, 読み比べ, 食い違い: a verb's stem and the verb after it are one word
-        "[\u4e00-\u9fff][いきぎしちみりえけせてべめれ](?:替|比|合|違|打|書|当|出|込|組|直|取|立|分|付|上|下|落|抜|換|戻|入|置)[ぁ-ん]?"
+        "[\u4e00-\u9fff][いきぎしちみりえけせてべめれ]"
+        "(?:替|比|合|違|打|書|当|出|込|組|直|取|立|分|付|上|下|落|抜|換|戻|入|置|残|返|終|始|続|過)[ぁ-ん]?|"
+        # what follows a word and belongs to it (エージェント別, ヘッドショット率, サイレンサー付き, 3 ラウンド以上)
+        "[ァ-ヺー\u4e00-\u9fffA-Za-z](?:[別率用製側順型帯内外氏間](?![ァ-ヺー違])|付き|入り|済み|以上|以下|未満|以外|同士|目)|"
+        "eスポーツ|名前#タグ"
     ),
     "zh-TW": re.compile(
         "重新啟動|重新安裝|重新整理|健康檢查|生命週期|法定人數|基礎架構|專有名詞|強制執行|事件驅動|應用程式|作業系統|"
@@ -83,13 +95,27 @@ WORDS = {
         "登入後|對外|之前|以內|以外|實際上|原則上|網路上|"
         "查看|日誌|等待|等級|等同|等到|常駐|牌位|對應|對手|答對|映像|域名|用戶|權限|權杖|即可|別名|名稱|額外|允許|定義|"
         "區分|區塊|版本|磁碟|存放|儲存|放在|好友|隊友|元件|變更|讀取|閱讀|了解|別的|部位|帳號|稽核|輸入|命中|到處|"
-        "讓給|後移|性比|技能|物種|上限|過年|到達|而是|或是|文中|本身|致電|關聯|運作|更新|還原|還有|才能|不是|已過期"
+        "讓給|後移|性比|技能|物種|上限|過年|到達|而是|或是|文中|本身|致電|關聯|運作|更新|還原|還有|才能|不是|已過期|"
+        "應對|因應|首都|盤中|期指|台指期|年終|年末年初|上半年|下半年|子公司|法人|涉及|波及|半導體|人工智慧|再生能源|"
+        "品牌|量產|出資|股價|免稅店|化妝品|電競|力推|訪美|留在|持有|示範|作弊|糾紛|攻打|製作|體系|體現|升至|意外|定居|"
+        "取代|捕捉|見證|償還|款項|駭客|攝影機|執行長|助推器|廚房|人參|島上|以北|上海|韓國|韓文|時期|飯店|用地|"
+        "週年|旨在|擊中|銷售|功能|戒指|託管|極左|極右|取得|下調|正在|僅剩|觀看|沉浸|頒獎|頒發|之一|漲勢|治療|確認|並非|處以|"
+        "全方位|中長期|今天|安大略|巴基斯坦|紅十字|韓美|上個月|記者團|解決方案|臉書|無人機|影片|短影音|身分證|特斯拉|辦公|"
+        "好萊塢|強硬派|溫和派|保守派|改革派|自主(?!張)|線下|量身|基礎設施|停火協議|"
+        "竄改|這種|那種|某種|各種|"
+        "對戰|配對|官方|回合|隊伍|隊友|特務|擊殺|死亡|造型|準星|靈敏|玩家|戰績|勝率|積分|排位|選用|賽季|階段|地圖|據點|"
+        "進攻|防守|攻方|守方|輻能|核心|經濟|連勝|連敗|數據|數值|統計|最愛|收藏|商店|任務|契約|登入|金鑰|下載|安裝|"
+        "重新|檢查|再試|稍後|無法|可能|顯示|瀏覽|頁面|網站|資料|來源|推估|自己|需要|開始|結束|選擇|設定|比較|自動|開機|生命|"
+        "本站"
     ),
 }
 #: Between the items of a list: a break after one is good in a phrase that must break anyway.
 LIST_DOTS = "・／"
+#: Marks written twice, which stay together.
+DASHES = "—―─…‥"
 OPENING = set("（「『【〈《［([{")
 CLOSING = set("、。，．；：！？）」』】〉》］)]}・…ーゃゅょっぁぃぅぇぉャュョッァィゥェォ々")
+TRAILING = re.compile(r"[，。、；：！？）」』\s\u2060]+$")
 #: Chinese characters that go with the words after them, when the model leaves one alone (each, every, this, and...).
 LEADS = set("各每這那第與和及並把被從在對很再又不沒只也就都哪該某最更多幾兩未還已並可")
 CJK = "\u3041-\u30ff\u3400-\u4dbf\u4e00-\u9fff"
@@ -101,13 +127,15 @@ HELD_SPACE = re.compile(rf"(?<=[A-Za-z0-9.)\]]) (?=[{CJK}])|(?<=[{CJK}]) (?=[0-9
 #: A number with its counter or unit, and the word that belongs to it (6か月, 7億1000万人, 2月15日, 第28回, 3時間後).
 NUMBER = re.compile(
     r"第?(?:[0-9０-９][0-9０-９.,．，]*[兆億万萬年月])*[0-9０-９][0-9０-９.,．，]*[ \u00a0]?[十百千万億兆萬]*[ \u00a0]?"
-    r"(?:[かカヶヵケ箇個][月国所年]?|ウォン|ドル|ユーロ|ポンド|円|元|人民元|ルピー|パーセント|ポイント|"
+    r"(?:[かカヶヵケ箇個][月国所年]?|ウォン|米?ドル|ユーロ|ポンド|円|元|人民元|ルピー|パーセント|ポイント|"
+    r"[美韓日歐港台]元|日圓|英鎊|港幣|盧布|盧比|"
     r"キロ|メートル|トン|ミリ|セント|ページ|サイト|ミッション|バイト|"
     r"[年月週日時分秒][間]?|[小][時]|分鐘|名|人|件|回|次|本|台|臺|社|家|歳|歲|位|度|点|點|章|問|題|枚|頭|匹|隻|機|艘|段階|戸|戶|棟|校|票|句|"
     r"文|行|語|種|類|種類|段|[号號][機机]?|番|割|倍|つ|처|明|處|座|架|輛|両|塊|項|篇|則|部|條|步|歩|级|級|代)?"
-    r"(?:間|目|後|前|内|內|末|初め|度|上旬|中旬|下旬|以上|以下|以内|以內|未満|未滿|ぶり|ごと|分|來|来|連勝|連敗|連覇)?"
-    # Chinese numerals with their measure word (同一個, 一張, 數十張)
-    r"|[一二三四五六七八九十兩幾數每][十百千]?[個件張次位名天年場局回條種項頁行句字隊輪顆把套處倍成]"
+    r"(?:間|目(?![標的指次])|後|前|内|內|末|初め|度|上旬|中旬|下旬|以上|以下|以内|以內|未満|未滿|ぶり|ごと|分|來|来|連勝|連敗|連覇)?"
+    # Chinese numerals with their measure word (同一個, 一張, 數十張, 近幾個月, 數十萬韓元)
+    r"|[幾數][十百千萬億]+[多餘]?(?:[美韓日歐港台]?元|[人名家輛棟台])?"
+    r"|[一二三四五六七八九十兩幾數每][十百千]?(?:個月|[個件張次位名天週年場局回條種項頁行句字隊輪顆把套處倍成])"
 )
 #: What never starts a line in Japanese: small kana, the long mark, closing marks (NewsBridge: machine translations
 #: put Latin brackets and dots around Japanese words, where the model cuts).
@@ -115,19 +143,39 @@ NEVER_FIRST = set(
     "ァィゥェォッャュョヮヵヶぁぃぅぇぉっゃゅょゎーゝゞヽヾ々」』】）〕］〉》、。，．・：；！？…‥%％)]}!?,.:;"
 )
 #: A katakana word up to this long is never cut (「サ|ポーターズ」); a longer one may be, where the model says so.
-KATAKANA_WORD = 11
+KATAKANA_WORD = 13
 KATAKANA = re.compile("[ァ-ヺー]+")
+#: A Korean name in katakana, whose first part is too short to end a line (「イ・スンミョン」「パク・ソンスン」).
+KOREAN_NAME = re.compile("(?<![ァ-ヺー・])[ァ-ヺー]{1,3}・[ァ-ヺー]{2,6}(?![ァ-ヺー・])")
 #: Words that long katakana names are made of: a place to break before them.
 KATAKANA_ENDS = re.compile(
-    "アプリ|インターフェース|エージェント|カンパニー|キャンペーン|グループ|コンテンツ|サービス|システム|スタジオ|"
-    "セキュリティ|センター|ソフトウェア|ドラマ|ネットワーク|フレームワーク|プラットフォーム|ブランド|プロジェクト|"
-    "マーケット|メーカー|ライブラリ|ランキング"
+    "アカウント|アカデミー|アプリ|アワード|イベント|インターフェース|インテリジェン[スト]|インフラストラクチャ|インフラ|エージェント|"
+    "エコシステム|エディション|エンジニアリング|エンターテインメント|オペレーション|カンパニー|キャピタル|キャンペーン|"
+    "クラウド|クリエイター|グループ|コミュニケーション|コミュニティ|コレクション|コンテンツ|コンピューティング|サービス|サプライヤー|"
+    "システム|スクリーン|スコア|スタジオ|セキュリティ|セミコンダクター|センター|ソフトウェア|ソリューション|テクノロジー|"
+    "トランスフォーメーション|ドラマ|ネットワーク|バスケット|パートナー|ファクトリー|ファンド|フェスティバル|"
+    "フレームワーク|プラットフォーム|ブランド|プロジェクト|プロバイダー|プロファイル|ホールディングス|ボード|マーケット|"
+    "マネジメント|メーカー|メンバーシップ|モビリティ|ライブラリ|ランキング|リーグ|レベル"
 )
 #: What never ends a line: a small っ, opening marks.
 NEVER_LAST = set("っッ「『【（〔［〈《([{")
+#: Chinese particles, which belong to the word before them (「叢集的」「定義了」).
+PARTICLES = re.compile("的(?!確)|了(?!解|不起)|[嗎呢吧們]")
+#: Chinese characters that never end a line before another: not, each, this, most, more, very, a few.
+LEADING = re.compile("[不未每各該此這那哪第最更很幾](?=[\u4e00-\u9fff])")
+#: A long name in kanji alone, which may be cut at the model's less sure places (「中国全国人民代表大会|常務委員会」).
+LONG_NAME = re.compile("[\u3400-\u4dbf\u4e00-\u9fff々]{7,}")
+#: Where a part of such a name ends (「多目的無人機|複合飛行試験」), not inside 院長, 会議, 機関 and the like.
+NAME_ENDS = re.compile("(?<=[会院部省庁局署館社店県市区者的性化用品機器法案権])(?![長議員社場談計合品隊門関能構数])")
+#: A short name or remark in brackets, which stays whole (「《Match法案》|通過」「|（綜合第二報）」).
+BRACKETED = re.compile(
+    "《[^《》 \u3000]{1,8}》|『[^『』 \u3000]{1,6}』|「[^「」 \u3000]{1,6}」|（[^（） \u3000]{1,6}）"
+)
+#: A range written with a wave dash (「web-21〜23」): a word joiner on each side keeps it on one line.
+RANGE = re.compile("(?<=[〜～])(?=[0-9])|(?<=[0-9A-Za-z])(?=[〜～])")
 #: Little words that are never cut in two (「ニュースな|ど」「：な|ぜ」).
 LITTLE_WORDS = re.compile(
-    "など|まで|から|より|ます|です|した|して|ない|こと|もの|ため|ここ|それ|その|この|なぜ|どこ|どう|どの|だれ|まだ|もう"
+    "など|まで|から|より|ます|です|でき|した|して|ない|こと|もの|ため|ここ|それ|その|この|なぜ|どこ|どう|どの|だれ|まだ|もう"
 )
 #: Korean text, and the marks its headlines join words with (「화롄·타이둥 휴교·휴업」「접근…화롄」): a place to break.
 HANGUL = re.compile("[\uac00-\ud7a3]")
@@ -141,8 +189,7 @@ def mark(text: str, lang: str) -> str:
     ``lang``: the page's language, which says what text in kanji alone is."""
     if len(text) <= SHORT:
         return html.escape(text)
-    if ASIAN.search(text):
-        text = AFTER_BRACKET.sub("\u2060", HELD_SPACE.sub("\u00a0", LATIN_WORDS.sub(_one_line, text)))
+    text = _hold(text)
     marked = _marked(text, _language(text, lang))
     return KOREAN_JOINS.sub(r"\1<wbr>", marked) if HANGUL.search(text) else marked
 
@@ -151,6 +198,14 @@ def chunks(text: str, lang: str) -> list[str]:
     """``text`` cut where ``mark`` puts ``<wbr>`` (one piece when it has no such place), for a script that puts the
     text on the page itself (NR.phrased in i18n.js)."""
     return [html.unescape(piece) for piece in mark(text, lang).split("<wbr>")]
+
+
+def _hold(text: str) -> str:
+    """``text`` with the spaces and places where no line breaks: 「Riot ID を」「資格 60 試験」「21〜23」."""
+    if not ASIAN.search(text):
+        return text
+    text = HELD_SPACE.sub("\u00a0", LATIN_WORDS.sub(_one_line, text))
+    return RANGE.sub("\u2060", AFTER_BRACKET.sub("\u2060", text))
 
 
 def _one_line(words: re.Match) -> str:
@@ -168,14 +223,18 @@ def _language(text: str, lang: str) -> str:
     return ""
 
 
-@lru_cache(maxsize=2048)
+@lru_cache(maxsize=4096)
 def _marked(text: str, lang: str) -> str:
     if not lang:
         return html.escape(text)
     found = _cuts(text, _model(lang))
-    whole = {i for rule in (NUMBER, WORDS[lang]) for word in rule.finditer(text) for i in range(*_inside(word))}
-    counted = {number.end() for number in NUMBER.finditer(text) if not number.group()[-1].isdigit()}
-    whole |= _never_cut(text) if lang == "ja" else set()
+    rules = NUMBER, WORDS[lang], BRACKETED
+    whole = {i for rule in rules for word in rule.finditer(text) for i in range(*_inside(word))}
+    counted = {number.end() for number in NUMBER.finditer(text) if not re.search(r"[\d\s]$", number.group())}
+    if lang == "ja":
+        whole |= _never_cut(text)
+    else:
+        whole |= {word.start() for word in PARTICLES.finditer(text)} | {word.end() for word in LEADING.finditer(text)}
     scores = {i: score for i, score in found.items() if i not in whole and _may_break(text, i, lang)}
     cuts = {i: score for i, score in scores.items() if score > THRESHOLD[lang]}
     scores |= {
@@ -189,11 +248,24 @@ def _marked(text: str, lang: str) -> str:
         i for i, score in found.items() if score > THRESHOLD[lang] and text[i] == "\u00a0" and text[i + 1].isdigit()
     }
     edges = sorted({0, len(text), *cuts, *open_spaces, *(i for i, char in enumerate(text) if char in " \u3000")})
-    if lang == "ja":  # a long name in kanji alone, only there (「中国全国人民代表大会|常務委員会」)
-        rest = {i: score for i, score in found.items() if i not in whole and _kanji(text[i - 1]) and _kanji(text[i])}
+    if lang == "ja":  # never 「使用|率」
+        rest = {
+            i: _in_name(text, i - name.start(), i, found[i])
+            for name in LONG_NAME.finditer(text)
+            for i in range(*_inside(name))
+            if i not in whole
+        }
     else:  # below that the Chinese model cuts words (「攻|打」「雨|林」)
-        rest, scores = scores, {i: score for i, score in scores.items() if score > LESS_SURE}
-    places = {*cuts, *_split_long(text, edges, scores, rest)}
+        rest = scores
+        scores = {i: LESS_SURE if _seam(text, i) and score < LESS_SURE else score for i, score in scores.items()}
+        scores = {i: score for i, score in scores.items() if score >= LESS_SURE}
+    places = sorted({*cuts, *_split_long(text, edges, scores, rest)})
+    # A sentence does not end on a line of one or two characters (「…と|なる。」), unless what it joins is long
+    if places and len(text) >= 12 and len(TRAILING.sub("", text[places[-1] :])) <= 2:
+        before = max(edge for edge in {0, *edges, *places[:-1]} if edge < places[-1])
+        if len(text) - before <= LONG + 2:
+            places.pop()
+    open_spaces |= _too_long(text, sorted({*edges, *places}))
     out = []
     for i, char in enumerate(text):
         if i in open_spaces:
@@ -205,6 +277,20 @@ def _marked(text: str, lang: str) -> str:
     return "".join(out)
 
 
+def _too_long(text: str, edges: list[int]) -> set[int]:
+    """The held space to open in a phrase longer than a card is wide, the one nearest to its middle: the skin
+    「タスクフォース 809 バディー」 ran out of its card on both sides."""
+    spaces = set()
+    for a, b in pairwise(edges):
+        # not the one inside a name in Latin letters (「Riot ID」), which take about half the room of a kana
+        held = [
+            i for i in range(a + 2, b - 2) if text[i] == "\u00a0" and not (_latin(text[i - 1]) and _latin(text[i + 1]))
+        ]
+        if held and sum(0.55 if char.isascii() else 1 for char in text[a:b].strip()) > LAST_RESORT:
+            spaces.add(min(held, key=lambda i: abs(i - (a + b) / 2)))
+    return spaces
+
+
 def _never_cut(text: str) -> set[int]:
     """The places in Japanese ``text`` where a line never breaks: inside a katakana word, before a mark or small kana
     that never starts a line, after a small っ or an opening mark, between a number and its unit (「50|回」), and inside 「か月」."""
@@ -212,17 +298,31 @@ def _never_cut(text: str) -> set[int]:
     for word in KATAKANA.finditer(text):
         if len(word.group()) <= KATAKANA_WORD:
             held.update(range(word.start() + 1, word.end()))
-        else:  # オープンソース|ライブラリ: before a word it ends with, else never a few characters alone
-            ends = {word.start() + part.start() for part in KATAKANA_ENDS.finditer(word.group())}
-            held.update({*range(word.start() + 1, word.start() + 5), *range(word.end() - 4, word.end())} - ends)
+        else:  # オープンソース|ライブラリ: before and after a known word, else never a few characters alone
+            parts = [
+                (word.start() + a, word.start() + b) for a, b in map(re.Match.span, KATAKANA_ENDS.finditer(word[0]))
+            ]
+            held.update(range(word.start() + 1, word.start() + 5), range(word.end() - 4, word.end()))
+            held.update(*(range(a + 1, b) for a, b in parts))
+            held -= {a for a, _ in parts} | {b for _, b in parts if word.end() - b > 2}
+    for word in KOREAN_NAME.finditer(text):
+        held.update(range(*_inside(word)))
     for word in LITTLE_WORDS.finditer(text):
         held.add(word.start() + 1)
     for i in range(1, len(text)):
         before, after = text[i - 1], text[i]
         month = before in "かカヵケヶ" and after in "月所国年" and text[i - 2 : i - 1].isdigit()
-        if after in NEVER_FIRST or before in NEVER_LAST or (before.isdigit() and not after.isspace()) or month:
+        until = before in "〜～" and after.isdigit()  # 21〜23
+        if after in NEVER_FIRST or before in NEVER_LAST or (before.isdigit() and not after.isspace()) or month or until:
             held.add(i)
     return held
+
+
+def _in_name(text: str, at: int, i: int, score: float) -> float:
+    """How good a place is ``at`` characters into a long name in kanji: the model does not know these names (only a
+    high score says something), whose words are mostly of two characters and end in 会, 院, 品 or the like
+    (「多目的無人機|複合飛行試験」「世界代表者大会|輸出商談会」「必需品|法定安全在庫」)."""
+    return (score if score > -300 else -900) + 300 * (at % 2 == 0) + 400 * bool(NAME_ENDS.match(text, i))
 
 
 def _inside(word: re.Match) -> tuple[int, int]:
@@ -238,7 +338,20 @@ def _may_break(text: str, i: int, lang: str) -> bool:
         return False
     if before in OPENING or after in CLOSING:  # never 「（ / 「表示」」
         return False
+    if before == after and before in DASHES:  # 「7選―― / そして」, not 「7選― / ―そして」
+        return False
     return not (lang == "ja" and _kanji(before) and _kanji(after))
+
+
+def _seam(text: str, i: int) -> bool:
+    """Whether the text changes its kind at ``i``: at a bracket, after 「…」, or between Chinese and a name in Latin
+    letters (「取代|TGV」「1萬300日圓|（約」), a place that is good in a phrase that must break somewhere."""
+    before, after = text[i - 1], text[i]
+    if after in OPENING or before in "）」』】》…":
+        return True
+    if _kanji(before):
+        return bool(LATIN_NAME.match(text, i))
+    return _kanji(after) and bool(LATIN_NAME.fullmatch(text[max(0, i - 3) : i]))
 
 
 def _split_long(text: str, edges: list[int], scores: dict[int, float], rest: dict[int, float]) -> list[int]:
@@ -246,7 +359,7 @@ def _split_long(text: str, edges: list[int], scores: dict[int, float], rest: dic
     until each piece is short enough or no place is left. Never leaves fewer than two characters. ``rest``: worse
     places, for a phrase longer than ``LAST_RESORT`` that has no other."""
     found = []
-    todo = list(zip(edges, edges[1:]))
+    todo = list(pairwise(edges))
     while todo:
         a, b = todo.pop()
         size = len(text[a:b].strip(CLAUSE_ENDS + " \u00a0\u2060\u3000（「『("))
@@ -306,8 +419,8 @@ def _join_singles(text: str, cuts: dict[int, float]) -> None:
     one after it at the start, after punctuation, when it leads the words after it (``LEADS``: 「各特務」「並列」) or
     is the same character again (「看看」)."""
     while True:
-        edges = [0, *cuts, len(text)]
-        for a, b in reversed(list(zip(edges, edges[1:]))):  # from the end: 「與|各|特務」 -> 「與各特務」
+        edges = [0, *sorted(cuts), len(text)]
+        for a, b in reversed(list(pairwise(edges))):  # from the end: 「與|各|特務」 -> 「與各特務」
             chunk = text[a:b].strip().rstrip(CLAUSE_ENDS)
             if len(chunk) > 1 or (a not in cuts and b not in cuts):
                 continue
@@ -333,7 +446,8 @@ def _held(char: str) -> bool:
 
 
 def _latin(char: str) -> bool:
-    return char.isascii() and (char.isalnum() or char in "#-_./:'")
+    """A letter (with an accent too: 「Noël」), a digit or a mark inside names and addresses."""
+    return (char.isalnum() and char < "\u0250") or char in "#-_./:'"
 
 
 @cache

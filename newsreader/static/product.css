@@ -415,6 +415,12 @@ main {
   padding-top: clamp(2rem, 1rem + 3vw, 3.5rem) !important;
   padding-bottom: var(--space) !important;
 }
+/* at least as wide as what the columns between hairlines reach out (.columns, 1.15rem) */
+@media (min-width: 40rem) {
+  :root {
+    --gutter: 1.25rem;
+  }
+}
 @media (min-width: 48rem) {
   :root {
     --gutter: 1.5rem;
@@ -440,6 +446,7 @@ main {
   align-items: center;
   gap: 0 2rem;
   height: var(--mast);
+  container: masthead / inline-size; /* its width at every text size (/settings zooms the page), unlike vw and @media */
 }
 .brand-link {
   display: flex;
@@ -459,13 +466,23 @@ main {
     sans-serif;
   letter-spacing: -0.045em;
 }
+.topbar .wordmark {
+  font-size: clamp(1.75rem, 1.1rem + 2.7cqi, 3.35rem);
+}
 .wordmark b {
   color: var(--accent);
   font-weight: inherit;
 }
+/* As many cities as there is room for beside the name and the tools: the others are on a second line, out of sight */
 .clocks {
   display: flex;
-  gap: 1.6rem;
+  flex: 0 1000 auto; /* they give way before the tools do */
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 1rem 1.6rem;
+  min-width: 0;
+  height: 2.6rem;
+  overflow: hidden;
   margin: 0;
   padding: 0;
   list-style: none;
@@ -473,6 +490,12 @@ main {
   line-height: 1.35;
   color: var(--soft);
   white-space: nowrap;
+}
+/* the first line is never empty: where not even one city fits, all of them are on the second */
+.clocks::before {
+  content: "";
+  height: 2.6rem;
+  margin-right: -1.6rem;
 }
 .clocks time {
   display: block;
@@ -482,6 +505,7 @@ main {
 }
 .tools {
   display: flex;
+  flex: none;
   align-items: center;
   gap: 0 0.25rem;
 }
@@ -557,6 +581,9 @@ main {
   min-height: 2.1rem;
   padding: 0 0.7rem;
   font-size: 0.88rem;
+}
+.searchbar input:placeholder-shown {
+  text-overflow: ellipsis;
 }
 .topbar .searchbar button {
   min-height: 2.1rem;
@@ -757,7 +784,10 @@ main {
 }
 @media (max-width: 860px) {
   .clocks {
-    gap: 1rem;
+    column-gap: 1rem;
+  }
+  .clocks::before {
+    margin-right: -1rem;
   }
   .clocks time {
     font-size: 1rem;
@@ -769,7 +799,6 @@ main {
   }
   .topbar .brand {
     gap: 0;
-    container: masthead / inline-size;
   }
   /* as large as the icons beside it leave room for, at every text size (/settings) */
   .topbar .wordmark {
@@ -781,6 +810,7 @@ main {
   }
   /* the owner's: 設定 is in the tab bar, and the state of the collection gives way to the name */
   .tools {
+    flex: 0 1 auto;
     min-width: 0;
   }
   .tools .settings-nav {
@@ -790,6 +820,7 @@ main {
     display: block !important;
     min-width: 0;
     overflow: hidden;
+    line-height: 2.75rem;
     text-overflow: ellipsis;
   }
   .portal-link {
@@ -817,6 +848,25 @@ main {
   }
 }
 
+/* the owner's tools on a tablet: 設定 is at the foot of every page too */
+@container masthead (max-width: 47rem) {
+  .tools .settings-nav {
+    display: none;
+  }
+}
+@container masthead (max-width: 40rem) {
+  .tools {
+    flex: 0 1 auto;
+    min-width: 0;
+  }
+  .status-badge {
+    display: block !important;
+    min-width: 0;
+    overflow: hidden;
+    line-height: 2.75rem;
+    text-overflow: ellipsis;
+  }
+}
 /* the largest text on a narrow phone: the icons stand closer, and the state of the collection is on its own page */
 @container masthead (max-width: 24rem) {
   .status-badge:not(.tone-bad) {
@@ -1500,7 +1550,8 @@ main.front-page > .list:first-child {
   .axis-line {
     display: block;
   }
-  .axis-list {
+  /* the same as a list for screen readers; it shows itself to a visitor who comes to its links with the Tab key */
+  .axis-list:not(:focus-within) {
     position: absolute;
     width: 1px;
     height: 1px;

@@ -9,6 +9,7 @@ from __future__ import annotations
 import json
 import re
 from datetime import UTC, datetime, timedelta
+from itertools import pairwise
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -163,16 +164,31 @@ def only_here(texts: list[str], most: int = 2) -> list[list[str]]:
 
 
 def marked(text: str, pieces: list[str]):
-    """``text`` as markup with ``pieces`` in <mark>, cut between phrases like any headline (wbr)."""
+    """``text`` as markup with ``pieces`` in <mark>, its lines breaking where those of the headline without them do
+    (cut on its own, a piece says nothing of the words beside it: 「致死性ド / ローン攻撃を」)."""
     from markupsafe import Markup, escape
 
+    from newsreader.phrases import chunks
     from newsreader.web import wbr
 
     if not pieces:
         return wbr(text)
-    out = Markup("")
-    for part in re.split("(" + "|".join(re.escape(piece) for piece in pieces) + ")", text):
-        out += Markup("<mark>%s</mark>") % escape(part) if part in pieces else Markup(wbr(part))
+    whole, edges = "", set()
+    for chunk in chunks(text, i18n.current()):
+        edges.add(len(whole))
+        whole += chunk
+    # the phrase rules hold spaces and places with characters of their own (U+00A0, U+2060)
+    held = ["\u2060?".join("[ \u00a0]" if char.isspace() else re.escape(char) for char in piece) for piece in pieces]
+    out, last = Markup(""), 0
+    for found in [*re.finditer("|".join(held), whole), None]:
+        start, end = found.span() if found else (len(whole), len(whole))
+        for a, b, tag in ((last, start, "%s"), (start, end, "<mark>%s</mark>")):
+            if a == b:
+                continue
+            places = [a, *sorted(edge for edge in edges if a < edge < b), b]
+            words = Markup("<wbr>").join(escape(whole[i:j]) for i, j in pairwise(places))
+            out += Markup("<wbr>" if a and a in edges else "") + Markup(tag) % words
+        last = end
     return out
 
 
