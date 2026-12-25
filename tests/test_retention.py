@@ -150,7 +150,20 @@ class VariantTests(unittest.TestCase):
         self.assertEqual(small.stat().st_mtime_ns, mtime, "made only once")
         self.assertEqual(image_service.find_cached(self.tmp, "p"), original, "the cache lookup ignores variants")
 
-    def test_unknown_size_gif_and_broken_files_fall_back_to_the_original(self):
+    def test_a_moving_picture_stands_still_in_the_lists(self):
+        from PIL import Image
+
+        frames = [Image.effect_noise((480, 270), 60).convert("P") for _ in range(4)]
+        original = self.tmp / "moving.gif"
+        frames[0].save(original, save_all=True, append_images=frames[1:], duration=100, loop=0)
+        still = image_service.variant(original, "s")
+        self.assertEqual(still.suffix, ".webp")
+        self.assertLess(still.stat().st_size, original.stat().st_size / 4)
+        with Image.open(still) as image:
+            self.assertFalse(getattr(image, "is_animated", False))
+        self.assertEqual(image_service.variant(original, "m"), original, "and moves in its article")
+
+    def test_unknown_size_and_broken_files_fall_back_to_the_original(self):
         original = self.picture(100, 80)
         self.assertEqual(image_service.variant(original, ""), original)
         gif = self.tmp / "a.gif"

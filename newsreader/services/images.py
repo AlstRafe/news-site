@@ -183,10 +183,10 @@ def variant_path(original: Path, size: str) -> Path:
 
 
 def variant(original: Path, size: str) -> Path:
-    """``original`` を幅 VARIANT_WIDTHS[size] 以下に縮めた WebP。小さくならないとき・Pillow が無いとき・
-    GIF（動くことがある）は元のファイルを返す。"""
+    """``original`` を幅 VARIANT_WIDTHS[size] 以下に縮めた WebP。小さくならないとき・Pillow が無いときは元のファイルを
+    返す。動くことがある GIF は、記事では元のまま、一覧では最初の 1 コマ（一面の 1 枚が 1 MB あった。2026-12-25）。"""
     width = VARIANT_WIDTHS.get(size)
-    if width is None or original.suffix.lower() == ".gif":
+    if width is None or (size != "s" and original.suffix.lower() == ".gif"):
         return original
     target = variant_path(original, size)
     try:
