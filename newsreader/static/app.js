@@ -76,9 +76,9 @@
 
   // 1d. The reader's own time zone, for the times on the pages (web/zones.py): the server knows it from the next page on.
   const zoneHere = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (zoneHere && !document.cookie.split("; ").includes(`tz=${zoneHere}`)) {
+  if (zoneHere && !document.cookie.split("; ").includes(`newsbridge-zone=${zoneHere}`)) {
     const secure = location.protocol === "https:" ? "; secure" : "";
-    document.cookie = `tz=${zoneHere}; path=/; max-age=31536000; samesite=lax${secure}`;
+    document.cookie = `newsbridge-zone=${zoneHere}; path=${base}/; max-age=31536000; samesite=lax${secure}`;
   }
 
   // 1e. The masthead's clocks: the time in the outlets' cities, kept going (the server wrote the time it was made at).
@@ -836,7 +836,8 @@
   // 4. Prefetch fallback for browsers without Speculation Rules (e.g. Safari on iPhone):
   //    warm the HTTP cache for an article / comparison page when a pointer rests on its link
   //    or a finger touches it. Those pages are "Cache-Control: private, max-age=60", so the
-  //    navigation that follows is served from that cache.
+  //    navigation that follows is served from that cache. It asks as a navigation does: the site
+  //    list's server adds its parts (the search, the text size) to pages, not to what scripts read.
   if (window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules")) return;
   const warmed = new Set();
   const linkOf = (target) => (target && target.closest ? target.closest("a[href]") : null);
@@ -849,7 +850,8 @@
     !warmed.has(a.href);
   const warm = (a) => {
     warmed.add(a.href);
-    fetch(a.href, { credentials: "same-origin" }).catch(() => warmed.delete(a.href));
+    const asked = { credentials: "same-origin", headers: { Accept: "text/html,application/xhtml+xml" } };
+    fetch(a.href, asked).catch(() => warmed.delete(a.href));
   };
   let timer = 0;
   document.addEventListener(

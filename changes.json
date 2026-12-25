@@ -3,6 +3,33 @@
     {
       "day": "2026-12-25",
       "kind": "fix",
+      "pr": [49],
+      "ja": "「後で読む」で保存した記事が、電波のない所で写真なしで開いたり、サイトが更新されたあとに端末から消えたりしていたのを直しました。",
+      "ko": "‘나중에 읽기’로 저장한 기사가 연결되지 않은 곳에서 사진 없이 열리거나, 사이트가 업데이트된 뒤 기기에서 사라지던 문제를 고쳤습니다.",
+      "en-GB": "Articles saved with “Read later” opened without their pictures when you had no connection, and could vanish from your device after an update of the site. Both are fixed.",
+      "zh-TW": "修正用「稍後閱讀」儲存的文章，在沒有連線時開啟會沒有照片，以及網站更新後可能從裝置上消失的問題。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [49],
+      "ja": "iPhone と Firefox で、開いた記事に虫眼鏡（全サイト検索）が出ず、選んだ文字の大きさにもならないことがあったのを直しました。",
+      "ko": "iPhone과 Firefox에서 기사를 열면 돋보기(전체 사이트 검색)가 나오지 않거나, 고른 글자 크기로 표시되지 않는 경우가 있던 문제를 고쳤습니다.",
+      "en-GB": "On an iPhone and in Firefox, an article could open without the magnifying glass (the search across all sites) and without the text size you had chosen. That is fixed.",
+      "zh-TW": "修正在 iPhone 與 Firefox 開啟文章時，有時沒有放大鏡（跨網站搜尋），也沒有套用所選文字大小的問題。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "better",
+      "pr": [49],
+      "ja": "PC とタブレットの一面で、いちばん大きいニュースの各社の見出しを 2 列に並べ、読みやすくしました。「ほかに各社が報じているニュース」の左端のずれも直しました。",
+      "ko": "PC와 태블릿의 1면에서 가장 큰 뉴스의 매체별 제목을 2열로 배치해 읽기 쉽게 했습니다. ‘그 밖에 여러 매체가 보도한 뉴스’의 왼쪽 끝이 어긋나던 것도 고쳤습니다.",
+      "en-GB": "On the front page on computers and tablets, the outlets’ headlines for the biggest story now stand in two columns and are easier to read. The left edge of “Also covered by several outlets” is straight again.",
+      "zh-TW": "在電腦與平板的頭版上，最大新聞的各媒體標題改為兩欄排列，更容易閱讀。「其他多家媒體報導的新聞」左側沒有對齊的問題也已修正。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
       "pr": [48],
       "ja": "スマホで話題や媒体を選ぶと、選んだものが画面の外に隠れて、どれを見ているのか分からないことがありました。ページを開いたときに、見える位置まで寄せるようにしました。",
       "ko": "스마트폰에서 주제나 매체를 고르면, 고른 항목이 화면 밖에 가려져 무엇을 보고 있는지 알 수 없는 경우가 있었습니다. 이제 페이지를 열 때 고른 항목을 보이는 위치로 옮깁니다.",

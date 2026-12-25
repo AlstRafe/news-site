@@ -1,7 +1,7 @@
 """The time zone a page's times are in: the reader's own.
 
 The server's clock is no guide (the public server runs in UTC, and showed Japan nine hours too early), so every time and
-every 今日 / 昨日 of a page is said in the zone of the ``tz`` cookie, which app.js writes from the browser. A device that
+every 今日 / 昨日 of a page is said in the zone of the cookie which app.js writes from the browser. A device that
 has not sent one yet (its first page, a crawler, the site list asking for its preview) gets the zone of the page's
 language. The foot of every page names the zone.
 """
@@ -17,7 +17,8 @@ from flask import g, has_request_context, request
 
 from newsreader import i18n
 
-COOKIE = "tz"
+#: Not "tz": VAL Tracker, at the same address, keeps its own there (minutes from UTC), and each site undid the other's.
+COOKIE = "newsbridge-zone"
 OF_LANGUAGE = {"ja": "Asia/Tokyo", "ko": "Asia/Seoul", "zh-TW": "Asia/Taipei", "en-GB": "Europe/London"}
 #: The cities of the masthead's clocks (where the outlets are, and the reader's own).
 CITIES = (

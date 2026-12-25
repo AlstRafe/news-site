@@ -1431,6 +1431,9 @@ main.front-page > .list:first-child {
   padding-top: 1.25rem;
   border-top: 1px solid var(--line);
 }
+.lead-story {
+  container: lead / inline-size;
+}
 .lead-story h2 {
   margin: 0;
   font-size: clamp(1.85rem, 1.1rem + 2.6vw, 3rem);
@@ -1789,23 +1792,22 @@ mark {
   .row.n3 {
     grid-template-columns: repeat(3, minmax(0, 1fr));
   }
-  .versions > *,
-  .row > *,
-  .columns > * {
-    padding-inline: 1.15rem;
-    border-left: 1px solid var(--line);
-  }
-  .versions > :first-child,
-  .row > :first-child {
-    padding-left: 0;
-    border-left: 0;
-  }
+  /* a hairline at the left of every column; that of the first one, in each line of them, falls outside and is cut off */
+  .versions,
+  .row,
   .columns {
     margin-inline: -1.15rem;
     overflow: clip;
   }
+  .versions > *,
+  .row > *,
   .columns > * {
     margin-left: -1px;
+    padding-inline: 1.15rem;
+    border-left: 1px solid var(--line);
+  }
+  :is(.versions, .row) > :focus-visible {
+    outline-offset: -2px;
   }
   .lead-top.with-photo {
     display: grid;
@@ -1831,7 +1833,12 @@ mark {
   .front:not(.no-lead) > .abroad .sum {
     display: none;
   }
-  .row.n4,
+  .row.n4 {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+/* four side by side only where a headline keeps eleven characters to a line */
+@container lead (min-width: 60rem) {
   .versions.n4 {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }

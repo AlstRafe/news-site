@@ -24,9 +24,9 @@ class ZoneTests(WebTestCase):
         self.address = f"/a/{items[0]['id']}"
 
     def page(self, address: str, lang: str = "ja", zone: str | None = None) -> str:
-        self.client.delete_cookie("tz")
+        self.client.delete_cookie(zones.COOKIE)
         if zone is not None:
-            self.client.set_cookie("tz", zone)
+            self.client.set_cookie(zones.COOKIE, zone)
         self.client.set_cookie("lang", lang)
         response = self.client.get(address, headers=H)
         self.assertEqual(response.status_code, 200)
