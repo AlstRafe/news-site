@@ -172,7 +172,8 @@ def news_now(news_app, lang: str = i18n.DEFAULT) -> dict:
 
 def find(news_app, words: str, lang: str = i18n.DEFAULT) -> list[tuple[str, str, str]]:
     """What the host's search shows from here as (title, path under the site, note): pages of that name, then the
-    newest articles with all the words, their headline in the visitor's language where it is at hand."""
+    newest articles with all the words, their headline in the visitor's language where it is at hand. Those with the
+    words in their headline come first: the others have them somewhere in the text."""
     from flask import g
 
     from newsreader.library import index
@@ -185,10 +186,10 @@ def find(news_app, words: str, lang: str = i18n.DEFAULT) -> list[tuple[str, str,
     with news_app.test_request_context("/"):
         g.lang = lang if lang in i18n.LANGS else i18n.DEFAULT
         names = [(i18n.text(name), path, "") for name, path in PAGES]
-        found = index.list_articles(news_app.config["LIBRARY_DB"], query=words, per_page=FOUND)
+        found = index.list_articles(news_app.config["LIBRARY_DB"], query=words, per_page=FOUND * 4)
         rows = [] if found["loose"] else found["items"]  # near matches are for the site's own search
         said = translation.cached_titles([row["title"] for row in rows], i18n.TARGETS.get(g.lang, "ja"))
         note = lambda row: " · ".join(filter(None, (row.get("source"), localtime_short_filter(row["published"]))))
-        return [page for page in names if all(part in page[0].casefold() for part in asked)] + [
-            (kept or row["title"], f"/a/{row['id']}", note(row)) for row, kept in zip(rows, said)
-        ]
+        articles = [(kept or row["title"], f"/a/{row['id']}", note(row)) for row, kept in zip(rows, said)]
+        articles.sort(key=lambda article: sum(part not in article[0].casefold() for part in asked))
+        return [page for page in names if all(part in page[0].casefold() for part in asked)] + articles[:FOUND]

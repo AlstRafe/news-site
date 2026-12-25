@@ -1606,8 +1606,8 @@ html {
 .selection-result {
   position: fixed;
   z-index: 21;
-  width: min(420px, calc(100vw - 24px));
-  max-height: min(60vh, 560px);
+  width: min(420px, calc(100% - 24px));
+  max-height: min(60%, 560px);
   overflow: auto;
   overscroll-behavior: contain;
   background: var(--bg-ffffff);
@@ -1695,11 +1695,15 @@ html {
 }
 .tr-foot {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 4px;
+  gap: 4px 16px;
   margin-top: 8px;
   padding-top: 6px;
   border-top: 1px solid var(--line-eeeeee);
+}
+.tr-foot .text-button {
+  white-space: nowrap;
 }
 .text-button {
   width: auto !important;
@@ -1725,13 +1729,15 @@ html {
   top: 84px !important;
   right: 16px;
   left: auto !important;
-  width: min(360px, 30vw);
-  max-height: calc(100vh - 100px);
+  width: min(360px, 30%);
+  max-height: calc(100% - 100px);
 }
 @media (min-width: 651px) {
+  /* the card's width, its place from the edge and a gap */
   body.tr-docked main.wrap {
-    padding-right: min(380px, 32vw);
-    max-width: calc(960px + min(380px, 32vw));
+    --dock: calc(min(360px, 30%) + 28px);
+    padding-right: var(--dock);
+    max-width: calc(960px + var(--dock));
   }
 }
 @media (max-width: 650px) {
@@ -1742,7 +1748,7 @@ html {
     top: auto !important;
     bottom: 0;
     width: auto;
-    max-height: 46vh;
+    max-height: 46%;
     border-radius: 16px 16px 0 0;
     border-width: 1px 0 0;
     padding: 4px 16px calc(10px + env(safe-area-inset-bottom));
@@ -1778,7 +1784,7 @@ html {
     font-size: 13px;
   }
   body.tr-sheet-open main {
-    padding-bottom: 50vh !important;
+    padding-bottom: calc(50vh / var(--view-zoom, 1)) !important;
   }
 }
 .facts dd.path {

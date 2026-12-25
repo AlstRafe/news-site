@@ -318,7 +318,8 @@
     setPinned(false);
   }
 
-  // Desktop: a card just below the word (above it when there is no room), never covering it.
+  // Desktop: a card just below the word (above it when there is no room, beside it when there is neither, as on a
+  // phone held sideways), never covering it.
   // Phone: a bottom sheet; the page scrolls so the word stays visible above the sheet.
   function placePopup({ reveal = false } = {}) {
     if (selectionResult.hidden) return;
@@ -339,9 +340,14 @@
     const above = rect.top - 10 - box.height;
     let top = below + box.height <= window.innerHeight - margin || above < margin ? below : above;
     top = Math.max(margin, Math.min(top, window.innerHeight - box.height - margin));
-    const left = Math.max(margin, Math.min(rect.left - 16, window.innerWidth - box.width - margin));
-    selectionResult.style.left = `${left}px`;
-    selectionResult.style.top = `${top}px`;
+    let left = Math.max(margin, Math.min(rect.left - 16, window.innerWidth - box.width - margin));
+    if (top < rect.bottom && top + box.height > rect.top) {
+      if (rect.right + 16 + box.width <= window.innerWidth - margin) left = rect.right + 16;
+      else if (rect.left - 16 - box.width >= margin) left = rect.left - 16 - box.width;
+    }
+    // a larger text zooms the page (homepage/common/early.js): a px of the window is a smaller one inside it
+    selectionResult.style.left = `calc(${left}px / var(--zoom, 1))`;
+    selectionResult.style.top = `calc(${top}px / var(--zoom, 1))`;
   }
 
   function keepAnchorAboveSheet() {
@@ -1276,7 +1282,9 @@
     (event) => {
       if (!dragStart) return;
       dragStart.moved = Math.max(0, event.touches[0].clientY - dragStart.y);
-      selectionResult.style.transform = dragStart.moved ? `translateY(${dragStart.moved}px)` : "";
+      selectionResult.style.transform = dragStart.moved
+        ? `translateY(calc(${dragStart.moved}px / var(--zoom, 1)))`
+        : "";
     },
     { passive: true },
   );
