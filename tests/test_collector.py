@@ -453,6 +453,12 @@ class StatusFileTests(unittest.TestCase):
         os.utime(self.path, ns=(1, 1))
         self.assertEqual(status.read(self.path), good)
 
+    def test_two_reports_within_one_tick_of_the_clock_are_both_seen(self):
+        for working in (True, False, True):  # Windows: both within its 16 ms
+            status.update("collector", {"started": status.now_iso(), "working": working}, path=self.path)
+            os.utime(self.path, ns=(10**18, 10**18))
+            self.assertEqual(status.collecting(self.path), working)
+
     def test_update_replaces_a_damaged_section_instead_of_failing(self):
         self.path.write_text(json.dumps({"collector": ["not", "an", "object"]}), encoding="utf-8")
         self.assertEqual(status.update("collector", {"ok": True}, path=self.path), {"ok": True})
