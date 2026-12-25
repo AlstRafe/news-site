@@ -33,7 +33,7 @@
 {% set hidden = story.count - 1 - story.preview|length %}<a class="story-more" href="{{ url_for('story_page', key=story.key) }}">{% if hidden > 0 %}{{ _('ほか {count} 本', count=hidden) }} · {% endif %}{{ _('{count} 本を並べて読む', count=story.count) }}</a>
 </section>
 {% else %}
-<p class="empty">{% if result.query %}{{ _('「{q}」に当たるグループはありません。', q=result.query) }}{% elif result.scope == 'multi' %}{{ _('複数の媒体が報じたニュースはまだ見つかっていません。「すべてのグループ」も確認してください。') }}{% else %}{{ _('まだグループがありません。記事が増えると自動で集計されます。') }}{% endif %}</p>
+<p class="empty">{% if result.query %}{{ _('「{q}」に当たるグループはありません。', q=result.query) }}{% elif result.scope == 'multi' %}{{ _('複数の媒体が報じたニュースはまだ見つかっていません。「すべてのグループ」も確認してください。') }}{% elif result.scope == 'disputes' %}{{ _('いま、媒体で数字が違うニュースはありません。') }}{% else %}{{ _('まだグループがありません。記事が増えると自動で集計されます。') }}{% endif %}</p>
 {% endfor %}
 {% if result.pages > 1 %}<nav class="pager" aria-label="{{ _('ページ送り') }}">
 {% if result.page > 1 %}<a href="{{ url_for('stories_page', scope=keep_scope, q=result.query or None, page=result.page-1) }}">{{ _('新しい') }}</a>{% else %}<span></span>{% endif %}

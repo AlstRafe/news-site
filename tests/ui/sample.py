@@ -240,25 +240,25 @@ STORIES: list[dict] = [
             "zh": "12國部長簽署條約　共用南極研究站",
         },
         "lead": {
-            "en": "Ministers from 12 countries have signed a treaty in New Zealand that lets their scientists use each "
-            "other's stations in Antarctica.",
-            "ja": "12か国の閣僚がニュージーランドで、南極にある互いの観測基地を科学者が使えるようにする条約に署名した。",
-            "ko": "12개국 장관이 뉴질랜드에서 자국 과학자들이 남극의 서로 다른 기지를 함께 쓸 수 있게 하는 조약에 "
-            "서명했다.",
-            "zh": "12國部長在紐西蘭簽署條約，讓各國科學家可使用彼此在南極的研究站。",
+            "en": 'Ministers from 12 countries have agreed to share their stations in Antarctica. "A storm does not ask '
+            'for a passport," one of them said.',
+            "ja": "12か国の閣僚が、南極の観測基地を共同で使うことに合意した。「嵐はパスポートを見せろとは言わない」と"
+            "閣僚の一人は話した。",
+            "ko": '12개국 장관이 남극 기지를 함께 쓰기로 합의했다. 한 장관은 "폭풍은 여권을 묻지 않는다"고 말했다.',
+            "zh": "12國部長同意共用南極的研究站。其中一位部長說：「暴風雪不會查護照。」",
         },
         "more": {
             "en": [
                 "The treaty covers 29 stations and takes effect in October. Flights and fuel are to be shared as well.",
-                '"A storm does not ask for a passport," the minister of the host country said.',
+                "It was signed in New Zealand, where most of the flights to the south begin.",
             ],
             "zh": [
                 "條約涵蓋29座研究站，將於10月生效，班機與燃料也將共用。",
-                "東道國部長說：「暴風雪不會查護照。」",
+                "簽署儀式在紐西蘭舉行，前往南極的班機多半從當地起飛。",
             ],
             "ko": [
                 "조약은 기지 29곳을 대상으로 하며 10월에 발효된다. 항공편과 연료도 함께 쓴다.",
-                '주최국 장관은 "폭풍은 여권을 묻지 않는다"고 말했다.',
+                "서명식은 남극행 항공편이 많이 출발하는 뉴질랜드에서 열렸다.",
             ],
         },
     },
@@ -271,6 +271,26 @@ STORIES: list[dict] = [
             "ko": "아르벤 계곡 폭우…주민 3천400명 대피",
             "zh": "亞爾文谷豪雨　2500人撤離",
         },
+        "told": [  # these headlines translated each by itself, as they are in the round on GitHub (言葉の違い)
+            {
+                "en": "Hundreds of people evacuated as rain fills the Arven valley",
+                "ja": "アルベン谷に雨水があふれ、数百人が避難",
+                "ko": "아르벤 계곡에 빗물 넘쳐 수백 명 대피",
+                "zh": "雨水灌滿亞爾文谷　數百人撤離",
+            },
+            {
+                "en": "Downpour in the Arven valley, 2,500 people leave their homes",
+                "ja": "アルベン谷で豪雨、2500人が自宅を離れる",
+                "ko": "아르벤 계곡 호우…2천500명 집 떠나",
+                "zh": "亞爾文谷豪雨　2500人撤離",
+            },
+            {
+                "en": "Heavy rain in the Arven valley: 3,400 residents evacuated",
+                "ja": "アルベン谷で大雨、住民3400人が避難",
+                "ko": "아르벤 계곡 폭우…주민 3천400명 대피",
+                "zh": "亞爾文谷暴雨　居民3400人避難",
+            },
+        ],
         "lead": {
             "en": "About 1,200 people were evacuated overnight after two days of rain filled the Arven valley.",
             "ja": "2日続いた雨でアルベン谷に水があふれ、住民が夜のうちに避難した。",
@@ -591,6 +611,7 @@ def articles(now: datetime | None = None) -> list[tuple[str, str, float, str]]:
 def translations() -> list[tuple[str, dict[str, str]]]:
     """Every translated text: (``title`` or ``lead``, {language: text})."""
     texts = [(kind, story[kind]) for story in STORIES for kind in ("title", "lead")]
+    texts += [("title", said) for story in STORIES for said in story.get("told", [])]
     for *_, said in SINGLES:
         texts += [
             (kind, {lang: both[place] for lang, both in said.items()}) for place, kind in enumerate(("title", "lead"))

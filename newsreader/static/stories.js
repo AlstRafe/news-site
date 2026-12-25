@@ -338,10 +338,9 @@
       el(
         "p",
         "hint",
-        T(
-          "{count} 本の見出しと書き出しから数字を拾いました（英語以外の記事は英訳して照合し、文は元の言語から訳しています）。",
-          { count: payload.compared },
-        ),
+        T("{count} 本の見出しと書き出しから数字を拾いました。訳文の下は、その媒体の元の文です。", {
+          count: payload.compared,
+        }),
       ),
     );
     // A plain-text summary to paste elsewhere (notes, a message): one line per kind of figure.
@@ -411,7 +410,12 @@
         item.append(meta);
         for (const fact of row.facts) {
           if (fact.shown) item.append(sentenceWithFigure(fact, tag));
-          if (fact.original && fact.original !== fact.shown) {
+          else if (fact.original) {
+            // no translation at hand: the outlet's own words, with the figure marked in them all the same
+            const own = { ...fact, shown: fact.original, shown_phrases: fact.original_phrases };
+            item.append(sentenceWithFigure(own, row.tag));
+          }
+          if (fact.shown && fact.original && fact.original !== fact.shown) {
             const own = said("p", "fact-original", fact.original, fact.original_phrases);
             if (row.tag) own.lang = row.tag;
             item.append(own);
@@ -424,39 +428,53 @@
     }
   }
 
+  // The headlines of every outlet in one language; what only one of them says is marked (library/wording.py)
   function renderWords(panel, payload) {
     panel.replaceChildren();
-    const chips = (words, kind) => {
-      const list = el("ul", `word-chips ${kind}`);
-      for (const w of words) {
-        const chip = el("li", "word-chip");
-        const word = el("span", "word", w.word);
-        word.lang = "en";
-        chip.append(word);
-        if (w.gloss) chip.append(el("small", "", w.gloss));
-        list.append(chip);
-      }
-      return list;
-    };
-    if (!payload.only?.length) {
+    if (!payload.outlets?.length) {
       panel.append(el("p", "hint", T("比べられる見出しがありません。")));
       return;
     }
-    panel.append(el("p", "hint", T("見出し（英語以外は英訳）の言葉を媒体ごとに比べています。")));
-    if (payload.shared?.length) {
+    panel.append(
+      el(
+        "p",
+        "hint",
+        T(
+          "見出しを 1 つの言語にそろえて並べました。印は、ほかの媒体の見出しにない言葉です（訳し方の違いによることもあります）。",
+        ),
+      ),
+    );
+    if (payload.shared.length) {
       const shared = el("div", "word-group");
-      shared.append(el("h3", "", T("どの媒体も使う言葉")), chips(payload.shared, "shared"));
+      const words = el("ul", "shared-words");
+      words.lang = payload.tag;
+      for (const word of payload.shared) words.append(el("li", "", word));
+      shared.append(el("h3", "", T("どの媒体も使う言葉")), words);
       panel.append(shared);
     }
-    for (const entry of payload.only) {
-      const group = el("div", "word-group");
-      const head = el("h3", "");
-      const [before, after] = T("{outlet} だけが使う言葉").split("{outlet}");
-      head.append(before, badge(entry.source, entry.lang), after ?? "");
-      group.append(head);
-      group.append(
-        entry.words.length ? chips(entry.words, "only") : el("p", "hint", T("（ほかの媒体と同じ言葉だけ）")),
-      );
+    for (const outlet of payload.outlets) {
+      const group = el("section", "word-group");
+      const head = el("h3");
+      head.append(badge(outlet.source, outlet.lang));
+      const list = el("ul", "worded");
+      for (const headline of outlet.headlines) {
+        const link = el("a");
+        link.href = `${base}/a/${headline.id}`;
+        link.lang = payload.tag;
+        let into = link; // or the mark that is being written
+        headline.phrases.forEach((phrase, i) =>
+          phrase.forEach(([text, own], j) => {
+            if (!own) into = link;
+            if (i && !j) into.append(document.createElement("wbr"));
+            if (own && into === link) link.append((into = el("mark")));
+            into.append(text);
+          }),
+        );
+        const item = el("li");
+        item.append(link, el("time", "", NR.when(headline.published)));
+        list.append(item);
+      }
+      group.append(head, list);
       panel.append(group);
     }
   }
@@ -470,13 +488,14 @@
       );
       return;
     }
+    const together = payload.groups.some((group) => group.outlets > 1);
     panel.append(
       el(
         "p",
         "hint",
-        T(
-          "同じ発言を、各媒体がどう伝え（どう訳し）たか。英語以外の記事は英訳して照合し、文は元の言語から訳しています。",
-        ),
+        together
+          ? T("同じ発言を、各媒体がどう伝え（どう訳し）たか。訳文の下は、その媒体の元の文です。")
+          : T("2 つ以上の媒体が伝えた発言はありません。それぞれの記事が引用した発言です。"),
       ),
     );
     for (const group of payload.groups) {
@@ -490,10 +509,16 @@
         const link = el("a", "fact-link", T("記事"));
         link.href = `${base}/a/${quote.id}`;
         meta.append(link);
-        const shown = said("blockquote", "quote-shown", quote.shown || quote.sentence, quote.shown_phrases);
-        shown.lang = quote.shown ? tag : "en";
+        const words = quote.shown || quote.original || quote.sentence; // without a translation: its own words
+        const shown = said(
+          "blockquote",
+          "quote-shown",
+          words,
+          quote.shown ? quote.shown_phrases : quote.original_phrases,
+        );
+        shown.lang = quote.shown ? tag : quote.original ? quote.tag : "en";
         item.append(meta, shown);
-        if (quote.original && quote.original !== quote.shown) {
+        if (quote.shown && quote.original && quote.original !== quote.shown) {
           const own = said("p", "fact-original", quote.original, quote.original_phrases);
           if (quote.tag) own.lang = quote.tag;
           item.append(own);

@@ -238,6 +238,15 @@ async function use(browser, lang) {
     });
     for (const line of await page.evaluate(inspect, lang)) problems.push(`${lang}, ${part}: ${line}`);
   }
+  await open("/stories?q=Arven"); // its three headlines are worded differently in every language
+  await page.locator(".story-headline a").first().click();
+  await page.waitForURL(/\/stories\/s\d+/);
+  await page.click("#compare-words");
+  const marks = page.locator("#words-panel mark");
+  await marks.first().waitFor({ timeout: 10000 });
+  const written = await page.locator("#words-panel .worded a").first().getAttribute("lang");
+  expect(written.slice(0, 2) === lang.slice(0, 2), `${lang}: the headlines are compared in ${written}`);
+  for (const line of await page.evaluate(inspect, lang)) problems.push(`${lang}, marked words: ${line}`);
 
   step = "the order of a comparison and the length of an article's key points";
   const story = page.url();

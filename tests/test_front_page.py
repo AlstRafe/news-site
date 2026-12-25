@@ -52,14 +52,7 @@ class AxisTests(unittest.TestCase):
         self.assertIsNone(front_view.axis({"members": [{"id": 1, "source": "BBC", "published": ""}]}, []))
 
 
-class WordsTests(unittest.TestCase):
-    def test_only_words_no_other_headline_has(self):
-        first, second = front_view.only_here(["米中、貿易休戦を6か月延長", "米中の貿易休戦、半導体は対象外"])
-        self.assertEqual(first[0], "6か月")
-        self.assertIn("半導体", second)
-        self.assertNotIn("貿易休戦", first + second)
-        self.assertEqual(front_view.only_here(["ひとつだけ 600人"]), [[]])
-
+class RoutineTests(unittest.TestCase):
     def test_a_list_of_the_hours_headlines_is_not_a_story(self):
         for title in ("[연합뉴스 이 시각 헤드라인] - 18:00", "[오늘의 주요일정] 정치", "[부고] 홍길동씨 모친상"):
             self.assertTrue(ROUTINE_TITLE.match(title), title)
@@ -75,20 +68,6 @@ class WordsTests(unittest.TestCase):
             self.assertTrue(ROUTINE_TITLE.match(title), title)
         for title in ("大樂透頭獎1億元1注獨得　獎落台北信義區", '일기상청 "아이폰 날씨 앱 무허가 업무 해당"'):
             self.assertFalse(ROUTINE_TITLE.match(title), title)
-
-    def test_the_marked_words_stay_escaped(self):
-        self.assertEqual(str(front_view.marked("<b> 600 dead", ["600"])), "&lt;b&gt; <mark>600</mark> dead")
-
-    def test_marked_words_leave_the_line_breaks_as_they_are(self):
-        for text, pieces in (
-            ("イラン、イラクでの致死性ドローン攻撃を米国の責任と非難", ["致死性", "責任"]),
-            ("イラクで車両が攻撃され 4 人死亡…「親イラン民兵組織の指揮官が死亡」", ["4 人", "民兵組織"]),
-            ("伊拉克總理稱無人機襲車輛　傳美軍打擊伊朗目標", ["無人機襲車輛"]),
-        ):
-            with self.subTest(text=text):
-                marked = str(front_view.marked(text, pieces))
-                self.assertEqual(re.sub("</?mark>", "", marked), mark(text, "ja"))
-                self.assertEqual(marked.count("<mark>"), len(pieces))
 
 
 class PhraseTests(unittest.TestCase):
@@ -152,6 +131,23 @@ class FrontPageTests(StoryTestCase):
         self.assertIn("ノーベル賞", head[: head.index("</h2>")].replace("<wbr>", ""))
         head = english[english.index('class="lead-story"') :]
         self.assertNotIn(NOBEL_ZH, head[: head.index("</h2>")])
+
+    def test_words_are_marked_between_headlines_in_one_language(self):
+        """A reader of Chinese has an outlet's own headline beside a translated one: both are in their language."""
+
+        def kept(titles, target, kind="title"):
+            return [
+                "諾貝爾獎得主今晚揭曉" if kind == "title" and target == "zh-hant" and t != NOBEL_ZH else ""
+                for t in titles
+            ]
+
+        with mock.patch("newsreader.services.translation.cached_titles", kept):
+            chinese = self.client.get("/?lang=zh-TW", headers=H, follow_redirects=True).get_data(as_text=True)
+            japanese = self.client.get("/?lang=ja", headers=H, follow_redirects=True).get_data(as_text=True)
+        lead = chinese[chinese.index('class="versions') : chinese.index('class="abroad"')]
+        self.assertIn("今晚", "".join(re.findall("<mark>(.*?)</mark>", lead)).replace("<wbr>", ""))
+        self.assertIn('class="legend"', lead)
+        self.assertNotIn('class="legend"', japanese)  # one in English, one in Chinese: nothing to compare
 
     def test_a_search_or_a_filter_shows_the_list_alone(self):
         page = self.client.get("/?source=BBC", headers=H).get_data(as_text=True)
