@@ -5,6 +5,7 @@ from __future__ import annotations
 import shutil
 import sys
 import tempfile
+import threading
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -13,7 +14,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from werkzeug.test import Client
 
 from newsreader import hosting, portal
-from newsreader.library import index
+from newsreader.library import index, pipeline
 from newsreader.web import create_app
 
 H = {"Host": "localhost"}
@@ -215,6 +216,7 @@ class HostingTests(Library):
             made["preview"]("en-GB")["items"], [("Heavy snow closes Alpine passes", f"/a/{self.article}", "11:00")]
         )
         self.assertIsInstance(made["version"](), str)
+        self.assertIsNone(made["ready"])  # this app prepares nothing in the background
         path = f"/a/{self.article}"
         self.assertEqual(
             [item[:2] for item in made["find"]("alpine snow")], [("Heavy snow closes Alpine passes", path)]
@@ -224,6 +226,22 @@ class HostingTests(Library):
         self.assertEqual(made["find"]("map", "en-GB")[0][1], "/map")
         self.assertEqual(made["find"]("alpine volcano"), [])  # the nearest ones are for the site's own search
         self.assertEqual(made["find"](" "), [])
+
+    def test_a_new_version_is_ready_once_its_first_pages_are_made(self):
+        opened, wait = [], threading.Event()
+
+        def pages():
+            wait.wait(10)
+            opened.append("pages")
+
+        with unittest.mock.patch.object(pipeline.search, "texts"):
+            first_round = pipeline.keep_warm(
+                self.app.config["LIBRARY_DB"], 3600.0, pages=pages, later=lambda: opened.append("later")
+            )
+            self.assertFalse(first_round.wait(0.05))
+            wait.set()
+            self.assertTrue(first_round.wait(10))
+        self.assertEqual(opened, ["pages", "later"])
 
     def test_the_hosts_search_puts_the_headlines_with_the_words_first(self):
         titles = ["Storm warning", "Snow in the Alps", "Roads closed", "Heavy snow", "Trains stop", "Schools shut"]

@@ -228,7 +228,7 @@ def create_app(
         compiled = app.config["LIBRARY_DB"].parent / f"templates-{jinja2.__version__}"
         compiled.mkdir(parents=True, exist_ok=True)
         app.jinja_env.bytecode_cache = jinja2.FileSystemBytecodeCache(str(compiled))
-        pipeline.keep_warm(
+        app.extensions["first_round"] = pipeline.keep_warm(
             app.config["LIBRARY_DB"],
             sync_interval,
             templates=app.jinja_env,
