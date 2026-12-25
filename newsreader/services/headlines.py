@@ -9,7 +9,8 @@ workflow of this repository does it (.github/workflows/headlines.yml, tools/tran
    (the last days) and ``headlines.json.gz`` (everything still shown).
 
 ``pull`` downloads them (only when they changed) into the translation cache. The files hold no source
-text: a translation is found by the hash of what it was made from (``key``).
+text: a translation is found by the hash of what it was made from (``key``). With them come the words of the
+Japanese headlines' long phrases, for the line breaks (``phrases.learn``): the dictionary that takes is there too.
 """
 
 from __future__ import annotations
@@ -30,6 +31,7 @@ from pathlib import Path
 
 import truststore
 
+from newsreader import phrases
 from newsreader.services import cache
 
 log = logging.getLogger("newsreader.headlines")
@@ -38,6 +40,9 @@ log = logging.getLogger("newsreader.headlines")
 RELEASE = "https://github.com/AlstRafe/news-site/releases/download/headlines/"
 RECENT, EVERYTHING = "recent.json.gz", "headlines.json.gz"
 KIND, TAGS = "machine", "machine_tag"
+#: The long phrases: ``{"半導体輸出規制法案を": "半導体|輸出|規制|法案を"}``.
+PHRASES = "phrase"
+MAX_PHRASE = 80
 #: Longer than an article is kept (14 days), so a shown article never loses its translation.
 KEEP_SECONDS = 20 * 86400
 MAX_BYTES = 30_000_000
@@ -144,13 +149,14 @@ def _download(url: str, tag: str) -> tuple[bytes, str] | None:
         raise
 
 
-def _read(body: bytes) -> dict[str, str]:
-    """The file's translations as cache entries; anything of an unexpected shape is left out."""
+def _read(body: bytes) -> tuple[dict[str, str], dict[str, str]]:
+    """The file's translations and long phrases as cache entries; anything of an unexpected shape is left out."""
     with gzip.GzipFile(fileobj=io.BytesIO(body)) as packed:
         raw = packed.read(MAX_BYTES * 4 + 1)
     if len(raw) > MAX_BYTES * 4:
         raise ValueError("too large")
-    items = json.loads(raw).get("items")
+    file = json.loads(raw)
+    items, words = file.get("items"), file.get("phrases")
     out = {}
     for name, said in items.items() if isinstance(items, dict) else ():
         if not (isinstance(name, str) and re.fullmatch(r"[0-9a-f]{24}", name) and isinstance(said, dict)):
@@ -159,7 +165,13 @@ def _read(body: bytes) -> dict[str, str]:
             text = said.get(target)
             if isinstance(text, str) and len(text) <= MAX_TEXT:
                 out[f"{target}:{name}"] = text  # "" takes back one that was wrong
-    return out
+    words = [phrase for phrase in words if isinstance(phrase, str)] if isinstance(words, list) else []
+    return out, {phrase.replace("|", ""): phrase for phrase in words if len(phrase) <= MAX_PHRASE}
+
+
+def learn() -> None:
+    """The long phrases at hand, for the line breaks."""
+    phrases.learn(cache.find(PHRASES).values())
 
 
 def pull() -> int:
@@ -172,7 +184,9 @@ def pull() -> int:
         got = _download(base + name, cache.get(TAGS, name) or "")
         if got is None:
             return 0
-        written = cache.put_many(KIND, _read(got[0]), KEEP_SECONDS)
+        items, words = _read(got[0])
+        written = cache.put_many(KIND, items, KEEP_SECONDS)
+        cache.put_many(PHRASES, words, KEEP_SECONDS)
     except (OSError, ValueError, AttributeError, EOFError) as exc:  # offline, no release yet, a broken file
         log.info("Translated headlines not fetched (%s)", type(exc).__name__)
         return 0
@@ -187,7 +201,9 @@ def keep_fresh(interval: float = 600.0) -> threading.Thread:
     def loop() -> None:
         while True:
             try:
-                pull()
+                learn()  # what is at hand from before, and what the collector's process pulled
+                if pull():
+                    learn()
             except Exception:
                 log.exception("Fetching translated headlines failed")
             time.sleep(interval)

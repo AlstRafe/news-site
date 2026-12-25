@@ -14,8 +14,11 @@ typography is fixed. Every function returns its input unchanged when unsure.
 from __future__ import annotations
 
 import functools
+import itertools
 import re
 import threading
+
+from newsreader import phrases
 
 #: Japanese letters and the punctuation that sits flush against them.
 _JA = "々〆〇぀-ヿ㐀-䶿一-鿿豈-﫿、。「-』（）！？・"
@@ -247,6 +250,62 @@ def polish_pieces(pieces: list[str], analysed: bool = True) -> list[str]:
 
 def polish(text: str) -> str:
     return "".join(polish_pieces([text])) if text else text
+
+
+# ---- 長い文節の中の言葉（「半導体|輸出|規制|法案を」） -------------------------------
+
+_KANJI = re.compile("[\u3400-\u4dbf\u4e00-\u9fff々]")
+#: Countries in one character, which go with the word after them (「2028年|米大統領選」「対北|制裁」).
+_COUNTRIES = set("米韓中日英独仏露台印豪北")
+
+
+def long_phrases(text: str) -> list[str]:
+    """The phrases of a Japanese headline too long for a narrow column, with ``|`` between their words
+    (``phrases.learn``)."""
+    held, spans = phrases.long_phrases(text)
+    starts = _word_starts(held) if spans and "|" not in held else set()
+    out = []
+    for a, b, places in spans if starts else ():
+        edges = [a, *(i for i in places if i in starts), b]
+        out.append("|".join(held[i:j] for i, j in itertools.pairwise(edges)))
+    return out
+
+
+def _word_starts(text: str) -> set[int]:
+    """Where a word begins that can begin a line. What cannot stand alone goes with its neighbour: a particle or an
+    ending, a prefix, a suffix, a given name, a unit, a single character (「米中|首脳」「台湾株|急落」)."""
+    analyser = _analyser()
+    # NBSP and word joiners: spaces to the dictionary
+    tokens = list(analyser.tokenize(re.sub("[\u00a0\u2060]", " ", text))) if analyser else []
+    if sum(len(token.surface) for token in tokens) != len(text):
+        return set()
+    starts, at = set(), 0
+    before, kind_before, leads = "", [""] * 4, False
+    for token in tokens:
+        word, kind = token.surface, token.part_of_speech.split(",")
+        after_kanji = _KANJI.match(before[-1:]) and kind_before[2] != "助数詞"
+        if word == "米" and not after_kanji:  # America, not rice (「備蓄米」), though the dictionary takes it for that
+            kind = ["名詞", "固有名詞", "地域", "国"]
+        held = (
+            leads  # a single character stands before it that goes with it
+            or kind[1] in ("接尾", "非自立")
+            or ("\u3041" <= word[0] <= "\u309f" and kind[0] not in ("副詞", "接続詞", "連体詞"))
+            or not (word[0].isalnum() or word[0] in phrases.OPENING)
+            or kind_before[0] == "接頭詞"
+            or kind_before[1] in ("数", "接続詞的")
+            or (kind_before[3] == "姓" and kind[3] == "名")
+            or (word in _COUNTRIES and before and set(before) <= _COUNTRIES)  # 「日米韓|首脳」
+        )
+        leads = False
+        if not held and len(word) == 1 and _KANJI.match(word):
+            # 「反発で|株急騰」「職員|約千人」, but 「台湾株|急騰」
+            leads = word in _COUNTRIES or kind[0] == "接頭詞" or kind[1] == "接続詞的" or not after_kanji
+            held = not leads
+        if not held:
+            starts.add(at)
+        at += len(word)
+        before, kind_before = word, kind
+    return starts
 
 
 # ---- 見出しの切れ目（「前半　後半」） -------------------------------------------------

@@ -3,6 +3,42 @@
     {
       "day": "2026-12-25",
       "kind": "fix",
+      "pr": [50],
+      "ja": "タブレットと小さいスマホで、記事一覧の見出しが「…」で途中までしか出なかったのを直しました。見出しはいつも全文が出ます。写真の大きさと段の数は、画面の広さに合わせて変わります。",
+      "ko": "태블릿과 작은 휴대전화에서 기사 목록의 제목이 ‘…’로 잘려 끝까지 보이지 않던 문제를 고쳤습니다. 제목은 언제나 전체가 보입니다. 사진 크기와 단의 수는 화면 너비에 맞춰 바뀝니다.",
+      "en-GB": "On tablets and small phones, headlines in the article list were cut off with “…”. They are now always shown in full, and the picture size and number of columns follow the width of the screen.",
+      "zh-TW": "修正在平板與小螢幕手機上，文章列表的標題以「…」截斷、看不到後半的問題。標題現在一律完整顯示，照片大小與欄數會隨畫面寬度調整。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [50],
+      "ja": "「原文の見出しだけにする」を押すと、一面と記事一覧の見出しが小さな灰色の字になり、読み比べとまとめでは訳が消えなかったのを直しました。",
+      "ko": "‘원문 제목만 보기’를 누르면 1면과 기사 목록의 제목이 작은 회색 글자가 되고, 비교 읽기와 요약에서는 번역이 사라지지 않던 문제를 고쳤습니다.",
+      "en-GB": "With “Original headlines only”, headlines on the front page and in the article list turned into small grey text, and translations stayed on the Compare and Digest pages. Both are fixed.",
+      "zh-TW": "修正按下「只看原文標題」後，頭版與文章列表的標題變成灰色小字，以及比較閱讀與摘要頁的翻譯沒有消失的問題。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "better",
+      "pr": [50],
+      "ja": "「半導体輸出規制法案」のような長い言葉が狭い段で変な所から折れないように、日本語の見出しは言葉の切れ目で折り返します。",
+      "ko": "일본어로 볼 때, 한자가 길게 이어지는 말은 좁은 단에서도 단어와 단어 사이에서 줄을 바꿉니다. 엉뚱한 곳에서 끊기지 않습니다.",
+      "en-GB": "When you read in Japanese, long compound words in narrow columns now break between their parts, not in odd places.",
+      "zh-TW": "以日文閱讀時，較長的漢字複合詞在窄欄中會在詞與詞之間換行，不再從奇怪的地方斷開。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "better",
+      "pr": [50],
+      "ja": "時刻や印などの小さすぎた字を大きくしました。「各国の一面」には、宝くじの抽選や天気の一覧を出しません。",
+      "ko": "시각이나 표시 등 너무 작던 글자를 키웠습니다. ‘각국의 1면’에는 복권 추첨이나 날씨 목록이 나오지 않습니다.",
+      "en-GB": "Times and marks that were too small to read comfortably are larger. “Front pages abroad” leaves out lottery draws and weather tables.",
+      "zh-TW": "放大了時間與標記等過小的文字。「各國頭版」不再出現彩券開獎與天氣一覽。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
       "pr": [49],
       "ja": "「後で読む」で保存した記事が、電波のない所で写真なしで開いたり、サイトが更新されたあとに端末から消えたりしていたのを直しました。",
       "ko": "‘나중에 읽기’로 저장한 기사가 연결되지 않은 곳에서 사진 없이 열리거나, 사이트가 업데이트된 뒤 기기에서 사라지던 문제를 고쳤습니다.",

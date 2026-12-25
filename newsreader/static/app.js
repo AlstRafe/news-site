@@ -840,27 +840,32 @@
   //    list's server adds its parts (the search, the text size) to pages, not to what scripts read.
   if (window.HTMLScriptElement && HTMLScriptElement.supports && HTMLScriptElement.supports("speculationrules")) return;
   const warmed = new Set();
-  const linkOf = (target) => (target && target.closest ? target.closest("a[href]") : null);
+  // from the attribute: a link in a drawing (the front page's axis) has an object for its href
+  const linked = (target) => {
+    const a = target && target.closest ? target.closest("a[href]") : null;
+    return a && new URL(a.getAttribute("href"), location.href);
+  };
   // the pathname under the site's own path ("/news/a/1" behind the front page)
-  const wanted = (a) =>
-    a &&
-    a.origin === location.origin &&
-    a.pathname.startsWith(`${base}/`) &&
-    /^\/(a|stories)\//.test(a.pathname.slice(base.length)) &&
-    !warmed.has(a.href);
-  const warm = (a) => {
-    warmed.add(a.href);
+  const wanted = (url) =>
+    url &&
+    url.origin === location.origin &&
+    url.pathname.startsWith(`${base}/`) &&
+    /^\/(a|stories)\//.test(url.pathname.slice(base.length)) &&
+    url.pathname !== location.pathname &&
+    !warmed.has(url.href);
+  const warm = (url) => {
+    warmed.add(url.href);
     const asked = { credentials: "same-origin", headers: { Accept: "text/html,application/xhtml+xml" } };
-    fetch(a.href, asked).catch(() => warmed.delete(a.href));
+    fetch(url, asked).catch(() => warmed.delete(url.href));
   };
   let timer = 0;
   document.addEventListener(
     "pointerover",
     (event) => {
-      const a = linkOf(event.target);
-      if (!wanted(a)) return;
+      const url = linked(event.target);
+      if (!wanted(url)) return;
       clearTimeout(timer);
-      timer = setTimeout(() => warm(a), 80);
+      timer = setTimeout(() => warm(url), 80);
     },
     { passive: true },
   );
@@ -868,8 +873,8 @@
   document.addEventListener(
     "touchstart",
     (event) => {
-      const a = linkOf(event.target);
-      if (wanted(a)) warm(a);
+      const url = linked(event.target);
+      if (wanted(url)) warm(url);
     },
     { passive: true },
   );

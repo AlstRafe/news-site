@@ -65,6 +65,17 @@ class WordsTests(unittest.TestCase):
             self.assertTrue(ROUTINE_TITLE.match(title), title)
         self.assertFalse(ROUTINE_TITLE.match("[속보] 헌재, 탄핵 선고 일정 공지"))
 
+    def test_draws_of_a_lottery_and_weather_tables_are_not_news(self):
+        for title in (
+            "今彩539第115308期開獎",
+            "威力彩第115103期　頭獎槓龜",
+            "세계의 날씨(12월25일)",
+            "[북한날씨] 함경도 곳곳 눈·비",
+        ):
+            self.assertTrue(ROUTINE_TITLE.match(title), title)
+        for title in ("大樂透頭獎1億元1注獨得　獎落台北信義區", '일기상청 "아이폰 날씨 앱 무허가 업무 해당"'):
+            self.assertFalse(ROUTINE_TITLE.match(title), title)
+
     def test_the_marked_words_stay_escaped(self):
         self.assertEqual(str(front_view.marked("<b> 600 dead", ["600"])), "&lt;b&gt; <mark>600</mark> dead")
 

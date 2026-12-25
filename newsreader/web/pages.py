@@ -143,10 +143,13 @@ def topic_digest(db: Path, topic: str) -> dict:
     }
 
 
-#: Notices that are not news (appointments, obituaries, notices, book listings) never lead the page.
+#: Notices that are not news (appointments, obituaries, notices, book listings, the world's weather, the draws of a
+#: lottery) never lead the page: twelve draws in a week were once Taiwan's top story.
 ROUTINE_TITLE = re.compile(
-    r"^\s*[\[［【〔](?:인사|부고|동정|알림|게시판|신간|표|사진|포토|그래픽|訃告|人事"
+    r"^\s*(?:[\[［【〔](?:인사|부고|동정|알림|게시판|신간|표|사진|포토|그래픽|訃告|人事|\w*날씨"
     r"|(?:연합뉴스\s*)?이\s*시각\s*헤드라인|(?:오늘|내일)의\s*(?:주요\s*일정|운세))[\]］】〕]"
+    r"|(?:세계|오늘|내일)의\s*날씨"
+    r"|(?:今彩539|威力彩|大樂透|雙贏彩|[34]星彩|[34]9樂合彩)第\d+期)"
 )
 FRONT_STORIES = 5
 

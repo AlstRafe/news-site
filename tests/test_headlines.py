@@ -14,6 +14,7 @@ sys.path.insert(0, str(ROOT / "tools"))
 
 import translate_headlines as tool
 
+from newsreader import phrases
 from newsreader.services import cache, headlines, ja_polish, translation
 
 SAMPLE = json.loads((ROOT / "tests" / "fixtures" / "headlines.json").read_text(encoding="utf-8"))["texts"]
@@ -169,11 +170,20 @@ class RunTests(unittest.TestCase):
         self.assertEqual(tool.load(self.folder)[name]["ja"], "FRBが利上げを決定")
         items = tool.load(self.folder)
         items[name] |= {"ja": "FRBが利上げを決定した", "ok": list(headlines.TARGETS)}  # as published before
-        tool.save(self.folder, items)
+        tool.save(self.folder, items, [row])
         published.clear()
         for _ in range(2):  # the second run finds nothing to do
             run(Model())
         self.assertEqual((tool.load(self.folder)[name]["ja"], published), ("FRBが利上げを決定", [1]))
+
+    def test_the_words_of_long_phrases_are_published(self):
+        texts = [{"k": "title", "l": "en", "t": "US Senate passes chip bill"}]
+        texts.append({"k": "title", "l": "ja", "t": "日米韓首脳会談開催で一致"})
+        items = {headlines.key("title", texts[0]["t"]): {"d": "2999-01-01", "ja": "米上院、半導体輸出規制法案を可決"}}
+        tool.save(self.folder, items, texts)
+        for file in (headlines.EVERYTHING, headlines.RECENT):
+            said = json.loads(gzip.decompress((self.folder / file).read_bytes()))["phrases"]
+            self.assertEqual(said, ["半導体|輸出|規制|法案を", "日米韓|首脳|会談|開催で"])
 
     def test_no_time_left(self):
         self.assertGreater(tool.run(lambda: SAMPLE, Model(), self.folder, 0), 0)
@@ -189,8 +199,8 @@ class SiteTests(unittest.TestCase):
         patch.start()
         self.addCleanup(patch.stop)
 
-    def file(self, items):
-        return gzip.compress(json.dumps({"items": items}).encode())
+    def file(self, items, **more):
+        return gzip.compress(json.dumps({"items": items} | more).encode())
 
     def pull(self, answer):
         with (
@@ -218,6 +228,16 @@ class SiteTests(unittest.TestCase):
         self.assertEqual(translation.translate_titles([title], "ja"), ["中国も「休戦」"])
         _, asked = self.pull(None)
         self.assertTrue(asked.call_args.args[0].endswith(headlines.RECENT))
+
+    def test_a_long_phrase_breaks_between_the_words_that_come_along(self):
+        self.addCleanup(phrases.mark.cache_clear)
+        title, words = "米国会、半導体輸出規制法案を可決", ["半導体|輸出|規制|法案を", 7, "長" * 99]
+        with mock.patch.dict(phrases._words):
+            self.assertNotIn("輸出<wbr>規制", phrases.mark(title, "ja"))
+            self.pull([(self.file({}, phrases=words), "")])
+            headlines.learn()
+            self.assertEqual("|".join(phrases.chunks(title, "ja")), "米国会、|半導体輸出|規制法案を可決")
+        self.assertEqual(self.pull([(self.file({}, phrases={"not": "a list"}), "")])[0], 0)
 
     def test_the_server_leaves_the_dictionary_of_japanese_unread(self):
         items = {headlines.key(kind, "Rates rise"): {"ja": "利上げを決定した。"} for kind in ("title", "lead")}
