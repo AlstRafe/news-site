@@ -60,6 +60,7 @@ GitHub に push すると Actions（`.github/workflows/ci.yml`）が、テスト
 | `newsreader/locale/`                                      | 画面の文言の訳（キーは日本語）                                                                   |
 | `newsreader/hosting.py`                                   | Home Page のサーバーに渡す入口（`sites.toml` の `entry`）                                        |
 | `tools/translate_headlines.py`                            | 見出しと書き出しを訳す（GitHub Actions `headlines.yml` が 15 分ごとに動かす）                    |
+| `tools/og.html`                                           | 貼ったリンクに出る絵（`static/og.png`）の元                                                      |
 | `app.py`・`collector.py`・`launcher.py`・`maintenance.py` | 入口だけ                                                                                         |
 
 収集（`collector.py`）は Web アプリと別のプロセスで、保存 → 索引 → グループ分けまでを行い、`instance/status.json` に記録します。Web アプリは索引を読むだけなので、ページを開くたびに HTML を解析し直すことはありません。画面の状態はすべてアドレス（`/?source=CNA&page=2`、`/a/42`）に入り、戻る・再読み込み・ブックマークで同じ画面になります。

@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block head %}<title>{{ heading }} | {{ app_name }}</title>{% endblock %}
+{% block title %}{{ heading }} | {{ app_name }}{% endblock %}
+{% block description %}{{ _('NewsBridge で変わったことを、新しい順に載せています。番号は GitHub の変更（プルリクエスト）です。') }}{% endblock %}
 {% block main_class %} changes-page{% endblock %}
 {% block content %}{# リリースノート: リポジトリの changes.json（pages.changes_page）。日ごとに、新機能 → 改善 → 修正 #}
 <div class="list-head"><h1>{{ heading|wbr }}</h1></div>

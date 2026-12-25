@@ -184,9 +184,10 @@ def init_app(app: Flask, *, dev: bool) -> None:
 
     app.add_url_rule("/static/<path:filename>", endpoint="static", view_func=serve_static)
 
-    def asset(filename: str) -> str:
+    def asset(filename: str, external: bool = False) -> str:
+        """The address of a static file at its version. ``external``: the whole address, as a link's preview needs."""
         entry = static.get(filename)
-        return url_for("static", filename=filename, v=entry.digest) if entry else url_for("static", filename=filename)
+        return url_for("static", filename=filename, v=entry.digest if entry else None, _external=external)
 
     app.jinja_env.globals["asset"] = asset
     app.jinja_env.globals.update(clocks=zones.clocks, zone_city=zones.city)

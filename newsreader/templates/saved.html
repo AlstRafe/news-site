@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block head %}<title>{{ _('保存した記事') }} | {{ app_name }}</title>{% endblock %}
+{% block title %}{{ _('保存した記事') }} | {{ app_name }}{% endblock %}
 {% block content %}
 {% if local %}<nav class="chips my-tabs" aria-label="{{ _('自分の記録') }}"><a class="chip active" aria-current="page" href="{{ url_for('saved_page') }}">{{ _('保存した記事') }}</a><a class="chip" href="{{ url_for('reading_stats_page') }}">{{ _('読書の記録') }}</a><a class="chip" href="{{ url_for('survey_page') }}">{{ _('読み方診断') }}</a></nav>
 <div class="list-head"><h1>{{ _('保存した記事')|wbr }}</h1><span class="count" id="local-saved-count"></span></div>

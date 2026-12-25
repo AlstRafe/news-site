@@ -2,6 +2,7 @@
 
 import re
 import shutil
+import struct
 import sys
 import tempfile
 import unittest
@@ -168,6 +169,21 @@ class JapaneseFirstTests(ListGlossTests):
         manifest = self.client.get("/manifest.webmanifest", headers=H)
         self.assertEqual(manifest.status_code, 200)
         self.assertEqual(manifest.get_json()["start_url"], "/")
+        icons = manifest.get_json()["icons"]
+        self.assertEqual([icon["purpose"] for icon in icons], ["any", "any", "maskable"])
+        for icon in icons:
+            with self.subTest(icon["src"]):
+                picture = self.client.get(icon["src"], headers=H)
+                self.assertEqual(picture.status_code, 200)
+                width, height = struct.unpack(">II", picture.get_data()[16:24])  # PNG の IHDR
+                self.assertEqual(f"{width}x{height}", icon["sizes"])
+        self.client.set_cookie("lang", "ko", domain="localhost")
+        korean = self.client.get("/manifest.webmanifest", headers=H).get_json()
+        menu = {entry["name"]: entry["url"] for entry in korean["shortcuts"]}
+        self.assertEqual(list(menu.values()), ["/stories", "/digest", "/saved"])
+        self.assertFalse([name for name in menu if re.search(r"[ぁ-ん一-龠]", name)], menu)
+        for address in menu.values():
+            self.assertEqual(self.client.get(address, headers=H).status_code, 200)
         from newsreader.web.assets import localtime_filter
 
         self.assertEqual(localtime_filter("2026-10-23T07:20:00Z"), "2026年10月23日（金）16:20")

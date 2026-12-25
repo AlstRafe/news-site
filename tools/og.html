@@ -1,0 +1,94 @@
+<!doctype html>
+<!-- The picture a pasted link to the front page shows (newsreader/static/og.png). Open this file in Chromium with a
+     window of 1200 × 630, take its screenshot and reduce it to 128 colours. It says what the site is in its four
+     languages, with no headline: a headline would be old by the time somebody pastes the link. Needs the fonts
+     Noto Serif CJK (fonts-noto-cjk) and Source Serif 4. -->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>NewsBridge</title>
+    <style>
+      @font-face {
+        font-family: "Franklin Name";
+        src: url("../newsreader/static/franklin-name.woff2") format("woff2");
+        font-weight: 900;
+      }
+      * {
+        box-sizing: border-box;
+        margin: 0;
+      }
+      body {
+        display: flex;
+        flex-direction: column;
+        width: 1200px;
+        height: 630px;
+        padding: 44px 64px 48px;
+        color: #111;
+        background: #fff;
+        font-family: "Noto Sans CJK JP", sans-serif;
+      }
+      h1 {
+        font:
+          900 194.5px/1 "Franklin Name",
+          sans-serif;
+        letter-spacing: -0.045em;
+        margin-left: -8px;
+        white-space: nowrap;
+      }
+      h1 b {
+        color: #c9211e;
+      }
+      ul {
+        display: grid;
+        grid-template-columns: repeat(4, 1fr);
+        flex: 1;
+        margin-top: 28px;
+        padding: 0;
+        border-top: 9px solid #111;
+        list-style: none;
+      }
+      li {
+        padding: 28px 18px 0 22px;
+        border-left: 1px solid #cfcecb;
+      }
+      li:first-child {
+        padding-left: 0;
+        border-left: 0;
+      }
+      li small {
+        display: block;
+        margin-bottom: 14px;
+        color: #c9211e;
+        font-size: 22px;
+        font-weight: 700;
+      }
+      li span {
+        display: block;
+        font-size: 40px;
+        font-weight: 700;
+        line-height: 1.4;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>News<b>Bridge</b></h1>
+    <ul>
+      <li lang="en">
+        <small>English</small>
+        <span style="font-family: &quot;Source Serif 4&quot;, serif; font-size: 36px; line-height: 1.42">The news,<br />translated<br />and<br />compared</span>
+      </li>
+      <li lang="ja">
+        <small>日本語</small>
+        <span style="font-family: &quot;Noto Serif CJK JP&quot;, serif">翻訳して<br />読み比べる<br />ニュース</span>
+      </li>
+      <li lang="ko">
+        <small>한국어</small>
+        <span style="font-family: &quot;Noto Serif CJK KR&quot;, serif">번역해서<br />비교해 읽는<br />뉴스</span>
+      </li>
+      <li lang="zh-Hant">
+        <small>繁體中文</small>
+        <span style="font-family: &quot;Noto Serif CJK TC&quot;, serif">翻譯後<br />比較閱讀的<br />新聞</span>
+      </li>
+    </ul>
+  </body>
+</html>

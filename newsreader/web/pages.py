@@ -86,10 +86,15 @@ def article_picture(article: dict, size: str = "s") -> str:
 
 
 def image_entries(article_id: int, article: dict) -> list[dict]:
-    """Images the page may show: only those on the allowed hosts (as in v3), each via /img."""
+    """Images the page may show: only those on the allowed hosts (as in v3), each via /img: ``url`` for the page, and
+    ``original`` for a link's preview (as the outlet made it, mostly JPEG: not every app takes WebP there)."""
     logos = index.outlet_pictures(db_path())
     return [
-        {**image, "url": image_url(article_id, n, image["src"], "m")}
+        {
+            **image,
+            "url": image_url(article_id, n, image["src"], "m"),
+            "original": image_url(article_id, n, image["src"], ""),
+        }
         for n, image in enumerate(article["images"][: image_service.MAX_IMAGE_COUNT])
         if image_service.allowed_image_url(image["src"]) and image["src"] not in logos
     ]
@@ -557,6 +562,7 @@ def show_article(article_id: int):
             prov_links=prov_links,
             similar=similar,
             title_ja=headlines.get(record.get("title") or "", ""),
+            lead_ja=said([record.get("lead")], "lead").get(record.get("lead") or "", ""),
             said=headlines,
             minutes=reading_minutes(paragraphs, language),
             # written in the page's language: there is nothing to translate
@@ -575,7 +581,8 @@ _ATOM = "http://www.w3.org/2005/Atom"
 @routes.get("/feed.xml", "atom_feed")
 def atom_feed():
     """The newest articles of the list as an Atom feed, for a feed reader (Feedly, Inoreader, ...):
-    the same filters as the list (?source=, ?genre=, ?q=). Each entry links to its page here and
+    the same filters as the list (?source=, ?genre=, ?q=), in the language of its address (?lang=, as
+    the links to it say: a reader app sends none, language.py). Each entry links to its page here and
     carries the original headline, the headline in the reader's language when it was already
     translated (nothing is translated for the feed) and the article's opening."""
     from xml.etree import ElementTree as ET
@@ -603,11 +610,12 @@ def atom_feed():
     feed = ET.Element("feed", {"xmlns": _ATOM, "xml:lang": i18n.current()})
     ET.SubElement(feed, "title").text = " · ".join([APP_NAME, *(n for n in named if n)])
     ET.SubElement(feed, "subtitle").text = i18n.text(APP_TAGLINE)
-    ET.SubElement(feed, "id").text = url_for("index", _external=True, **filters)
+    named_lang = {i18n.COOKIE: i18n.current()} if i18n.COOKIE in request.args else {}
+    ET.SubElement(feed, "id").text = url_for("index", _external=True, **filters, **named_lang)
     ET.SubElement(
         feed, "link", {"rel": "alternate", "type": "text/html", "href": url_for("index", _external=True, **filters)}
     )
-    ET.SubElement(feed, "link", {"rel": "self", "href": url_for("atom_feed", _external=True, **filters)})
+    ET.SubElement(feed, "link", {"rel": "self", "href": url_for("atom_feed", _external=True, **filters, **named_lang)})
     ET.SubElement(feed, "updated").text = max((item.get("published") or "" for item in items), default="") or now
     ET.SubElement(feed, "icon").text = url_for("static", filename="icon-192.png", _external=True)
     for item, translated in zip(items, kept):
@@ -694,11 +702,25 @@ def web_manifest():
             "start_url": url_for("index"),
             "scope": url_for("index"),
             "display": "standalone",
-            "background_color": "#fbfbfa",
-            "theme_color": "#fbfbfa",
+            "background_color": "#ffffff",
+            "theme_color": "#ffffff",
             "icons": [
-                {"src": url_for("static", filename=f"icon-{n}.png"), "sizes": f"{n}x{n}", "type": "image/png"}
-                for n in (192, 512)
+                {
+                    "src": url_for("static", filename=f"icon-{name}.png"),
+                    "sizes": f"{size}x{size}",
+                    "type": "image/png",
+                    "purpose": purpose,
+                }
+                for name, size, purpose in (("192", 192, "any"), ("512", 512, "any"), ("maskable", 512, "maskable"))
+            ],
+            # The menu of the icon on the home screen (a long press on Android, a right click on a PC)
+            "shortcuts": [
+                {"name": i18n.text(name), "url": url_for(page)}
+                for name, page in (
+                    ("読み比べ", "stories_page"),
+                    ("今日のまとめ", "digest_page"),
+                    ("保存した記事", "saved_page"),
+                )
             ],
         }
     )

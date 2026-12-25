@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from '_headline.html' import both, gloss_toggle with context %}
-{% block head %}<title>{{ _('媒体くらべ') }} | {{ app_name }}</title>{% endblock %}
+{% block title %}{{ _('媒体くらべ') }} | {{ app_name }}{% endblock %}
+{% block description %}{{ _('どの媒体が早く伝えるか、同じニュースの数字がどれだけ食い違うかを、集めた記事から数えています。') }}{% endblock %}
 {% block main_class %} outlets-page{% endblock %}
 {% block content %}<a class="back" href="{{ url_for('digest_page') }}">{{ _('今日のまとめへ') }}</a>
 <div class="list-head"><h1>{{ _('媒体くらべ')|wbr }}</h1><span class="count">{{ _('直近 {n} 日', n=stats.days) }}</span></div>

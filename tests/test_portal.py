@@ -126,7 +126,7 @@ class PortalTests(Library):
         self.assertIn(
             f'<meta property="og:url" content="https://haruxera.tail1234.ts.net/news/a/{self.article}">', html
         )
-        self.assertIn('content="https://haruxera.tail1234.ts.net/news/static/icon-512.png', html)
+        self.assertIn('content="https://haruxera.tail1234.ts.net/news/static/og.png', html)
         self.assertEqual(response.headers["X-Robots-Tag"], "noindex")
         self.assertIn("max-age=", response.headers["Strict-Transport-Security"])
         self.assertIn("Secure", response.headers["Set-Cookie"])

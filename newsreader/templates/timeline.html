@@ -1,7 +1,8 @@
 {% extends "base.html" %}
 {% from '_headline.html' import gloss with context %}
 {% from '_names.html' import name_links with context %}
-{% block head %}<title>{% if query %}{{ _('「{q}」の時系列', q=query) }}{% else %}{{ _('話題の時系列') }}{% endif %} | {{ app_name }}</title>{% endblock %}
+{% block title %}{% if query %}{{ _('「{q}」の時系列', q=query) }}{% else %}{{ _('話題の時系列') }}{% endif %} | {{ app_name }}{% endblock %}
+{% block description %}{{ _('語を入れると、その語がある記事を古い順に日ごとに並べます。どの媒体がいつ報じたか、話題がどう動いたかを追えます。') }}{% endblock %}
 {% block main_class %} timeline-page{% endblock %}
 {% block content %}<a class="back" href="{{ url_for('index', q=query or None) }}">{% if query %}{{ _('検索結果へ戻る') }}{% else %}{{ _('記事一覧へ戻る') }}{% endif %}</a>
 <div class="list-head"><h1>{% if query %}{{ _('「{q}」の時系列', q=query)|wbr }}{% else %}{{ _('話題の時系列')|wbr }}{% endif %}</h1>{% if query %}<span class="count">{{ _('{count} 件', count=total) }}</span>{% endif %}</div>

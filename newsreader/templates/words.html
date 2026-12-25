@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% block head %}<title>{{ _('単語帳') }} | {{ app_name }}</title>{% endblock %}
+{% block title %}{{ _('単語帳') }} | {{ app_name }}{% endblock %}
 {% block content %}
 <nav class="chips my-tabs" aria-label="{{ _('自分の記録') }}"><a class="chip" href="{{ url_for('saved_page') }}">{{ _('保存した記事') }}</a><a class="chip active" aria-current="page" href="{{ url_for('words_page') }}">{{ _('単語帳') }}<span>{{ entries|length }}</span></a><a class="chip" href="{{ url_for('survey_page') }}">{{ _('読み方診断') }}</a></nav>
 <div class="list-head"><h1>{{ _('単語帳')|wbr }}</h1><span class="count">{{ _('{count} 語', count=entries|length) }}</span>{% if entries %}<button type="button" class="gloss-toggle" id="words-quiz" aria-pressed="false">{{ _('意味を隠して復習') }}</button>{% endif %}</div>

@@ -55,7 +55,11 @@ def init_app(app) -> None:
     @app.before_request
     def _switch_language():
         asked = request.args.get(i18n.COOKIE) if request.method in ("GET", "HEAD") else None
-        if asked in i18n.LANGS and not request.path.startswith(("/api/", "/i18n/", "/static/")):
+        if asked in i18n.LANGS and request.path == "/feed.xml":
+            # A feed reader keeps no cookie and sends no language: the feed's own address says it, for this answer alone
+            # (Home Page docs/CONVENTIONS.md 「言語」)
+            g.lang = asked
+        elif asked in i18n.LANGS and not request.path.startswith(("/api/", "/i18n/", "/static/")):
             rest = urlencode([(key, value) for key, value in request.args.items(multi=True) if key != i18n.COOKIE])
             path = "/" + request.path.lstrip("/")  # "//other.example/" must not lead off the site
             response = redirect(request.script_root + path + (f"?{rest}" if rest else ""))
@@ -67,7 +71,7 @@ def init_app(app) -> None:
 
     @app.after_request
     def _in_the_language(response):
-        if response.mimetype in ("text/html", "application/manifest+json"):
+        if response.mimetype in ("text/html", "application/manifest+json", "application/atom+xml"):
             response.vary.update(("Cookie", "Accept-Language"))
         elif response.is_json and g.get("lang", i18n.DEFAULT) != i18n.DEFAULT and not response.direct_passthrough:
             # An API's message for the page ({"error": "…"}, a translation's error): said in the page's language

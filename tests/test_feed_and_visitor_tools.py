@@ -48,15 +48,41 @@ class FeedTests(WebTestCase):
         self.assertEqual(self.feed("?q=nothing-like-this").findall(f"{ATOM}entry"), [])
         page = self.client.get("/?source=CNA", headers=H).get_data(as_text=True)
         self.assertIn(
-            '<link rel="alternate" type="application/atom+xml" title="NewsBridge · CNA" href="/feed.xml?source=CNA">',
+            '<link rel="alternate" type="application/atom+xml" title="NewsBridge · CNA" '
+            'href="/feed.xml?source=CNA&amp;lang=ja">',
             page,
         )
-        self.assertIn('<a class="feed-here" href="/feed.xml?source=CNA"', page)
+        self.assertIn('<a class="feed-here" href="/feed.xml?source=CNA&amp;lang=ja"', page)
         # every other page offers the whole site's feed
         story_less = self.client.get(f"/a/{self.cna}", headers=H).get_data(as_text=True)
         self.assertIn(
-            '<link rel="alternate" type="application/atom+xml" title="NewsBridge" href="/feed.xml">', story_less
+            '<link rel="alternate" type="application/atom+xml" title="NewsBridge" href="/feed.xml?lang=ja">', story_less
         )
+
+    def test_a_feed_reader_gets_the_language_its_address_names(self):
+        # A reader app keeps no cookie and sends no language: a redirect that sets the cookie would leave it in Japanese
+        def feed(address, **headers):
+            response = self.app.test_client().get(address, headers={**H, **headers})
+            self.assertEqual(response.status_code, 200, address)
+            self.assertNotIn("Set-Cookie", response.headers)
+            self.assertLessEqual({"cookie", "accept-language"}, {name.lower() for name in response.vary})
+            return ET.fromstring(response.get_data())
+
+        lang = "{http://www.w3.org/XML/1998/namespace}lang"
+        self.assertEqual(feed("/feed.xml").get(lang), "ja")
+        for code, subtitle in (("en-GB", "translated"), ("ko", "번역"), ("zh-TW", "翻譯")):
+            with self.subTest(code):
+                found = feed(f"/feed.xml?source=CNA&lang={code}", **{"Accept-Language": "ja"})
+                self.assertEqual(found.get(lang), code)
+                self.assertIn(subtitle, found.findtext(f"{ATOM}subtitle"))
+                # Each language is a feed of its own, so an app that has both does not mix them up
+                here = found.find(f"{ATOM}link[@rel='self']").get("href")
+                self.assertEqual(here, f"http://localhost/feed.xml?source=CNA&lang={code}")
+                self.assertTrue(found.findtext(f"{ATOM}id").endswith(f"lang={code}"))
+        self.assertEqual(feed("/feed.xml?lang=xx").get(lang), "ja")  # not one of the four
+        self.client.set_cookie("lang", "ko", domain="localhost")
+        page = self.client.get("/?q=CNA", headers=H).get_data(as_text=True)
+        self.assertIn('href="/feed.xml?q=CNA&amp;lang=ko"', page)
 
     def test_a_headline_already_translated_comes_in_the_readers_language(self):
         # only what was already translated (the list's 見出しを訳す keeps it): the feed asks for nothing

@@ -284,7 +284,7 @@ def feeds_opml():
                 "type": "rss",
                 "text": name,
                 "title": name,
-                "xmlUrl": url_for("atom_feed", source=name, _external=True),
+                "xmlUrl": url_for("atom_feed", source=name, lang=i18n.current(), _external=True),
                 "htmlUrl": url_for("index", source=name, _external=True),
             },
         )

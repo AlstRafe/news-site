@@ -1,5 +1,6 @@
 {% extends "base.html" %}
-{% block head %}<title>{{ _('ニュース地図') }} · {% if days == 1 %}{{ _('24 時間') }}{% else %}{{ _('{n} 日', n=days) }}{% endif %} | {{ app_name }}</title>{% endblock %}
+{% block title %}{{ _('ニュース地図') }} · {% if days == 1 %}{{ _('24 時間') }}{% else %}{{ _('{n} 日', n=days) }}{% endif %} | {{ app_name }}{% endblock %}
+{% block description %}{{ _('見出しと書き出しに出てくる国名・首都名から、どの国の話題が多いかを数えています。国を押すとその国の記事を検索します。') }}{% endblock %}
 {% block main_class %} map-page{% endblock %}
 {% block content %}<a class="back" href="{{ url_for('index') }}">{{ _('記事一覧へ戻る') }}</a>
 <div class="list-head"><h1>{{ _('ニュース地図')|wbr }}</h1><span class="count">{{ _('{count} 件', count='{:,}'.format(total)) }}</span></div>

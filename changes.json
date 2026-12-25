@@ -2,6 +2,33 @@
   "changes": [
     {
       "day": "2026-12-25",
+      "kind": "better",
+      "pr": [60],
+      "ja": "NewsBridge のリンクを LINE・X・Discord などに貼ると、トップは大きな絵、読み比べ・今日のまとめ・ニュース地図・媒体くらべなどは、それぞれの題名と説明で出ます。前はどれも、小さなアイコンとトップの説明でした。",
+      "ko": "NewsBridge 링크를 카카오톡·X·Discord 등에 붙이면 첫 페이지는 큰 이미지로, 비교 읽기·오늘의 요약·뉴스 지도·매체 비교 등은 각각의 제목과 설명으로 나옵니다. 전에는 모두 작은 아이콘과 첫 페이지의 설명이었습니다.",
+      "en-GB": "A NewsBridge link pasted into X, Discord, LINE and other apps now shows a large picture for the front page, and its own title and description for the comparisons, Today's digest, the news map, the outlets and the other pages. All of them used to show a small icon and the front page's text.",
+      "zh-TW": "把 NewsBridge 的連結貼到 LINE、X、Discord 等 App 時，首頁會顯示大圖，比較閱讀、今日摘要、新聞地圖、媒體比較等頁面則顯示各自的標題與說明。先前一律只有小圖示和首頁的說明。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [60],
+      "ja": "フィード（Atom）と、全媒体のフィード一覧（OPML）を RSS リーダーに登録すると、いつも日本語で届いていました。登録したときに見ていた言語で届くようにしました。",
+      "ko": "피드(Atom)와 모든 매체의 피드 목록(OPML)을 RSS 리더에 등록하면 항상 일본어로 왔습니다. 이제 등록할 때 보고 있던 언어로 옵니다.",
+      "en-GB": "The feeds (Atom) and the list of every outlet's feed (OPML) always reached an RSS reader in Japanese. They now come in the language you were reading when you subscribed.",
+      "zh-TW": "把訂閱（Atom）和所有媒體的訂閱清單（OPML）加入 RSS 閱讀器後，收到的一律是日文。現在會以你訂閱時瀏覽的語言送達。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "better",
+      "pr": [60],
+      "ja": "ホーム画面に追加した NewsBridge のアイコンを長押しすると、読み比べ・今日のまとめ・保存した記事を直接開けます（Android と PC）。Android の丸いアイコンでも、絵の端が切れません。",
+      "ko": "홈 화면에 추가한 NewsBridge 아이콘을 길게 누르면 비교 읽기·오늘의 요약·저장한 기사를 바로 열 수 있습니다(Android와 PC). Android의 둥근 아이콘에서도 그림의 가장자리가 잘리지 않습니다.",
+      "en-GB": "Press and hold the NewsBridge icon on your home screen to open the comparisons, Today's digest or your saved articles directly (Android and PC). The icon is no longer cut at the edges where Android makes it round.",
+      "zh-TW": "長按加入主畫面的 NewsBridge 圖示，就能直接開啟比較閱讀、今日摘要或已儲存的文章（Android 與電腦）。在 Android 的圓形圖示中，圖案邊緣也不會再被裁掉。"
+    },
+    {
+      "day": "2026-12-25",
       "kind": "fix",
       "pr": [59],
       "ja": "タブレットの幅で検索すると、結果の上に並ぶボタンが画面の右へはみ出し、ページ全体が横に動いていました。2 段に折り返すようにしました。",
