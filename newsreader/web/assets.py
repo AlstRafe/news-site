@@ -1,7 +1,7 @@
 """HTTP caching and compression: the part of "fast page transitions" that is not the index (D-06).
 
 - Static files: URL carries a content hash (``?v=``) so they can be cached for a year
-  (``immutable``); served from a small in-memory cache, pre-gzipped.
+  (``immutable``), fonts by their name alone; served from a small in-memory cache, pre-gzipped.
 - HTML: weak ETag + 304, gzip. Article pages may be reused for 60 s (``private``) so a
   prefetched page opens instantly; the list revalidates every time (``no-cache``).
 - JSON API: never cached (``no-store``); large answers (whole-article translations) gzipped.
@@ -175,10 +175,10 @@ def init_app(app: Flask, *, dev: bool) -> None:
         if use_gzip:
             response.headers["Content-Encoding"] = "gzip"
         response.headers["Vary"] = "Accept-Encoding"
-        # Only a URL that names this exact content may be cached forever.
-        response.headers["Cache-Control"] = (
-            f"public, max-age={YEAR}, immutable" if request.args.get("v") == entry.digest else "no-cache"
-        )
+        # Only a URL that names this exact content may be cached forever, and a font: the style sheet names it without a
+        # version, so a font with other letters gets another name (tests/test_web.py).
+        kept = request.args.get("v") == entry.digest or filename.endswith(".woff2")
+        response.headers["Cache-Control"] = f"public, max-age={YEAR}, immutable" if kept else "no-cache"
         response.make_conditional(request)
         return response
 
