@@ -80,6 +80,12 @@ def isolated_instance():
     paths.SECRET_KEY_PATH = tmp / "secret_key"
     index.DEFAULT_DB_PATH = tmp / "library.sqlite3"
     status.STATUS_PATH = tmp / "status.json"
+    # The views are imported with the first site made. One made here, before any test: a view first imported while a test
+    # has a stand-in for a function would keep that stand-in for all the tests after it.
+    from newsreader.web import create_app
+
+    (tmp / "articles").mkdir()
+    create_app(tmp / "articles", tmp / "library.sqlite3", start_background=False, secret_key=b"k" * 32)
     yield tmp
     cache.CACHE_PATH, settings.SETTINGS_PATH, paths.SECRET_KEY_PATH, index.DEFAULT_DB_PATH, status.STATUS_PATH = saved
     paths.SETTINGS_PATH = saved_paths_settings

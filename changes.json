@@ -2,6 +2,15 @@
   "changes": [
     {
       "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [58],
+      "ja": "取得から 14 日で消えた記事のリンクを開くと、消えた理由が出るようにしました。ほかの読み比べと 1 つになったものは、まとまった先が開きます。絞り込みで 0 件のときに、関係のない文が出ていたのも直しました。",
+      "ko": "수집 후 14일이 지나 삭제된 기사의 링크를 열면 이제 삭제된 이유가 나옵니다. 다른 비교 읽기와 합쳐진 것은 합쳐진 쪽이 열립니다. 조건에 맞는 기사가 없을 때 관계없는 안내가 나오던 것도 고쳤습니다.",
+      "en-GB": "A link to an article that has left the site after its 14 days now says so, and a link to a comparison that was joined to another opens that one. A list narrowed down to nothing no longer shows an unrelated note.",
+      "zh-TW": "開啟擷取滿 14 天而刪除的文章連結時，現在會說明原因；已併入其他比較閱讀的，會開啟合併後的那一則。篩選結果為 0 篇時顯示無關說明的問題也已修正。"
+    },
+    {
+      "day": "2026-12-25",
       "kind": "better",
       "pr": [56],
       "ja": "記事ページの文字の大きさと「読み上げ」を、本文のすぐ上へ移しました。スマホでは、最初の画面に写真か本文が見えます。読み上げている間は「読み上げを止める」が画面に残ります。",
