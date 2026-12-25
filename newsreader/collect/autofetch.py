@@ -22,6 +22,7 @@ from urllib.robotparser import RobotFileParser
 
 from bs4 import BeautifulSoup
 
+from newsreader.collect.pictures import Pictures
 from newsreader.sources import MAX_HTML_BYTES, ReaderError, extract_article
 from newsreader.sources.slim import slim_if_equivalent
 
@@ -398,7 +399,7 @@ def _too_old(published: str) -> bool:
     return published < time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime(time.time() - days * 86400))
 
 
-def _fetch_article(source: dict, url: str, destination: Path) -> str:
+def _fetch_article(source: dict, url: str, destination: Path, pictures: Pictures | None = None) -> str:
     """Canonical URL when saved; "duplicate"; "skipped" (robots, size: try again next time);
     "unreadable" (not a readable article: remembered for a day, see SkipMemory)."""
     result = _download(url, MAX_HTML_BYTES)
@@ -441,6 +442,8 @@ def _fetch_article(source: dict, url: str, destination: Path) -> str:
         if slimmed:
             _log.info("Slimmed before saving: %d -> %d bytes (extraction identical)", len(data), len(kept))
         data = kept
+    if pictures is not None:  # first: the server lists the article within a minute of the file being there
+        pictures.prepare(target, article)
     temporary = target.with_suffix(".html.part")
     try:
         temporary.write_bytes(data)
@@ -467,6 +470,7 @@ def fetch_cycle(
     """
     totals = {}
     remembered = SkipMemory(skip_memory_path)
+    pictures = Pictures(_allowed_by_robots, db_path)
     # With a limit (test builds), stop adding once the library holds that many articles.
     held = sum(1 for _ in library_root.rglob("*.html")) if limit and library_root.is_dir() else 0
     for source in SOURCES:
@@ -517,7 +521,7 @@ def fetch_cycle(
                 skipped += 1
                 continue
             try:
-                result = _fetch_article(source, link, directory)
+                result = _fetch_article(source, link, directory, pictures)
             except (HTTPError, URLError, OSError, TimeoutError, ValueError, HTTPException) as exc:
                 _log.warning("%s article fetch failed (%s): %s", source["name"], type(exc).__name__, link)
                 failed += 1

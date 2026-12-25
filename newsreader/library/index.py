@@ -44,6 +44,8 @@ WRITE_BATCH = 24
 #: The background sync looks at every file at least this often even when neither the library's
 #: folders nor the database changed (an HTML file rewritten in place changes neither).
 FULL_PASS_SECONDS = 600.0
+#: Until a library holds so many (a page of the list), its articles are shown as they come, also in a collection.
+FIRST_ARTICLES = 24
 #: A read kept by ``kept_until_changed`` is used for at most this long, even when the database looks unchanged (a
 #: coarse file clock could hide a write). Visitors come minutes apart: with a minute here, each of them waited for
 #: every counting query again.
@@ -483,10 +485,13 @@ class BackgroundSync:
         db_path: Path,
         interval: float = 60.0,
         after_change: Callable[[dict], None] | None = None,
+        collecting: Callable[[], bool] = lambda: False,
     ):
         self.root_provider = root_provider
         self.after_change = after_change
+        self.collecting = collecting
         self._first = True
+        self._held = 0  # articles in the index after the last pass
         self.db_path = Path(db_path)
         self.interval = interval
         self._wake = threading.Event()
@@ -518,11 +523,16 @@ class BackgroundSync:
                 # of every row and every file (a small server's whole CPU, every minute). A pass
                 # asked for (trigger) always runs.
                 now = (folders_stamp(root), db_stamp(self.db_path))
-                if now == looked and time.monotonic() - full < FULL_PASS_SECONDS and not asked:
+                same = now == looked and time.monotonic() - full < FULL_PASS_SECONDS
+                # A collection indexes and groups what it saves itself, at its end. Until 2026-12-25 this thread
+                # did both as well for the files it saw arriving: most of a small server's CPU for a minute in
+                # every hour, taken from its readers. The first articles of all are still shown as they come.
+                if (same or (self._held >= FIRST_ARTICLES and self.collecting())) and not asked:
                     asked = self._wake.wait(self.interval)
                     self._wake.clear()
                     continue
                 result = sync(root, self.db_path, force=True)
+                self._held = result["total"]
                 looked, full = (folders_stamp(root), db_stamp(self.db_path)), time.monotonic()
                 changed = result["added"] or result["updated"] or result["removed"]
                 if self.after_change is not None and (changed or self._first):
@@ -544,8 +554,10 @@ def start_background_sync(
     db_path: Path,
     interval: float = 60.0,
     after_change: Callable[[dict], None] | None = None,
+    collecting: Callable[[], bool] = lambda: False,
 ) -> BackgroundSync:
-    return BackgroundSync(root_provider, db_path, interval, after_change).start()
+    """``collecting()``: whether the collector is at work on the library now (status.collecting)."""
+    return BackgroundSync(root_provider, db_path, interval, after_change, collecting).start()
 
 
 def folders_stamp(root: Path) -> tuple:

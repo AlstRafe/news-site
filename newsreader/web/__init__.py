@@ -215,6 +215,7 @@ def create_app(
     if start_background:
         from newsreader.library import pipeline
 
+        collecting = lambda: status.collecting(app.config["STATUS_PATH"])
         app.extensions["library_sync"] = index.start_background_sync(
             lambda: validate_directory(app.config["LIBRARY_ROOT"]),
             app.config["LIBRARY_DB"],
@@ -222,6 +223,7 @@ def create_app(
             after_change=lambda result: pipeline.after_sync(
                 result, app.config["LIBRARY_DB"], app.config["STATUS_PATH"]
             ),
+            collecting=collecting,
         )
         app.extensions[kept.EXTENSION] = kept.Pages()
         # The compiled templates stay on disk over a restart: compiling them was a seventh of the work of a start
@@ -230,11 +232,12 @@ def create_app(
         app.jinja_env.bytecode_cache = jinja2.FileSystemBytecodeCache(str(compiled))
         app.extensions["first_round"] = pipeline.keep_warm(
             app.config["LIBRARY_DB"],
-            sync_interval,
+            min(sync_interval, pipeline.LOOK_SECONDS),
             templates=app.jinja_env,
             pages=lambda: open_pages(app),
             later=lambda: open_pages(app, LATER_PAGES),
             made_of=lambda: kept.data(app),
+            collecting=collecting,
         )
         from newsreader.services import headlines
 

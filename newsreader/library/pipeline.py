@@ -104,15 +104,19 @@ def after_sync(result: dict, db_path: Path, status_path: Path) -> dict | None:
 
 #: Without a change the pages are opened again this often (web/kept.py keeps one for twice as long).
 PAGES_SECONDS = 900.0
+#: How often the server looks whether there is a change (a few stat calls): whoever comes before it has made the pages
+#: again waits for theirs.
+LOOK_SECONDS = 5.0
 
 
 def keep_warm(
     db_path: Path,
-    interval: float = 60.0,
+    interval: float = LOOK_SECONDS,
     templates=None,
     pages: Callable | None = None,
     later: Callable | None = None,
     made_of: Callable | None = None,
+    collecting: Callable[[], bool] = lambda: False,
 ) -> threading.Event:
     """In the web server: prepare what the pages ask for whenever the groups change (the
     collector regroups in its own process, so this looks rather than waits to be told). Each
@@ -124,6 +128,8 @@ def keep_warm(
     for the rest of this work, which now rests as long as it works. ``later``: opens more of them, after the rest.
     ``made_of``: what the pages are made of besides the index (web/kept.py ``data``). Without a change they are opened
     every ``PAGES_SECONDS``: what they say of the last 24 hours moves on.
+    ``collecting()``: whether the collector is at work now. Its changes come one after the other (articles, headlines,
+    groups, figures), so all of this is done once, when it is through.
     templates: the app's Jinja environment, compiled once at the start so that the first visitor to a page
     does not wait for it (about 0.3 s per page on a fast PC, seconds on the VM)."""
 
@@ -141,6 +147,9 @@ def keep_warm(
         started, warmed = True, None
         opened, of = 0.0, None  # when the pages were opened last, and what they were made of
         while True:
+            if not started and collecting():
+                time.sleep(interval)
+                continue
             now, data = index.db_stamp(db_path), made_of() if made_of is not None else None
             again = now != warmed or data != of or time.monotonic() - opened >= PAGES_SECONDS
             if again:  # else nothing to prepare (no query at all)

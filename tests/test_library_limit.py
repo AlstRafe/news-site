@@ -20,7 +20,7 @@ class LibraryLimitTests(unittest.TestCase):
         self.root = Path(tempfile.mkdtemp())
         self.fetched = []
 
-        def fetch(source, link, directory):
+        def fetch(source, link, directory, pictures):
             directory.mkdir(parents=True, exist_ok=True)
             (directory / f"{link.rsplit('/', 1)[1]}.html").write_text("<html></html>", encoding="utf-8")
             self.fetched.append(link)

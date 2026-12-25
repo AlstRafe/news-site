@@ -96,6 +96,17 @@ def minutes_since(iso_utc: str) -> int | None:
     return max(0, int((datetime.now(UTC) - moment).total_seconds() // 60))
 
 
+#: A collector that began longer ago than this and never said it was done was stopped on the way.
+COLLECTING_MINUTES = 20
+
+
+def collecting(path: Path | None = None) -> bool:
+    """Whether the collector is at work on the library: from its start until its articles are indexed and grouped."""
+    collector = read(path).get("collector") or {}
+    minutes = minutes_since(collector.get("started", "")) if collector.get("working") else None
+    return minutes is not None and minutes < COLLECTING_MINUTES
+
+
 def ago(iso_utc: str) -> str:
     """ "5分前", in the page's language (newsreader/i18n.py)."""
     minutes = minutes_since(iso_utc)
