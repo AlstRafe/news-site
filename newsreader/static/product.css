@@ -4034,17 +4034,18 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
       animation-timeline: view();
       animation-range: entry 0% cover 45%;
     }
-    /* A comparison: the outlets' columns come up one after another */
+    /* A comparison: the outlets' columns come up one after another. By length, not in % of the column: on a phone one
+       is 5,000 px long, and its head was pale until 1,900 px of it had passed. */
     .story-column {
       animation: rise var(--follow) both;
       animation-timeline: view();
-      animation-range: entry 0% cover 20%;
+      animation-range: entry 0px entry min(14rem, 30vh);
     }
     .story-column:nth-child(2) {
-      animation-range: entry 0% cover 26%;
+      animation-range: entry 0px entry min(18rem, 38vh);
     }
     .story-column:nth-child(n + 3) {
-      animation-range: entry 0% cover 32%;
+      animation-range: entry 0px entry min(22rem, 45vh);
     }
     /* ...and the timeline's dots run out along their lines */
     .story-chart .chart-dot {

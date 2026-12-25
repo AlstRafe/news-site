@@ -146,6 +146,19 @@ class HttpCachingTests(WebTestCase):
             "an unversioned URL must not be cached forever",
         )
 
+    def test_fonts_are_kept_a_year_under_the_address_the_styles_give(self):
+        html = self.client.get("/", headers=H).get_data(as_text=True)
+        early = re.findall(r'<link rel="preload" href="([^"]+)" as="font" type="font/woff2" crossorigin>', html)
+        styles = self.client.get("/static/product.css", headers=H).get_data(as_text=True)
+        named = re.findall(r'url\("([^"]+\.woff2)"\)', styles)
+        self.assertEqual(early, [f"/static/{name}" for name in named], "another address would be fetched twice")
+        # Browsers do not ask again for a year: a font with other letters in it needs another name.
+        marks = {"franklin-name.woff2": "c6720204d8ed", "franklin-figures.woff2": "6d2c46753368"}
+        for name in named:
+            font = self.client.get(f"/static/{name}", headers=H)
+            self.assertIn("immutable", font.headers["Cache-Control"])
+            self.assertEqual(hashlib.sha256(font.get_data()).hexdigest()[:12], marks[name], "other bytes, same name")
+
     def test_static_rejects_traversal_and_unknown_files(self):
         for path in ("/static/../app.py", "/static/..%2fapp.py", "/static/nope.css", "/static/"):
             self.assertIn(self.client.get(path, headers=H).status_code, (404, 308), path)

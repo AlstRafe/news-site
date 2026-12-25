@@ -2,6 +2,24 @@
   "changes": [
     {
       "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [53],
+      "ja": "スマホの「読み比べ」で、記事の多い媒体の列は、見出しや 1 本目の記事が薄い文字のままでした。画面に入ったところで、はっきり読めるようにしました。",
+      "ko": "스마트폰의 ‘비교 읽기’에서 기사가 많은 매체의 칸은 제목과 첫 기사가 옅은 글자로 남아 있었습니다. 이제 화면에 들어오면 바로 또렷하게 읽을 수 있습니다.",
+      "en-GB": "In Compare on a phone, the heading and first articles of an outlet with many reports stayed pale. They are now clear to read as soon as they come onto the screen.",
+      "zh-TW": "在手機的「比較閱讀」中，報導較多的媒體欄位，標題與前幾篇文章會一直呈現淺色。現在一進入畫面就能清楚閱讀。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "better",
+      "pr": [53],
+      "ja": "題字と時刻の数字が、ページを開くたびに一瞬だけ別の書体で出ていました。はじめから同じ書体で出るようにしました。",
+      "ko": "사이트 이름과 시각의 숫자가 페이지를 열 때마다 잠깐 다른 글꼴로 나왔습니다. 이제 처음부터 같은 글꼴로 나옵니다.",
+      "en-GB": "The site’s name and the figures in the times used to show in another typeface for a moment on each page. They now come up in their own from the start.",
+      "zh-TW": "每次開啟頁面時，網站名稱與時間的數字會先以別的字型短暫出現。現在一開始就會以同一種字型顯示。"
+    },
+    {
+      "day": "2026-12-25",
       "kind": "better",
       "pr": [52],
       "ja": "記事を印刷や PDF に保存すると、見出しと本文（表示している訳も）、元の記事のアドレスだけが出るようにしました。前は翻訳のボタンやメニューも一緒に出ていました。",
