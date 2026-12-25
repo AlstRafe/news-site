@@ -2429,13 +2429,8 @@ main.article > .back {
 .article a {
   color: var(--link);
 }
-/* the date line: outlet, time, reading time; the text size at the right */
+/* the date line: outlet, time, reading time */
 .article-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0.5rem 1rem;
   margin-top: 0;
   padding: 0;
   border: 0;
@@ -2444,12 +2439,6 @@ main.article > .back {
 }
 .article-meta .nb {
   white-space: nowrap;
-}
-.article-meta > span:first-child {
-  flex: 1 1 18rem;
-}
-.article-meta .text-size {
-  margin-left: auto;
 }
 .related-jump {
   color: var(--link);
@@ -2478,6 +2467,12 @@ main.article > .back {
   text-decoration-color: transparent;
   text-underline-offset: 0.22em;
 }
+/* they stand in the page from the start (added by the scripts they pushed the article down); each needs one */
+@media (scripting: none) {
+  .article-actions .act {
+    display: none;
+  }
+}
 .article-actions .act:hover {
   text-decoration-color: currentColor;
 }
@@ -2492,6 +2487,19 @@ main.article > .back {
   flex-wrap: wrap !important;
   overflow: visible !important;
   margin-top: 0.5rem;
+}
+/* after the text: sharing once more */
+.after-text {
+  margin-top: 1.5rem;
+}
+/* On a phone the title, one row of actions and then the article: 画像で共有 waits after the text */
+@media (max-width: 40rem) {
+  main.article {
+    padding-top: 0.5rem !important;
+  }
+  #article-actions [data-share-card] {
+    display: none;
+  }
 }
 .source-open {
   font-weight: 600;
@@ -2512,20 +2520,37 @@ main.article > .back {
   color: var(--soft);
   font-size: 0.82rem;
 }
-.text-size .act {
-  min-height: 2.25rem !important;
-  min-width: 2.25rem !important;
-  justify-content: center;
-  border-left: 1px solid var(--edge) !important;
-  color: var(--ink) !important;
-  text-decoration: none !important;
+/* 読み上げ and the text size, where the text begins: two controls in frames */
+.reading-tools {
+  flex-wrap: nowrap;
+  gap: 0.5rem;
+  margin-left: auto;
 }
-.text-size .act[aria-pressed="true"] {
+.reading-tools .act {
+  min-height: 2.25rem;
+  min-width: 2.25rem;
+  justify-content: center;
+  color: var(--ink) !important;
+  text-decoration: none;
+}
+#read-aloud {
+  padding: 0 0.75rem !important;
+  border: 1px solid var(--edge) !important;
+}
+.text-size .act {
+  border-left: 1px solid var(--edge) !important;
+}
+.reading-tools .act[aria-pressed="true"] {
   background: var(--link) !important;
   color: var(--on-link) !important;
 }
-.text-size .act[aria-pressed="true"]::before {
+.reading-tools .act[aria-pressed="true"]::before {
   content: none;
+}
+@media (scripting: none) {
+  .reading-tools {
+    display: none;
+  }
 }
 /* One running line of text: it breaks where a sentence would, on a phone too */
 .provenance {
@@ -2566,6 +2591,11 @@ main.article > .back {
 main.article > .lead-image {
   max-width: 58rem;
   margin: 2rem auto 0 !important;
+}
+@media (max-width: 40rem) {
+  main.article > .lead-image {
+    margin-top: 1rem !important;
+  }
 }
 .article-images figure {
   margin: 0;
@@ -2615,6 +2645,11 @@ main.article > .more-images {
   padding: 0 !important;
   background: none !important;
   border: 0 !important;
+}
+@media (max-width: 40rem) {
+  .translation-controls {
+    margin-top: 1.25rem !important;
+  }
 }
 .tc-row {
   display: flex;
@@ -2670,12 +2705,12 @@ main.article > .more-images {
 .reading-head {
   display: flex;
   flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.25rem 0.75rem;
+  align-items: center;
+  gap: 0.5rem 0.75rem;
   margin-bottom: 1.5rem;
   padding-bottom: 0.75rem;
   border-bottom: 1px solid var(--line);
-  font-size: 0.875rem;
+  font-size: 0.8125rem;
   color: var(--soft);
 }
 .reading-head h2 {
@@ -2683,6 +2718,28 @@ main.article > .more-images {
   font-size: 0.95rem;
   font-weight: 700;
   color: var(--ink);
+}
+/* on a phone the two controls take a row of their own, from edge to edge */
+@media (max-width: 650px) {
+  .reading-head {
+    margin-bottom: 1rem;
+  }
+  .reading-count {
+    display: none;
+  }
+  .reading-tools {
+    flex: 1 1 100%;
+    justify-content: space-between;
+  }
+  /* said to a screen reader only: the text is plain to see */
+  .reading-head h2 {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
 }
 .reading p {
   margin: 0 0 1.35em;
@@ -2750,8 +2807,8 @@ main.article > .more-images {
     animation: arrive 0.6s var(--settle) both;
   }
 }
-/* 続きから読む: a pill at the bottom left (the 対訳 switch floats at the right), and the paragraph it leads to
-   marked for a moment */
+/* 続きから読む and 読み上げを止める: a pill at the bottom left (the 対訳 switch floats at the right), and the
+   paragraph the first leads to marked for a moment */
 .resume-float {
   position: fixed;
   z-index: 20;
@@ -2781,12 +2838,18 @@ main.article > .more-images {
 }
 .reading p.resumed {
   background: color-mix(in srgb, var(--link) 10%, transparent);
-  box-shadow: -0.75rem 0 0 color-mix(in srgb, var(--link) 10%, transparent);
   transition: background 0.6s ease;
 }
+/* a bar beside the paragraph being read aloud, outside the text: its lines stay as they are */
 .reading p.speaking {
-  padding-left: 0.75rem;
-  border-left: 3px solid var(--link);
+  position: relative;
+}
+.reading p.speaking::before {
+  content: "";
+  position: absolute;
+  inset: 0.4em auto 0.4em -0.75rem;
+  width: 3px;
+  background: var(--link);
 }
 .num-check,
 .num-check-card {

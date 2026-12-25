@@ -546,6 +546,8 @@ def show_article(article_id: int):
             title_ja=headlines.get(record.get("title") or "", ""),
             said=headlines,
             minutes=reading_minutes(paragraphs, language),
+            # written in the page's language: there is nothing to translate
+            own_language=bool(language) and language == READER_SOURCE_LANGUAGE.get(i18n.current()),
         )
     )
     response.headers["Cache-Control"] = CACHE_PAGE

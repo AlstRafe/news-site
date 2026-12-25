@@ -184,9 +184,22 @@
   // otherwise the original in its language; the paragraph being read is marked and kept in view.
   const aloud = document.getElementById("read-aloud");
   const synth = window.speechSynthesis;
-  if (!aloud || !synth || !reader || typeof SpeechSynthesisUtterance === "undefined") return;
-  aloud.hidden = false;
+  if (!aloud) return;
+  // The button stands in the page from the start: put in here, it moved the text below it
+  if (!synth || !reader || typeof SpeechSynthesisUtterance === "undefined") {
+    aloud.hidden = true;
+    return;
+  }
   let speaking = false;
+  // the page follows the voice, away from the button at the head of the text: this one stays on screen
+  const halt = document.createElement("button");
+  halt.type = "button";
+  halt.className = "resume-float";
+  halt.textContent = T("読み上げを止める");
+  halt.addEventListener("click", () => {
+    stop();
+    aloud.focus({ preventScroll: true });
+  });
   const voiceFor = (lang) => {
     const prefix = (lang || "ja").toLowerCase().split("-")[0];
     const voices = synth.getVoices().filter((v) => v.lang.toLowerCase().replace("_", "-").startsWith(prefix));
@@ -200,7 +213,7 @@
     synth.cancel();
     reader.querySelectorAll(".speaking").forEach((p) => p.classList.remove("speaking"));
     aloud.setAttribute("aria-pressed", "false");
-    aloud.textContent = T("読み上げ");
+    halt.remove();
   };
   // where the screen's free space starts: under the header while it stays at the top, else the screen's top
   const headerBottom = () => Math.max(0, document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0);
@@ -218,7 +231,8 @@
     );
     speaking = true;
     aloud.setAttribute("aria-pressed", "true");
-    aloud.textContent = T("読み上げを止める");
+    document.querySelector(".resume-float")?.remove(); // 続きから読む has the same place
+    document.body.append(halt);
     paragraphs.slice(first).forEach((p, i, list) => {
       const lang = p.lang || p.closest("[lang]")?.lang || "ja";
       const voice = voiceFor(lang);

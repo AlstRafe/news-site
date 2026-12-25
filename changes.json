@@ -3,6 +3,33 @@
     {
       "day": "2026-12-25",
       "kind": "better",
+      "pr": [56],
+      "ja": "記事ページの文字の大きさと「読み上げ」を、本文のすぐ上へ移しました。スマホでは、最初の画面に写真か本文が見えます。読み上げている間は「読み上げを止める」が画面に残ります。",
+      "ko": "기사 페이지의 글자 크기와 ‘읽어 주기’를 본문 바로 위로 옮겼습니다. 스마트폰에서는 첫 화면에 사진이나 본문이 보입니다. 읽어 주는 동안에는 ‘읽기 멈추기’가 화면에 남아 있습니다.",
+      "en-GB": "On article pages, the text size and Read aloud now sit just above the text, so on a phone the picture or the opening is on the first screen. While an article is read aloud, Stop reading aloud stays on screen.",
+      "zh-TW": "文章頁面的字體大小與「朗讀」移到內文正上方，手機的第一個畫面就能看到照片或內文。朗讀時，「停止朗讀」會一直留在畫面上。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [56],
+      "ja": "英語の人が英語の記事を開いたときなど、自分の言語の記事にも「見出しは機械翻訳」と出ていました。出さないようにしました。",
+      "ko": "자기 언어로 쓰인 기사에도 ‘제목은 기계 번역’이라고 나오던 것을 고쳤습니다.",
+      "en-GB": "Articles already written in your language no longer say that the headline is machine translated.",
+      "zh-TW": "以自己的語言撰寫的文章，也會顯示「標題為機器翻譯」的說明。現在不再顯示。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [56],
+      "ja": "スマホで記事を開いた直後に、本文が 1 段下へ動いていました。「読書の記録」と「読み方診断」でも下の内容が動いていました。どれも最初から同じ位置に出るようにしました。",
+      "ko": "스마트폰에서 기사를 열자마자 본문이 한 줄 아래로 움직였습니다. ‘읽기 기록’과 ‘뉴스 읽기 진단’에서도 아래 내용이 움직였습니다. 이제 모두 처음부터 같은 자리에 나옵니다.",
+      "en-GB": "On a phone, an article no longer drops down a row just after it opens. The same goes for what stands below the Reading record and the Reading style quiz.",
+      "zh-TW": "在手機上開啟文章後，內文不再往下移一行；「閱讀紀錄」與「閱讀習慣診斷」下方的內容也不再移動。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "better",
       "pr": [54],
       "ja": "一面・読み比べ・まとめなどのページが、開いてすぐ出るようになりました。新しい記事が入ったときに、サーバーが先に作っておきます。記事のページも、はじめて開くときの待ち時間を短くしました。",
       "ko": "1면·비교 읽기·정리 같은 페이지가 열자마자 나옵니다. 새 기사가 들어오면 서버가 미리 만들어 둡니다. 기사 페이지도 처음 열 때 기다리는 시간을 줄였습니다.",
