@@ -7,11 +7,11 @@ from contextlib import closing
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
-from flask import abort, current_app, jsonify, render_template, request, url_for
+from flask import abort, current_app, jsonify, redirect, render_template, request, url_for
 
 from newsreader.library import arcs, article_tools, index, names, status, stories
 from newsreader.web.kept import ago, kept_page
-from newsreader.web.pages import article_picture, db_path, not_prepared, page_target, reader_lead, said
+from newsreader.web.pages import article_picture, db_path, gone, not_prepared, page_target, reader_lead, said
 from newsreader.web.routing import Routes
 
 routes = Routes()
@@ -232,11 +232,26 @@ def outlets_page():
     return response
 
 
+def _no_group(key: str):
+    """A kept or shared link to a group that is not there: on to the group its first article is in by now, or to that
+    article when it stands alone again."""
+    first = stories.first_article(key)
+    if first is None:
+        abort(404)
+    if now := stories.group_of(db_path(), first):
+        return redirect(url_for("story_page", key=now))
+    if index.get(db_path(), first):
+        return redirect(url_for("show_article", article_id=first))
+    if index.was_here(db_path(), first):
+        return gone("この読み比べはもうありません")
+    abort(404)
+
+
 @routes.get("/stories/<key>", "story_page")
 def story_page(key: str):
     story = stories.get_story(db_path(), key[:32])
     if story is None:
-        abort(404)
+        return _no_group(key[:32])
     reader_lead(story)
     _with_thumbs(story["members"])
     from newsreader.library import facts_watch

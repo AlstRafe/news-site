@@ -69,7 +69,7 @@ def _strings(node) -> list[str]:
 
 
 def _calls_to(tree, names: tuple[str, ...]) -> list[str]:
-    """First arguments of calls to these functions (text(…), i18n.text(…), _say(…))."""
+    """First arguments of calls to these functions (text(…), i18n.text(…), _say(…), gone(…))."""
     out = []
     for node in ast.walk(tree):
         if isinstance(node, ast.Call) and node.args:
@@ -113,7 +113,7 @@ def code_texts() -> set[str]:
     out = set()
     for path in sorted(PACKAGE.rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"))
-        out |= set(_calls_to(tree, ("text", "_say", "markup")))
+        out |= set(_calls_to(tree, ("text", "_say", "markup", "gone")))
     for pattern in MESSAGE_FILES:
         for path in sorted(PACKAGE.glob(pattern)):
             out |= set(_messages(ast.parse(path.read_text(encoding="utf-8"))))

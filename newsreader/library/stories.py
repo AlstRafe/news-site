@@ -531,6 +531,20 @@ def get_story(db_path: Path, key: str) -> dict | None:
     }
 
 
+def first_article(key: str) -> int | None:
+    """The article a group's key is named after (the smallest id in it), None for no key of ours."""
+    number = key.removeprefix("s")
+    return int(number) if key != number and number.isascii() and number.isdecimal() and len(number) < 19 else None
+
+
+def group_of(db_path: Path, article_id: int) -> str | None:
+    """The key of the group an article is in. Two groups that turn out to be the same news go on as one, under the
+    older key: a link to the other finds it by this."""
+    with closing(index.connect(db_path)) as db:
+        row = db.execute("SELECT story_key FROM story_members WHERE article_id = ?", (article_id,)).fetchone()
+    return row["story_key"] if row else None
+
+
 #: Headline language (story_items.lang) -> translation target code.
 LANG_TARGETS = {"en": "en", "zh": "zh-hant", "ko": "ko", "ja": "ja"}
 
