@@ -209,6 +209,7 @@
   "いちばん多い {source} が出典の {n}%・出典の 8 割が {count} 社": "{source}, the most cited, is {n}% of sources; 80% come from {count} organisations",
   "いちばん多い出典の割合": "Share of the most-cited source",
   "いま": "Now",
+  "いま、媒体で数字が違うニュースはありません。": "There are no stories right now where outlets give different figures.",
   "いまはつながっていません": "You're offline",
   "いまは新しい同期コードを作れません。時間をおいて試してください。": "A new sync code can't be made right now. Please try again later.",
   "いまは翻訳を止めているため、見出しと本文は原文のままです。": "Translation is switched off at the moment, so headlines and articles appear in their original language.",
@@ -753,7 +754,7 @@
   "媒体ごと": "By outlet",
   "媒体ごとに並べて読む": "Read side by side by outlet",
   "媒体で数字が違うニュース": "Stories where outlets give different figures",
-  "媒体どうしで、数字や言葉づかいがどう違うか。押したときだけ翻訳します。": "How the outlets differ in figures and wording. Translated only when you press.",
+  "媒体どうしで、数字や言葉づかい、発言がどう違うか。": "How the outlets differ in figures, wording and quotes.",
   "媒体のフィード（原文）": "Outlets' own feeds (original)",
   "安城": "Anseong",
   "安山": "Ansan",
@@ -793,6 +794,7 @@
   "成都": "Chengdu",
   "所要": "Took",
   "抱川": "Pocheon",
+  "押したときだけ翻訳します。": "Translated only when you press.",
   "拘束・逮捕": "Arrests",
   "指定が不正です。": "Invalid request.",
   "指定したディレクトリが見つかりません。": "The directory was not found.",
@@ -1231,6 +1233,7 @@
   "（開発版）": "(development version)"
  },
  "scripts": {
+  "2 つ以上の媒体が伝えた発言はありません。それぞれの記事が引用した発言です。": "No quote was reported by two or more outlets. These are the quotes in each article.",
   "2 つ以上の媒体が報じた同じ種類の数字（死者・負傷者・金額・割合など）は見つかりませんでした。": "No figures of the same kind (deaths, injured, money, percentages…) reported by two or more outlets were found.",
   "OPML を読めませんでした。": "Could not read the OPML.",
   "{count} 件": {
@@ -1245,9 +1248,9 @@
    "one": "{count} article",
    "other": "{count} articles"
   },
-  "{count} 本の見出しと書き出しから数字を拾いました（英語以外の記事は英訳して照合し、文は元の言語から訳しています）。": {
-   "one": "Figures taken from the headline and opening of {count} article (articles not in English are matched in English translation; sentences are translated from the original language).",
-   "other": "Figures taken from the headlines and openings of {count} articles (articles not in English are matched in English translation; sentences are translated from the original language)."
+  "{count} 本の見出しと書き出しから数字を拾いました。訳文の下は、その媒体の元の文です。": {
+   "one": "Figures taken from the headline and opening of {count} article. Below each translation is the outlet's own sentence.",
+   "other": "Figures taken from the headlines and openings of {count} articles. Below each translation is the outlet's own sentence."
   },
   "{count} 段落で、原文の数字が訳文に見当たりません。": {
    "one": "In {count} paragraph, a figure in the original is missing from the translation.",
@@ -1264,7 +1267,6 @@
    "one": "{n} day",
    "other": "{n} days"
   },
-  "{outlet} だけが使う言葉": "Words only {outlet} uses",
   "「{q}」の新着 {count} 件": {
    "one": "{count} new on ‘{q}’",
    "other": "{count} new on ‘{q}’"
@@ -1333,7 +1335,7 @@
   "右側に固定": "Pin to the right",
   "右側に固定（本文を隠さない）": "Pin to the right (keeps the text visible)",
   "同じニュース": "Same story",
-  "同じ発言を、各媒体がどう伝え（どう訳し）たか。英語以外の記事は英訳して照合し、文は元の言語から訳しています。": "How each outlet reported (and translated) the same words. Articles not in English are matched in English translation; sentences are translated from the original language.",
+  "同じ発言を、各媒体がどう伝え（どう訳し）たか。訳文の下は、その媒体の元の文です。": "How each outlet reported (and translated) the same words. Below each translation is the outlet's own sentence.",
   "同期しています…": "Syncing…",
   "同期しました。": "Synced.",
   "同期できませんでした。時間をおいて試してください。": "Couldn't sync. Please try again later.",
@@ -1407,9 +1409,9 @@
   "英国英語 IPA": "British English IPA",
   "見出しの英訳に失敗しました（英語の見出しだけで集計）": "Couldn't translate headlines into English (counting English headlines only)",
   "見出しの言葉を比べています…": "Comparing headline wording…",
+  "見出しを 1 つの言語にそろえて並べました。印は、ほかの媒体の見出しにない言葉です（訳し方の違いによることもあります）。": "The headlines side by side in one language. Marked words are in no other outlet's headline (sometimes only because they were translated differently).",
   "見出しを翻訳できませんでした。": "Couldn't translate headlines.",
   "見出しを訳す": "Translate headlines",
-  "見出し（英語以外は英訳）の言葉を媒体ごとに比べています。": "Headline wording compared by outlet (non-English headlines in English translation).",
   "言葉の違い": "Differences in wording",
   "言葉の違いを隠す": "Hide differences in wording",
   "言葉を比べられませんでした": "Couldn't compare wording",
@@ -1431,7 +1433,6 @@
   "閉じる": "Close",
   "開始できませんでした": "Couldn't start",
   "集計中…": "Counting…",
-  "韓国語の漢字語情報には国立国語院APIキーが必要です。": "Sino-Korean word information needs a National Institute of Korean Language API key.",
-  "（ほかの媒体と同じ言葉だけ）": "(only words other outlets use too)"
+  "韓国語の漢字語情報には国立国語院APIキーが必要です。": "Sino-Korean word information needs a National Institute of Korean Language API key."
  }
 }

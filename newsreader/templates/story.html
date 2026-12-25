@@ -47,7 +47,7 @@
 {% for m in c.members %}{{ item(m, true) }}{% endfor %}</section>{% endfor %}</div></div>{% endif %}
 {# The articles first; the comparisons follow, for whoever has read them. #}
 {% if story.columns|length > 1 %}<section class="insights" aria-labelledby="insights-title">
-<div class="insights-head"><h2 id="insights-title">{{ _('違いを見る')|wbr }}</h2><p class="hint">{{ _('媒体どうしで、数字や言葉づかいがどう違うか。押したときだけ翻訳します。') }}<span class="key-hint">{{ _('キー: F 数字・W 言葉・Q 発言・T 並べ方') }}</span></p>{% if disputes %}<span class="diff-flag">{{ figures_word(disputes, whole=True) }}</span>{% endif %}</div>
+<div class="insights-head"><h2 id="insights-title">{{ _('違いを見る')|wbr }}</h2><p class="hint">{{ _('媒体どうしで、数字や言葉づかい、発言がどう違うか。') }}{% if not visitor() %}{{ _('押したときだけ翻訳します。') }}{% endif %}<span class="key-hint">{{ _('キー: F 数字・W 言葉・Q 発言・T 並べ方') }}</span></p>{% if disputes %}<span class="diff-flag">{{ figures_word(disputes, whole=True) }}</span>{% endif %}</div>
 <div class="insight-buttons"><button type="button" class="secondary" id="compare-facts" aria-expanded="false" aria-controls="facts-panel">{{ _('数字を比べる') }}</button><button type="button" class="secondary" id="compare-words" aria-expanded="false" aria-controls="words-panel">{{ _('言葉の違い') }}</button><button type="button" class="secondary" id="compare-quotes" aria-expanded="false" aria-controls="quotes-panel">{{ _('発言を比べる') }}</button></div>
 <div class="insight-panel" id="facts-panel" hidden></div>
 <div class="insight-panel" id="words-panel" hidden></div>

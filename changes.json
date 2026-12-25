@@ -2,6 +2,15 @@
   "changes": [
     {
       "day": "2026-12-26",
+      "kind": "new",
+      "pr": [66],
+      "ja": "読み比べの「言葉の違い」を作り直しました。各媒体の見出しを読む言語にそろえて並べ、ほかの媒体の見出しにない言葉に印を付けます（前は英単語の一覧でした）。「数字を比べる」「発言を比べる」の文も、韓国語や中国語のままではなく訳を添えて出します。",
+      "ko": "비교 읽기의 ‘표현 차이’를 새로 만들었습니다. 각 매체의 제목을 읽는 언어로 맞춰 나란히 놓고, 다른 매체의 제목에 없는 말에 표시합니다(전에는 영어 단어 목록이었습니다). ‘숫자 비교’와 ‘발언 비교’의 문장도 원문만이 아니라 번역과 함께 보여 줍니다.",
+      "en-GB": "“Differences in wording” on a story’s page is new: every outlet’s headlines side by side in your language, with the words no other outlet uses marked (it used to be a list of single English words). The sentences under “Compare figures” and “Compare quotes” now come with their translation instead of in Korean or Chinese only.",
+      "zh-TW": "重做了比較閱讀的「用詞差異」：把各媒體的標題以您閱讀的語言並列，並標出其他媒體標題沒有的用詞（以前只是英文單字清單）。「比較數字」與「比較發言」的句子也會附上譯文，不再只有韓文或英文原文。"
+    },
+    {
+      "day": "2026-12-26",
       "kind": "fix",
       "pr": [65],
       "ja": "一面の「媒体で数字が違うニュース」に、実際には違わないニュースが出ていたのを直しました（壊れた車の台数をけが人の数と読む、など）。死者の数などが後の記事で増えただけのときは「時間とともに増加」と示し、食い違いと分けました。",

@@ -9,8 +9,9 @@ translated to English once and cached by the caller); nothing here translates or
    "BBC says 50 dead, Yonhap says at least 53" — with each report's time beside it, since a
    later report often carries an updated figure (``rises``: the count only went up).
    How the numbers are read: ``figures.py``. "About 20" does not contradict 21.
-2. Words (``framing``): the words of the English headlines that only one outlet uses, and the
-   ones every outlet uses — how each frames the same event.
+2. Quotes (``quote_groups``): the same statement as each outlet reported it.
+
+How each outlet words its headlines is compared in the reader's language: ``wording.py``.
 """
 
 from __future__ import annotations
@@ -156,65 +157,11 @@ def compare(members: list[dict]) -> list[dict]:
     return out
 
 
-# ---- words -------------------------------------------------------------------------------------
-
-_DISPLAY_WORD = re.compile(r"[A-Za-z][A-Za-z'’\-]*")
-_FRAMING_STOP = _STOP | frozenset("s us uk eu says said report reports reported amid".split())
-
-
-def _key(word: str) -> str:
-    lowered = word.lower().replace("’", "'")
-    lowered = re.sub(r"'s$", "", lowered)
-    stem = _stem(_CANON.get(lowered, lowered))
-    return _CANON.get(stem, stem)  # "kills" -> "kill" -> "dead", like "killed"
-
-
-def framing(members: list[dict], limit: int = 6) -> dict:
-    """Words of the English headlines (``pivot``) per outlet: ``{"shared": [words every outlet
-    uses], "only": {source: [words only this outlet uses]}}``; each word as most often written."""
-    surface: dict[str, dict[str, int]] = {}
-    by_outlet: dict[str, dict[str, int]] = {}
-    for member in members:
-        source = member.get("source") or "未分類"
-        pivot = member.get("pivot") or ""
-        for raw in _DISPLAY_WORD.findall(pivot):
-            word = raw.strip("'-’")
-            lowered = word.lower()
-            if len(lowered) < 3 or lowered in _FRAMING_STOP:
-                continue
-            key = _key(word)
-            if key in _FRAMING_STOP or len(key) < 3:
-                continue
-            surface.setdefault(key, {})
-            surface[key][word] = surface[key].get(word, 0) + 1
-            by_outlet.setdefault(source, {})
-            by_outlet[source][key] = by_outlet[source].get(key, 0) + 1
-    if len(by_outlet) < 2:
-        return {"shared": [], "only": {}}
-
-    def shown(key: str) -> str:
-        """The most frequent spelling; lower case when the word is ever written so (not a name)."""
-        forms = surface[key]
-        best = max(forms.items(), key=lambda kv: (kv[1], kv[0]))[0]
-        return best.lower() if any(form.islower() for form in forms) and not best.isupper() else best
-
-    keys_per_outlet = {source: set(words) for source, words in by_outlet.items()}
-    shared_keys = set.intersection(*keys_per_outlet.values())
-    total = {key: sum(words.get(key, 0) for words in by_outlet.values()) for key in surface}
-    shared = [shown(k) for k in sorted(shared_keys, key=lambda k: (-total[k], k))][:limit]
-    only = {}
-    for source, words in sorted(by_outlet.items(), key=lambda kv: kv[0].casefold()):
-        others = set().union(*(keys for s, keys in keys_per_outlet.items() if s != source))
-        mine = [k for k in words if k not in others]
-        mine.sort(key=lambda k: (-words[k], k))
-        only[source] = [shown(k) for k in mine[:limit]]
-    return {"shared": shared, "only": only}
-
-
 # ---- quotes ------------------------------------------------------------------------------------
 
 _QUOTE = re.compile(r"[“\"]([^”\"]{12,400})[”\"]|‘([^’]{12,300})’")
 _QUOTE_WORD = re.compile(r"[A-Za-z][A-Za-z'’\-]*")
+_QUOTE_STOP = _STOP | frozenset("s us uk eu says said report reports reported amid".split())
 QUOTE_MIN_WORDS = 4
 QUOTE_SAME = 0.35  # word overlap (Jaccard of content words) for "the same statement"
 
@@ -236,8 +183,15 @@ def quotes_in(text: str) -> list[Quote]:
     return found
 
 
+def word_key(word: str) -> str:
+    """An English word without its ending, one word for its synonyms: "kills", "killed", "deaths" → "dead"."""
+    lowered = re.sub(r"'s?$", "", word.lower().replace("’", "'"))
+    stem = _stem(_CANON.get(lowered, lowered))
+    return _CANON.get(stem, stem)
+
+
 def _content_words(text: str) -> set[str]:
-    return {_key(w) for w in _QUOTE_WORD.findall(text) if w.lower() not in _FRAMING_STOP and len(w) > 2}
+    return {word_key(w) for w in _QUOTE_WORD.findall(text) if w.lower() not in _QUOTE_STOP and len(w) > 2}
 
 
 def quote_groups(members: list[dict], limit: int = 8) -> list[dict]:

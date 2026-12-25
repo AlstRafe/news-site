@@ -11,11 +11,23 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from newsreader.library import compare, index
-from newsreader.services import cache, sentences
+from newsreader.services import cache, headlines, sentences
 from newsreader.services import translation as ts
 from newsreader.web import create_app
 
 H = {"Host": "localhost"}
+BBC_TITLE = "Houthi missile strike on Yemen camp kills 50"
+YONHAP_TITLE = "후티, 예멘 정부군 기지에 탄도미사일…최소 53명 사망"
+JA = {
+    BBC_TITLE: "フーシ派のミサイル、イエメンのキャンプで50人死亡",
+    YONHAP_TITLE: "フーシ派、イエメン政府軍の基地に弾道ミサイル…少なくとも53人死亡",
+}
+
+
+def keep(kind: str, target: str, said: dict[str, str]) -> None:
+    """Translations made outside the server, as the lists show them (services/headlines.py)."""
+    made = {f"{target}:{headlines.key(kind, text)}": translated for text, translated in said.items()}
+    cache.put_many(headlines.KIND, made, 3600)
 
 
 class ComparisonTests(unittest.TestCase):
@@ -177,28 +189,6 @@ class NameTests(unittest.TestCase):
         self.assertEqual(compare.names_in("The Louvre is blockaded in Paris on Monday"), ["Louvre", "Paris"])
 
 
-class FramingTests(unittest.TestCase):
-    def test_words_only_one_outlet_uses_and_shared_ones(self):
-        members = [
-            {"source": "BBC", "lang": "en", "pivot": "Houthi missile strike on Yemen camp kills 50"},
-            {
-                "source": "Yonhap",
-                "lang": "ko",
-                "pivot": "Houthis launch ballistic missile at Yemeni government forces base",
-            },
-            {"source": "Yonhap", "lang": "ko", "pivot": "Houthi missile kills at least 53 in Yemen"},
-        ]
-        found = compare.framing(members)
-        self.assertIn("missile", found["shared"])
-        self.assertIn("houthi", [w.lower() for w in found["shared"]])
-        self.assertIn("camp", found["only"]["BBC"])
-        self.assertIn("ballistic", found["only"]["Yonhap"])
-        self.assertNotIn("missile", found["only"]["Yonhap"])
-
-    def test_one_outlet_has_nothing_to_compare(self):
-        self.assertEqual(compare.framing([{"source": "BBC", "pivot": "A b c"}]), {"shared": [], "only": {}})
-
-
 class CompareApiTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
@@ -208,15 +198,15 @@ class CompareApiTests(unittest.TestCase):
             (
                 1,
                 "BBC",
-                "Houthi missile strike on Yemen camp kills 50",
+                BBC_TITLE,
                 "en",
-                "Houthi missile strike on Yemen camp kills 50",
+                BBC_TITLE,
                 "2026-10-19T16:20:00Z",
             ),
             (
                 2,
                 "Yonhap",
-                "후티, 예멘 정부군 기지에 탄도미사일…최소 53명 사망",
+                YONHAP_TITLE,
                 "ko",
                 "Houthis fire ballistic missile at Yemeni government base... at least 53 dead",
                 "2026-10-19T12:00:00Z",
@@ -317,12 +307,83 @@ class CompareApiTests(unittest.TestCase):
         self.assertTrue(by["Yonhap"]["shown"].startswith("[ja] 대통령은"))
         self.assertTrue(by["BBC"]["shown"].startswith("[ja] The president said"))
 
-    def test_words_glossed_in_the_readers_language(self):
+    def words(self) -> tuple[dict, dict[str, list[str]]]:
+        """The answer of 「言葉の違い」 in Japanese, and what is marked in each outlet's headlines."""
         reply = self.post("/api/story-words", {"key": "s1", "target": "ja"}).get_json()
-        only = {entry["source"]: [w["word"] for w in entry["words"]] for entry in reply["only"]}
-        self.assertIn("camp", only["BBC"])
-        self.assertIn("ballistic", only["Yonhap"])
-        self.assertTrue(all(w["gloss"].startswith("[ja]") for w in reply["shared"]))
+        marked = {}
+        for outlet in reply["outlets"]:
+            phrases = [phrase for headline in outlet["headlines"] for phrase in headline["phrases"]]
+            marked[outlet["source"]] = "".join(piece for phrase in phrases for piece, own in phrase if own)
+        return reply, marked
+
+    def test_words_are_compared_in_the_readers_language(self):
+        with mock.patch.object(ts, "_translate_batch", lambda provider, texts, target: [JA[text] for text in texts]):
+            reply, marked = self.words()
+        self.assertEqual((reply["tag"], reply["shared"]), ("ja", ["フーシ", "ミサイル", "イエメン", "死亡"]))
+        self.assertEqual(marked, {"BBC": "キャンプ", "Yonhap": "政府軍基地弾道"})
+        first = reply["outlets"][0]["headlines"][0]  # the newest report first, as it is written
+        self.assertEqual((first["id"], first["published"]), (1, "2026-10-19T16:20:00Z"))
+        self.assertEqual("".join(piece for phrase in first["phrases"] for piece, _ in phrase), JA[BBC_TITLE])
+
+    def test_words_are_compared_when_the_translator_is_down(self):
+        with mock.patch.object(ts, "_translate_batch", side_effect=ts.TranslationError("down")):
+            reply, marked = self.words()  # no headline is translated yet: in English
+            self.assertEqual(reply["tag"], "en")
+            self.assertIn("camp", marked["BBC"])
+            keep("title", "ja", JA)
+            reply, marked = self.words()
+        self.assertEqual((reply["tag"], marked["BBC"]), ("ja", "キャンプ"))
+
+    def without_a_key(self):
+        """A server as the public one is: every translation comes from outside, for the owner too."""
+        return mock.patch.multiple(
+            ts,
+            provider_ready=lambda provider=None: False,
+            _translate_batch=mock.Mock(side_effect=ts.TranslationError("no key")),
+        )
+
+    def test_quotes_without_a_key_are_those_of_the_openings(self):
+        said = 'The president said: "We will respond firmly to this criminal attack on our soldiers."'
+        opening = '대통령은 "이번 범죄적 공격에 단호히 대응하겠다"고 말했다. 회의는 두 시간 이어졌다.'
+        self.contents[1]["paragraphs"] = [said, "More later."]
+        with closing(index.connect(self.db)) as db, db:
+            db.execute("UPDATE articles SET lead = ? WHERE id = 1", (said,))
+            db.execute("UPDATE articles SET lead = ? WHERE id = 2", (f"(서울=연합뉴스) 홍길동 기자 = {opening}",))
+        english = 'The president said, "We will firmly respond to this criminal attack." The meeting took two hours.'
+        keep("lead", "en", {opening: english})
+        keep(
+            "lead",
+            "ja",
+            {
+                said: "大統領は「わが兵士への犯罪的な攻撃に断固として対応する」と述べた。",
+                opening: "大統領は「今回の犯罪的な攻撃に断固対応する」と話した。会議は2時間続いた。",
+            },
+        )
+        with self.without_a_key():
+            reply = self.post("/api/story-quotes", {"key": "s1", "target": "ja"}).get_json()
+        self.assertEqual(reply["groups"][0]["outlets"], 2)
+        quotes = {quote["source"]: (quote["shown"], quote["original"]) for quote in reply["groups"][0]["quotes"]}
+        self.assertEqual(quotes["BBC"], ("大統領は「わが兵士への犯罪的な攻撃に断固として対応する」と述べた。", said))
+        self.assertEqual(
+            quotes["Yonhap"],
+            (
+                "大統領は「今回の犯罪的な攻撃に断固対応する」と話した。",  # the one sentence of the opening
+                '대통령은 "이번 범죄적 공격에 단호히 대응하겠다"고 말했다.',
+            ),
+        )
+
+    def test_figures_without_a_key_come_with_the_outlets_own_words(self):
+        opening = self.contents[2]["paragraphs"][0]
+        with closing(index.connect(self.db)) as db, db:
+            db.execute("UPDATE articles SET lead = ? WHERE id = 2", (opening,))
+        keep("lead", "ja", {opening: "フーシ派がミサイルを発射した。少なくとも53人が死亡したと政府が明らかにした。"})
+        with self.without_a_key():
+            reply = self.post("/api/story-facts", {"key": "s1", "target": "ja"}).get_json()
+        dead = next(category for category in reply["categories"] if category["kind"] == "dead")
+        facts = {row["source"]: row["facts"][0] for row in dead["rows"]}
+        said = (facts["BBC"]["shown"], facts["BBC"]["original"])
+        self.assertEqual(said, ("", "The Houthis fired a missile at a camp in Yemen, killing 50 people."))
+        self.assertEqual(facts["Yonhap"]["shown"], "少なくとも53人が死亡したと政府が明らかにした。")
 
     def test_bad_requests(self):
         self.assertEqual(self.post("/api/story-facts", {"key": "s999", "target": "ja"}).status_code, 404)

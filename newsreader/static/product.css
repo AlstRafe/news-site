@@ -333,7 +333,7 @@ figcaption,
 /* Japanese and Chinese texts the server cut between phrases (<wbr>, newsreader/phrases): lines break only there and
    at spaces and punctuation, in every browser (word-break: auto-phrase is Chrome's alone); a phrase too long for
    the line still breaks. Korean breaks between words. */
-:where(*):has(> wbr) {
+:where(*):has(> wbr, > mark > wbr) {
   word-break: keep-all;
   overflow-wrap: anywhere;
 }
@@ -3348,23 +3348,64 @@ a:hover > .chart-dot {
   margin-top: 1.5rem;
   padding: 0 !important;
 }
+.insight-panel > .hint {
+  margin: 0 0 1rem;
+}
+.fact-trail {
+  gap: 0.3rem 0.7rem;
+}
 .fact-trail [role="listitem"],
 .fact-trail li {
+  padding: 0;
   background: none !important;
   border: 0 !important;
 }
-.word-chips .word-chip,
-.word-chips.only .word-chip,
-.word-chips.shared .word-chip {
-  background: none !important;
-  color: var(--ink) !important;
-  border: 0 !important;
-  border-bottom: 1px solid var(--line) !important;
-  padding: 0.1rem 0.15rem 0.15rem !important;
+.quote-shared {
+  padding: 0;
 }
-.word-chips.only .word-chip {
-  border-bottom-color: var(--ink) !important;
+/* 言葉の違い: each outlet's headlines in the reader's language, what only it says under the marker */
+.word-group {
+  padding: 1rem 0;
+  border-top: 1px solid var(--line);
+}
+.word-group h3 {
+  margin: 0 0 0.45rem;
+  font-size: 0.875rem;
+  line-height: 1.7;
+}
+.word-group ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.shared-words {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.2rem 1.1rem;
   font-weight: 700;
+}
+.worded li + li {
+  margin-top: 0.8rem;
+}
+.worded a {
+  display: block;
+  font-size: 1.06rem;
+  line-height: 1.65;
+  text-decoration: none;
+}
+.worded a:hover {
+  text-decoration: underline;
+}
+.worded time {
+  font-size: 0.78rem;
+  color: var(--soft);
+}
+@media (min-width: 48rem) {
+  .word-group {
+    display: grid;
+    grid-template-columns: 12rem minmax(0, 1fr);
+    gap: 0 1.5rem;
+  }
 }
 @media (hover: none) {
   .key-hint {

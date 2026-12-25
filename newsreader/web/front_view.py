@@ -7,9 +7,7 @@ Everything is read from the index and the translations already kept: nothing is 
 from __future__ import annotations
 
 import json
-import re
 from datetime import UTC, datetime, timedelta
-from itertools import pairwise
 from pathlib import Path
 from urllib.parse import unquote
 
@@ -17,9 +15,9 @@ from flask import request
 
 from newsreader import i18n
 from newsreader.branding import OUTLET_COUNTRY, source_language
-from newsreader.library import genres, index, stories, stories_core
+from newsreader.library import genres, index, stories, stories_core, wording
 from newsreader.services import headlines, translation
-from newsreader.web import public
+from newsreader.web import marks, public
 
 #: Newest headlines in the wire, and how many of them one outlet may fill (Yonhap sends half of all news).
 WIRE, WIRE_PER_OUTLET = 8, 4
@@ -164,65 +162,6 @@ def _active(db: Path, since: str) -> list[str]:
     return [row["source"] for row in rows]
 
 
-# ---- 見出しの違い ----------------------------------------------------------------------
-
-#: A piece worth marking: a run of kanji, katakana, Hangul or Latin letters, or a number with its unit.
-_PIECE = re.compile(
-    r"\d[\d,.]*\s?(?:[%％兆億万萬억만조]+|[かカヵヶケ個]?月|년|개월|分|時間|日|시간|일)?[人名件社年位歳台隻명건대]?"
-    r"|[\u4e00-\u9fff々]{2,}|[ァ-ヴー]{3,}|[가-힣]{2,}|[A-Za-z][A-Za-z'’-]{3,}"
-)
-_COMMON = frozenset(
-    "said says after over with from that this have will into more than amid against their about being were been when "
-    "what which news first year years were could would should".split()
-)
-
-
-def only_here(texts: list[str], most: int = 2) -> list[list[str]]:
-    """For each headline, at most ``most`` pieces no other headline has: numbers first, then the longest."""
-    folded = [text.casefold() for text in texts]
-    out = []
-    for i, text in enumerate(texts):
-        others = [other for j, other in enumerate(folded) if j != i and other]
-        found = []
-        for piece in dict.fromkeys(match.group().strip() for match in _PIECE.finditer(text)):
-            key = piece.casefold()
-            if key in _COMMON or any(key in other or key[:4] in other for other in others):
-                continue
-            found.append(piece)
-        found.sort(key=lambda piece: (not piece[0].isdigit(), -len(piece)))
-        out.append(found[:most] if others else [])
-    return out
-
-
-def marked(text: str, pieces: list[str]):
-    """``text`` as markup with ``pieces`` in <mark>, its lines breaking where those of the headline without them do
-    (cut on its own, a piece says nothing of the words beside it: 「致死性ド / ローン攻撃を」)."""
-    from markupsafe import Markup, escape
-
-    from newsreader.phrases import chunks
-    from newsreader.web import wbr
-
-    if not pieces:
-        return wbr(text)
-    whole, edges = "", set()
-    for chunk in chunks(text, i18n.current()):
-        edges.add(len(whole))
-        whole += chunk
-    # the phrase rules hold spaces and places with characters of their own (U+00A0, U+2060)
-    held = ["\u2060?".join("[ \u00a0]" if char.isspace() else re.escape(char) for char in piece) for piece in pieces]
-    out, last = Markup(""), 0
-    for found in [*re.finditer("|".join(held), whole), None]:
-        start, end = found.span() if found else (len(whole), len(whole))
-        for a, b, tag in ((last, start, "%s"), (start, end, "<mark>%s</mark>")):
-            if a == b:
-                continue
-            places = [a, *sorted(edge for edge in edges if a < edge < b), b]
-            words = Markup("<wbr>").join(escape(whole[i:j]) for i, j in pairwise(places))
-            out += Markup("<wbr>" if a and a in edges else "") + Markup(tag) % words
-        last = end
-    return out
-
-
 # ---- the parts ------------------------------------------------------------------------
 
 
@@ -248,6 +187,7 @@ def lead_story(story: dict, active: list[str]) -> dict:
     """The story that leads the page, with its axis and each outlet's own headline side by side."""
     from newsreader.web.pages import READER_SOURCE_LANGUAGE
 
+    mine = READER_SOURCE_LANGUAGE.get(i18n.current(), "ja")
     lead = next((m for m in story["members"] if m["id"] == story["lead_id"]), story["members"][0])
     seen: dict[str, dict] = {}
     for member in [lead, *sorted(story["members"], key=lambda m: m["published"] or "")]:
@@ -255,14 +195,14 @@ def lead_story(story: dict, active: list[str]) -> dict:
     versions = list(seen.values())[:4]
     in_page_language(versions)
     # The big headline is one the reader can read: an outlet's of their language, else one with its translation
-    if not lead["ja"] and source_language(lead["source"]) != READER_SOURCE_LANGUAGE.get(i18n.current(), ""):
+    if not lead["ja"] and source_language(lead["source"]) != mine:
         lead = next((version for version in versions if version["ja"]), lead)
     said = [version["ja"] or version["title"] for version in versions]
-    # Words are compared only between headlines in one language: all translated, or all of outlets that share one
-    written = {"" if version["ja"] else source_language(version["source"]) for version in versions}
-    differing = only_here(said) if len(written) == 1 else [[] for _ in said]
-    for version, text, pieces in zip(versions, said, differing):
-        version["text"], version["marked"] = text, marked(text, pieces)
+    # Words are compared only between headlines in one language: the reader's, or that of outlets that share one
+    written = {mine if version["ja"] else source_language(version["source"]) for version in versions}
+    differing = wording.only_here(said, *written) if len(written) == 1 and all(written) else [[] for _ in said]
+    for version, text, own in zip(versions, said, differing):
+        version["text"], version["marked"] = text, marks.markup(text, own)
         version["country"] = OUTLET_COUNTRY.get(version["source"], "")
     story["article"], story["versions"], story["axis"] = lead, versions, axis(story, active)
     story["differs"] = any(differing)
