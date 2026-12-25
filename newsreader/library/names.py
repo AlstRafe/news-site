@@ -57,6 +57,19 @@ def table() -> dict[str, dict]:
     return tomllib.loads(TABLE.read_text(encoding="utf-8"))
 
 
+def in_taiwan(text: str) -> str:
+    """A Chinese translation in the words of Taiwan: 「特朗普：導彈…」 → 「川普：飛彈…」. Done twice, it changes nothing more."""
+    pattern, words = _taiwan()
+    return pattern.sub(lambda found: words[found[0]], text)
+
+
+@functools.cache
+def _taiwan() -> tuple[re.Pattern, dict[str, str]]:
+    words = table()["taiwan"]
+    pattern = "|".join(sorted(words, key=lambda word: -len(plain(word))))
+    return re.compile(pattern), {plain(word): said for word, said in words.items()}
+
+
 def _rows():
     """(en, ja, ko, zh-hant, the expressions of the table that find it) for each line of the table that is a name
     (a term like "listed" has no capital in English)."""

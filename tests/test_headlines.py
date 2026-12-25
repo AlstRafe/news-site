@@ -272,6 +272,19 @@ class SiteTests(unittest.TestCase):
         )
         self.assertEqual(translation.finished("lead", "ja", "a　b", "前半 後半。"), "前半後半。")
 
+    def test_chinese_is_told_in_the_words_of_taiwan(self):
+        for said, shown in (
+            ("特朗普：導彈防禦與英偉達芯片", "川普：飛彈防禦與輝達晶片"),
+            ("索馬里蘭、索馬里與哈薩克斯坦", "索馬利蘭、索馬利亞與哈薩克"),
+            ("艾迪拜恩在迪拜，貨品在室內存放，博客來漲價", "艾迪拜恩在杜拜，貨品在室內存放，博客來漲價"),
+            ("重大項目進入廢除程序", "重大項目進入廢除程序"),  # said in Taiwan too, of other things
+        ):
+            for kind in ("title", "lead"):
+                with self.subTest(said=said, kind=kind):
+                    self.assertEqual(translation.finished(kind, "zh-hant", "source", said), shown)
+                    self.assertEqual(translation.finished(kind, "zh-hant", "source", shown), shown)
+        self.assertEqual(translation.finished("lead", "ja", "source", "特朗普"), "特朗普")
+
     def test_datelines_are_left_out(self):
         for text, expected in (
             ("(베이징=연합뉴스) 한종구 특파원 = 미국과 중국이", "미국과 중국이"),

@@ -2,6 +2,15 @@
   "changes": [
     {
       "day": "2026-12-26",
+      "kind": "fix",
+      "pr": [67],
+      "ja": "繁体字中国語で読むときの見出しと書き出しの訳を、台湾の言い方にそろえました（人名、国名、技術の用語など）。検索でも台湾の言い方で見つかります。「発言を比べる」では、訳があるのに英文のまま出ていた発言も直しました。",
+      "ko": "번체 중국어로 읽을 때 제목과 첫 부분의 번역을 대만식 표현으로 통일했습니다(인명, 국명, 기술 용어 등). 검색에서도 대만식 표현으로 찾을 수 있습니다. ‘발언 비교’에서는 번역이 있는데도 영문 그대로 나오던 발언도 고쳤습니다.",
+      "en-GB": "Headlines and openings translated into Traditional Chinese now use the words of Taiwan throughout (people, countries, technical terms), and the search finds them by those words. “Compare quotes” no longer shows a quote in English when it has a translation.",
+      "zh-TW": "繁體中文的標題與開頭譯文統一採用台灣用語（人名、國名、科技用語等），搜尋時也能以台灣用語找到。「比較發言」中，明明有譯文卻仍顯示英文的發言也已修正。"
+    },
+    {
+      "day": "2026-12-26",
       "kind": "new",
       "pr": [66],
       "ja": "読み比べの「言葉の違い」を作り直しました。各媒体の見出しを読む言語にそろえて並べ、ほかの媒体の見出しにない言葉に印を付けます（前は英単語の一覧でした）。「数字を比べる」「発言を比べる」の文も、韓国語や中国語のままではなく訳を添えて出します。",

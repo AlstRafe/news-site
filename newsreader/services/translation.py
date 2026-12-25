@@ -16,6 +16,7 @@ import urllib.request
 import truststore
 
 from newsreader import i18n
+from newsreader.library.names import in_taiwan
 from newsreader.services import headlines
 from newsreader.services.cache import find as cache_find
 from newsreader.services.cache import get as cache_get
@@ -470,6 +471,8 @@ def finished(kind: str, target: str, source: str, text: str, analysed: bool = Tr
     wide space between its parts. Done twice, it changes nothing more.
 
     ``analysed=False``: without the endings, which need the analyser (ja_polish) and its 80 MB of dictionary."""
+    if target == "zh-hant":
+        text = in_taiwan(text)
     if target != "ja" and (target != "zh-hant" or kind != "title"):
         return text
     from newsreader.services import ja_polish
@@ -516,7 +519,7 @@ def everything_kept(texts: list[tuple[str, str]]) -> dict[str, list[str]]:
             name = hashlib.sha256((prefix + "\0" + target + "\0" + text).encode("utf-8")).hexdigest()
             if text and isinstance(value := own[kind].get(name), str):
                 said[at] = value
-        out[target] = said
+        out[target] = [in_taiwan(text) for text in said] if target == "zh-hant" else said
     return out
 
 
