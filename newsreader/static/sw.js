@@ -2,6 +2,7 @@
 // - pages: from the network; the articles opened lately (RECENT) and the ones saved (後で読む, kept until unsaved)
 //   are also kept on this device, and shown from there when the network fails; anything else falls back to /offline.
 // - versioned assets (?v=<hash>) and article pictures: from this device once fetched (their address names the content).
+//   Of an asset only the newest version is kept, which a page kept with an older one uses too when the network fails.
 // - 新着を知らせる語: a tap on the device notification opens the article.
 "use strict";
 const SCOPE = new URL(self.registration.scope).pathname; // "/news/"
@@ -51,14 +52,35 @@ const page = async (request) => {
   }
 };
 
-const fromDevice = async (request, name, limit) => {
-  const cache = await caches.open(name);
+const ANY_VERSION = { ignoreSearch: true };
+const putAsset = async (cache, request, response) => {
+  for (const older of await cache.keys(request, ANY_VERSION)) await cache.delete(older);
+  await cache.put(request, response);
+};
+
+const asset = async (request) => {
+  const cache = await caches.open("nb-static");
+  const hit = await cache.match(request);
+  if (hit) return hit;
+  try {
+    const response = await fetch(request);
+    if (usable(response)) await putAsset(cache, request, response.clone());
+    return response;
+  } catch (error) {
+    const older = await cache.match(request, ANY_VERSION);
+    if (older) return older;
+    throw error;
+  }
+};
+
+const picture = async (request) => {
+  const cache = await caches.open("nb-img");
   const hit = await cache.match(request);
   if (hit) return hit;
   const response = await fetch(request);
   if (usable(response)) {
     await cache.put(request, response.clone());
-    if (limit) trim(name, limit);
+    trim("nb-img", PICTURES);
   }
   return response;
 };
@@ -71,8 +93,8 @@ self.addEventListener("fetch", (event) => {
   const path = "/" + url.pathname.slice(SCOPE.length);
   if (request.mode === "navigate") event.respondWith(page(request));
   else if ((path.startsWith("/static/") || path.startsWith("/i18n/")) && url.searchParams.has("v"))
-    event.respondWith(fromDevice(request, "nb-static", 0));
-  else if (path.startsWith("/img/")) event.respondWith(fromDevice(request, "nb-img", PICTURES));
+    event.respondWith(asset(request));
+  else if (path.startsWith("/img/")) event.respondWith(picture(request));
 });
 
 // 後で読む: the page and its first pictures are kept until the article is unsaved. It asks as a navigation does: the
@@ -85,6 +107,7 @@ const keep = async (address) => {
   if (!usable(response)) return;
   const html = await response.clone().text();
   await (await caches.open("nb-kept")).put(url.pathname, response);
+  // their addresses without the site's own path, which at() puts before them again
   const pictures = [...new Set(html.match(/\/img\/\d+\/\d+\?[^"'\s<>]+/g) || [])].slice(0, KEEP_PICTURES);
   const assets = [...new Set(html.match(/\/(?:static|i18n)\/[^"'\s<>]+\?v=[0-9a-f]+/g) || [])];
   for (const [list, name] of [
@@ -92,12 +115,13 @@ const keep = async (address) => {
     [assets, "nb-static"],
   ])
     for (const path of list) {
-      const target = new URL(path.replace(/&amp;/g, "&"), url);
-      if (!own(target)) continue;
+      const target = new URL(at(path.replace(/&amp;/g, "&")), url);
       const cache = await caches.open(name);
       if (await cache.match(target)) continue;
-      const picture = await fetch(target, { credentials: "same-origin" }).catch(() => null);
-      if (usable(picture)) await cache.put(target, picture);
+      const file = await fetch(target, { credentials: "same-origin" }).catch(() => null);
+      if (!usable(file)) continue;
+      if (name === "nb-static") await putAsset(cache, target, file);
+      else await cache.put(target, file);
     }
 };
 const drop = async (address) => {

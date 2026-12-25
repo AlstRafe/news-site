@@ -4,6 +4,15 @@
       "day": "2026-12-25",
       "kind": "fix",
       "pr": [49],
+      "ja": "「後で読む」で保存した記事が、電波のない所で写真なしで開いたり、サイトが更新されたあとに端末から消えたりしていたのを直しました。",
+      "ko": "‘나중에 읽기’로 저장한 기사가 연결되지 않은 곳에서 사진 없이 열리거나, 사이트가 업데이트된 뒤 기기에서 사라지던 문제를 고쳤습니다.",
+      "en-GB": "Articles saved with “Read later” opened without their pictures when you had no connection, and could vanish from your device after an update of the site. Both are fixed.",
+      "zh-TW": "修正用「稍後閱讀」儲存的文章，在沒有連線時開啟會沒有照片，以及網站更新後可能從裝置上消失的問題。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [49],
       "ja": "iPhone と Firefox で、開いた記事に虫眼鏡（全サイト検索）が出ず、選んだ文字の大きさにもならないことがあったのを直しました。",
       "ko": "iPhone과 Firefox에서 기사를 열면 돋보기(전체 사이트 검색)가 나오지 않거나, 고른 글자 크기로 표시되지 않는 경우가 있던 문제를 고쳤습니다.",
       "en-GB": "On an iPhone and in Firefox, an article could open without the magnifying glass (the search across all sites) and without the text size you had chosen. That is fixed.",

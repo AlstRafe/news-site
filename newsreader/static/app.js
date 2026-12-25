@@ -76,9 +76,9 @@
 
   // 1d. The reader's own time zone, for the times on the pages (web/zones.py): the server knows it from the next page on.
   const zoneHere = Intl.DateTimeFormat().resolvedOptions().timeZone;
-  if (zoneHere && !document.cookie.split("; ").includes(`tz=${zoneHere}`)) {
+  if (zoneHere && !document.cookie.split("; ").includes(`newsbridge-zone=${zoneHere}`)) {
     const secure = location.protocol === "https:" ? "; secure" : "";
-    document.cookie = `tz=${zoneHere}; path=/; max-age=31536000; samesite=lax${secure}`;
+    document.cookie = `newsbridge-zone=${zoneHere}; path=${base}/; max-age=31536000; samesite=lax${secure}`;
   }
 
   // 1e. The masthead's clocks: the time in the outlets' cities, kept going (the server wrote the time it was made at).

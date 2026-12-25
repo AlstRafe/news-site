@@ -20,6 +20,31 @@ from newsreader.library import index, sync
 from newsreader.web import public
 
 STATIC = Path(__file__).resolve().parents[1] / "newsreader" / "static"
+#: The service worker told to keep an article, on a device that has the site's files from an earlier visit.
+KEEP = r"""
+  const origin = "https://x.test", asked = {}, on = {}, stores = {};
+  const path = (request) => new URL(request.url ?? request, origin).href.slice(origin.length);
+  const same = (a, b, how) => (how?.ignoreSearch ? a.split("?")[0] === b.split("?")[0] : a === b);
+  const store = (list) => ({
+    put: async (key) => { list.push(path(key)); },
+    match: async (key, how) => list.find((one) => same(one, path(key), how)),
+    keys: async (key, how) => list.filter((one) => !key || same(one, path(key), how)),
+    delete: async (key) => { list.splice(list.indexOf(path(key)), 1); },
+  });
+  globalThis.caches = { open: async (name) => store((stores[name] ??= [])) };
+  stores["nb-static"] = ["/news/static/style.css?v=1", "/news/static/app.js?v=1"];
+  const html = `<link href="/news/static/style.css?v=1"><script src="/news/static/app.js?v=2"></script>
+    <img src="/news/img/7/0?w=480&amp;f=webp">`;
+  const answer = { ok: true, type: "basic", clone: () => answer, text: async () => html };
+  globalThis.fetch = async (url, how) => { asked[path(url)] = how?.headers?.Accept ?? "*/*"; return answer; };
+  globalThis.location = { origin };
+  globalThis.self = { location, registration: { scope: origin + "/news/" }, addEventListener: (name, act) => (on[name] = act) };
+  require(process.argv[1]);
+  on.message({
+    data: { type: "keep", url: "/news/a/7" },
+    waitUntil: (work) => work.then(() => console.log(JSON.stringify({ asked, kept: stores }))),
+  });
+"""
 VISITOR = {"headers": {"Host": "sites.duckdns.org"}, "environ_overrides": {"homepage.visitor": True}}
 
 
@@ -195,22 +220,16 @@ class OfflineAndStatsTests(WebTestCase):
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
     def test_a_saved_article_is_kept_as_a_visitor_opens_it(self):
-        program = f"""
-          const asked = [], kept = [], on = {{}};
-          const store = {{ put: async (key) => kept.push(String(key)), match: async () => undefined }};
-          globalThis.caches = {{ open: async () => store }};
-          const page = {{ ok: true, type: "basic", clone: () => page, text: async () => "<p>" }};
-          globalThis.fetch = async (url, how = {{}}) => (asked.push([url.pathname, how.headers?.Accept ?? "*/*"]), page);
-          globalThis.location = {{ origin: "https://x.test" }};
-          globalThis.self = {{ location, registration: {{ scope: "https://x.test/news/" }},
-            addEventListener: (name, act) => (on[name] = act) }};
-          require({json.dumps(str(STATIC / "sw.js"))});
-          let work;
-          on.message({{ data: {{ type: "keep", url: "/news/a/7" }}, waitUntil: (promise) => (work = promise) }});
-          work.then(() => console.log(JSON.stringify({{ asked, kept }})));
-        """
-        got = json.loads(subprocess.run(["node", "-e", program], capture_output=True, text=True, check=True).stdout)
-        self.assertEqual(got, {"asked": [["/news/a/7", "text/html,application/xhtml+xml"]], "kept": ["/news/a/7"]})
+        """With its pictures and the newest version of the site's own files, under the site's path (/news)."""
+        run = ["node", "-e", KEEP, str(STATIC / "sw.js")]
+        got = json.loads(subprocess.run(run, capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(got["asked"]["/news/a/7"], "text/html,application/xhtml+xml")
+        kept = {
+            "nb-kept": ["/news/a/7"],
+            "nb-img": ["/news/img/7/0?w=480&f=webp"],
+            "nb-static": ["/news/static/style.css?v=1", "/news/static/app.js?v=2"],
+        }
+        self.assertEqual(got["kept"], kept)
 
     def test_the_reading_record_page(self):
         page = self.client.get("/reading", **VISITOR).get_data(as_text=True)
