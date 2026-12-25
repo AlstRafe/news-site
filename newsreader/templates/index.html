@@ -7,8 +7,9 @@
 {% block feed %}<link rel="alternate" type="application/atom+xml" title="{{ app_name }}{% if source %} · {{ source|outlet }}{% endif %}{% if query %} · {{ query }}{% endif %}" href="{{ url_for('atom_feed', source=source or None, genre=genre or None, q=query or None) }}">{% endblock %}
 {% block main_class %} front-page{% endblock %}
 {% block content %}
-{% if error %}<div class="alert" role="alert">{{ _(error) }}</div>{% endif %}
-{% if warning %}<div class="alert" role="status">{{ _(warning) }}</div>{% endif %}
+{#- what is wrong with the folder of articles is the owner's to know #}
+{% if not visitor() %}{% if error %}<div class="alert" role="alert">{{ _(error) }}</div>{% endif %}
+{% if warning %}<div class="alert" role="status">{{ _(warning) }}</div>{% endif %}{% endif %}
 {#- one headline as the page shows it: in the page's language where a translation is at hand (the original stays in the
     markup: 訳を隠す shows it), else the original #}
 {% macro words(a) %}{% if a.ja %}<span class="card-gloss t" lang="{{ gloss_tag }}">{{ a.ja|wbr }}</span>{% endif %}<strong class="t" data-gloss-id="{{ a.id }}"{{ a.source|lang_attr }}>{{ a.title|wbr }}</strong>{% endmacro %}
@@ -89,6 +90,6 @@
 {% if page < pages %}<a href="{{ url_for('index', source=source or None, q=query or None, genre=genre or None, page=page+1, **keep) }}">{{ _('過去の記事') }}</a>{% else %}<span></span>{% endif %}
 </nav>{% endif %}
 {% elif indexing %}<p class="empty" role="status">{{ _('記事の索引を作成しています（{done} / {all}）。このページは自動で更新されます。', done=progress[0], all=progress[1]) }}</p>
-{% elif not error %}<p class="empty">{% if query %}{{ _('該当する記事がありません。検索語を変えてみてください。')|wbr }} <a href="{{ url_for('index') }}">{{ _('すべての記事を見る')|wbr }}</a>{% else %}{% set folder %}<code>articles</code>{% endset %}{{ _m('記事がまだありません。{folder} フォルダの下にサイト名のフォルダを作ってHTMLを入れるか、自動取得の実行を待ってください。', folder=folder) }}{% endif %}</p>{% if names %}<section class="names-field" aria-labelledby="names-head"><h2 id="names-head">{{ _('この 3 日の見出しによく出た名前')|wbr }}</h2>{{ name_links(names, 'index') }}</section>{% endif %}{% endif %}
+{% elif visitor() or not error %}<p class="empty">{% if query %}{{ _('該当する記事がありません。検索語を変えてみてください。')|wbr }} <a href="{{ url_for('index') }}">{{ _('すべての記事を見る')|wbr }}</a>{% elif source or genre or keep or muted %}{{ _('この条件に合う記事はありません。')|wbr }} <a href="{{ url_for('index') }}">{{ _('すべての記事を見る')|wbr }}</a>{% elif visitor() %}{{ _('記事を読み込めませんでした。時間をおいて、もう一度開いてみてください。')|wbr }}{% else %}{% set folder %}<code>articles</code>{% endset %}{{ _m('記事がまだありません。{folder} フォルダの下にサイト名のフォルダを作ってHTMLを入れるか、自動取得の実行を待ってください。', folder=folder) }}{% endif %}</p>{% if names %}<section class="names-field" aria-labelledby="names-head"><h2 id="names-head">{{ _('この 3 日の見出しによく出た名前')|wbr }}</h2>{{ name_links(names, 'index') }}</section>{% endif %}{% endif %}
 </section>
 {% endblock %}

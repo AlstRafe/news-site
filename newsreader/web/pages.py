@@ -95,8 +95,8 @@ def image_entries(article_id: int, article: dict) -> list[dict]:
     ]
 
 
-def _error_page(message: str, status: int):
-    heading = _HEADINGS.get(status, _HEADINGS[400 if status < 500 else 500])
+def _error_page(message: str, status: int, heading: str = ""):
+    heading = heading or _HEADINGS.get(status, _HEADINGS[400 if status < 500 else 500])
     if status >= 500 and public.is_visitor():  # the owner's log is not theirs to read
         message = "時間をおいて、もう一度開いてみてください。"
     # In the page's language first: a message that starts with the heading says it once, as the heading
@@ -104,6 +104,17 @@ def _error_page(message: str, status: int):
     if message.startswith(heading):
         message = message[len(heading) :].lstrip("。. ")
     return render_template("error.html", message=message, status=status, heading=heading), status
+
+
+def gone(heading: str):
+    """An article after its days on this site, or a group whose articles have all left it. Links that were kept or
+    shared lead here, so the page says why instead of guessing at a wrong address."""
+    from newsreader.library import retention
+
+    days = retention.keep_days()
+    if not days:  # nothing expires here
+        abort(404)
+    return _error_page(i18n.text("記事は取得から {count} 日でサイトから消えます。", count=days), 404, heading)
 
 
 # ---- pages -------------------------------------------------------------------
@@ -448,6 +459,8 @@ def said(titles: Iterable[str | None], kind: str = "title") -> dict[str, str]:
 def show_article(article_id: int):
     record = index.get(db_path(), article_id)
     if record is None:
+        if index.was_here(db_path(), article_id):
+            return gone("この記事はもうありません")
         abort(404)
     try:
         article = load_article(record)

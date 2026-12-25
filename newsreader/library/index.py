@@ -866,6 +866,13 @@ def get(db_path: Path, article_id: int) -> dict | None:
     return dict(row) if row else None
 
 
+def was_here(db_path: Path, article_id: int) -> bool:
+    """Whether an id that is not in the library now once was: the ids are never given out twice."""
+    with closing(connect(db_path)) as db:
+        last = db.execute("SELECT seq FROM sqlite_sequence WHERE name = 'articles'").fetchone()
+    return last is not None and 0 < article_id <= last["seq"]
+
+
 def get_content(db_path: Path, article_id: int) -> dict | None:
     """The full ``extract_article`` dictionary for one article, from the index alone.
 
