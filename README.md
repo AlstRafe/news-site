@@ -1,27 +1,98 @@
-# News HTML Reader
+# NewsBridge（news-site）
 
-Windows上で動作するローカルFlaskアプリです。BBC、NAVER NEWS、中央社 CNA の保存済み記事から見出し・本文を抽出し、元ページで使われていた画像も表示します。本文の選択翻訳、単語クリック翻訳、全文翻訳、対訳表示に対応し、複数の媒体が報じた同じニュースを並べて読み比べられます。PCで起動したままにして、スマートフォンからTailscale経由で読む使い方を想定しています。
+BBC・中央社 CNA・聯合ニュースと、技術の 4 媒体（InfoQ・The New Stack・iThome・ZDNet Korea）の記事を 1 時間ごとに集め、同じ出来事を各社がどう書いたかを並べて読めるサイトです。見出しと書き出しは 4 言語（日本語・韓国語・英語・繁体字中国語）で読めます。[Home Page](https://github.com/AlstRafe/home-page) のサーバーが `/news` に載せて公開しています。
 
-## 起動
+- コードを触る人は [手元で動かす](#手元で動かす) から
+- 自分の Windows PC で使う人は [Windows の PC で使う](#windows-の-pc-で使う) から
 
-1. Windows 10/11で `start_windows.bat` をダブルクリックします。アプリの起動処理は `launcher.py` に集約しています。`.bat`はPython実行環境がないPCで公式インストーラーを取得・SHA-256検証して導入するための最小ブートストラップです。
-2. Python 3.15以上が見つからない場合、ブートストラップ版Pythonをユーザー領域へインストールします。続けてこのPC専用の仮想環境を `%LOCALAPPDATA%` 以下に作り、起動のたびにpipの最新版を確認して更新してから依存パッケージを入れます。オフラインなどでpip更新に失敗した場合は、現在のpipで起動を続けます。
-3. 接続先は起動時に自動判定します。利用可能なTailscale IPを優先し、なければ有線・Wi-FiのプライベートIPv4を使います。どちらもなければlocalhostのみで待ち受けます。設定済みの範囲から空きポートを選び、表示されたURLを使います。
-4. 終了時はコマンド画面で `Ctrl + C` を押します。
+## 手元で動かす
 
-初回起動時だけ、待受けIPを固定するか（Tailscale/private IPv4を入力、空欄なら自動判定）、起動後にブラウザーで翻訳設定を開くかを尋ねます。APIキーはコマンド画面には入力せず、ブラウザーの設定画面で登録してください。初回案内は依存関係のセットアップ完了後にこのWindowsユーザーでは再表示しません。記事フォルダはZIPを展開した場所の `articles` です。接続先のIP・ポートやAPIキーは、ブラウザーの「設定」画面から後で変更できます。IPとポートの変更はアプリ再起動後に反映されます。Tailscaleがない場合でもPC上では使えます。スマートフォンから使う場合は、Tailscaleへ接続するか同じ信頼できるLANに接続してください。Windows Firewallの許可状況によってはLANからの接続を許可する必要があります。
+Python 3.15 が要ります。Node は画面の点検と整形にだけ使います。
 
-通常はWebサーバーwaitressで動きます。`start_windows.bat`（`launcher.py`）から起動したサーバーは、アプリのフォルダに新しい版が配置される（`VERSION` ファイルが更新される）と、処理中の閲覧を終えてから自動で再起動して新しい版になります。依存パッケージが変わっていれば再起動前に入れ直します。開発時は環境変数 `NEWS_DEV=1` でFlaskの開発サーバー（ソース・テンプレートの自動再読込み）になります。
+```bash
+git clone https://github.com/AlstRafe/news-site
+cd news-site
+python -m venv .venv && . .venv/bin/activate   # Windows は .venv\Scripts\activate
+python -m pip install -r requirements.txt pytest
+python tests/ui/serve.py                       # http://127.0.0.1:5077/news/
+```
 
-画面上部の「取得 N分前」は自動取得の状況です。タップすると `/status` に、サイト別の保存数・スキップ数・エラー、索引、読み比べの集計（英訳待ちの見出し数、本日の英訳文字数）を表示します。3時間以上取得が止まっていると黄色、失敗すると赤になります。テーマ（自動・ライト・ダーク）は上部の丸いボタンで切り替え、端末ごとに記憶します。
+`tests/ui/serve.py` は、作りものの 1 日分のニュース（[`tests/ui/sample.py`](tests/ui/sample.py)。7 媒体の 45 本と写真、4 言語の見出し）で全ページを出します。記事を集めず、外へ何も送らず、止めるとデータも消えます。見え方は公開サイトの訪問者と同じで、`--owner` を付けると持ち主だけの画面（設定・取得の状況・単語帳）も開けます。テンプレート・CSS・スクリプトの変更は再読み込みで、Python の変更は起動し直すと反映されます。
+
+本物の記事で動かすなら、`python collector.py` で 1 回集めてから（1 媒体 3〜5 本を `articles/` に保存）、`python app.py` で http://127.0.0.1:5000/news/ を開きます。環境変数 `NEWS_DEV=1` を付けると、コードを変えるたびに読み込み直します。
+
+### テストと画面の点検
+
+```bash
+python -m pytest tests -q
+npm install && npx playwright install chromium   # 初回だけ
+node tests/ui/check.js                           # serve.py を動かしたまま、別の端末で
+```
+
+- `pytest`: 設定・索引・キャッシュは一時フォルダ、資格情報ストアと翻訳は代わりのものを使います（[`tests/apart.py`](tests/apart.py)）。実際の `instance/` に書くと失敗します。環境変数 `NEWS_REALDATA` に記事フォルダを指定すると、本物の記事での抽出・索引・グループ分けの評価も動きます。
+- `check.js`: 全ページを 4 言語、スマホ・文字を「とても大きい」にしたスマホ・タブレット・PC の幅、ライトとダークで開き、エラー、画面からのはみ出し、切れた文字、重なった文字、訳し忘れの日本語を探します。続けて、検索・後で読む・端末間の同期・表示しない語・読み比べ・キーボード・電波のないときの読み方を実際に操作します。持ち主の画面は `serve.py --owner` と `check.js --owner` で。
+
+### 書式とチェック
+
+[Home Page の共通ルール](https://github.com/AlstRafe/home-page/blob/master/docs/CONVENTIONS.md) と同じ設定ファイル・ツールです（1 行 120 字・ダブルクォート・LF ほか）。VS Code は推奨拡張（EditorConfig・Ruff・Prettier・ESLint・Even Better TOML）を入れると保存時に整形します。
+
+```bash
+uvx ruff@0.17.7 format .   # Python の整形（uv がなければ pip install ruff==0.17.7 で ruff format .）
+uvx ruff@0.17.7 check .    # Python のチェック
+uvx taplo@0.9.3 fmt        # TOML の整形（確かめるだけなら --check）
+npm run format             # JS・CSS・Markdown・JSON・YAML の整形
+npm run lint               # 整形済みかの確認と ESLint（警告 0 件まで）
+```
+
+テンプレート（Jinja）と `newsreader/locale`・`tests/fixtures` のデータは整形しません（`.prettierignore`）。
+
+GitHub に push すると Actions（`.github/workflows/ci.yml`）が、テスト（Ubuntu と Windows）・画面の点検・書式を確かめます。サーバーは master を 1 分以内に配信するので、赤くなったらすぐ直してください。訪問者に見える変更は `changes.json`（リリースノート、`/changes`）に 1 行足します。
+
+## 構成
+
+| 場所                                                      | 役目                                                                                             |
+| --------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| `newsreader/collect/`                                     | 1 時間ごとの収集: 媒体の RSS から新着を探し、`robots.txt` を確かめて取り、`articles/` に保存     |
+| `newsreader/sources/`                                     | 保存したページから見出し・本文・写真・日時を取り出す（媒体ごとの HTML を知っているのはここだけ） |
+| `newsreader/library/`                                     | 索引（SQLite）、同じニュースのグループ分け、検索、数字の比較、要点、地図、保存の期限             |
+| `newsreader/services/`                                    | 見出しの訳の取り込み、Azure Translator、辞書、写真、設定                                         |
+| `newsreader/web/`・`templates/`・`static/`                | 画面と API（Flask）。`kept.py` は作り終えたページの控えで、よく開くページは作り直さずに返す      |
+| `newsreader/locale/`                                      | 画面の文言の訳（キーは日本語）                                                                   |
+| `newsreader/hosting.py`                                   | Home Page のサーバーに渡す入口（`sites.toml` の `entry`）                                        |
+| `tools/translate_headlines.py`                            | 見出しと書き出しを訳す（GitHub Actions `headlines.yml` が 15 分ごとに動かす）                    |
+| `app.py`・`collector.py`・`launcher.py`・`maintenance.py` | 入口だけ                                                                                         |
+
+収集（`collector.py`）は Web アプリと別のプロセスで、保存 → 索引 → グループ分けまでを行い、`instance/status.json` に記録します。Web アプリは索引を読むだけなので、ページを開くたびに HTML を解析し直すことはありません。画面の状態はすべてアドレス（`/?source=CNA&page=2`、`/a/42`）に入り、戻る・再読み込み・ブックマークで同じ画面になります。
+
+技術系の媒体を足すときは、`sources/__init__.py` の `TECH_SITES` に 1 行、`collect/autofetch.py` の `SOURCES` に RSS、`branding.py` に国と言語を書きます。
+
+### 安全のための決まり
+
+- 待ち受けは loopback・プライベート IPv4・Tailscale（100.64.0.0/10）だけで、`0.0.0.0` は拒否します。Host ヘッダーを確かめ、すべての POST に CSRF トークンを求め、CSP はハッシュで許したスクリプトだけを通します。
+- 記事の HTML は文字として表示します（1 本 12 MB まで）。シンボリックリンクと、記事フォルダの外のファイルは開きません。
+- 写真は決まった画像ホスト（`services/images.py` の `IMAGE_HOSTS`）からだけ取り、転送先・大きさ・中身を確かめます。
+- 訪問者が使える POST は `web/public.py` の `VISITOR_POSTS` だけです。
+- API キーは OS の資格情報ストアに置き、画面には出しません。ほかの設定・索引・キャッシュ・ログは `instance/`（Git 対象外）にあります。
+- 記事の HTML と写真は各社の著作物です。リポジトリにも配布用の ZIP にも入れません。
+
+### 環境変数
+
+| 変数                                                  | 意味                                                                   |
+| ----------------------------------------------------- | ---------------------------------------------------------------------- |
+| `HTML_DIRECTORY`                                      | 記事フォルダ（既定: アプリの `articles/`）                             |
+| `NEWS_BIND_HOST` / `NEWS_PORT` / `NEWS_ALLOWED_HOSTS` | 待ち受け IP・ポート・追加の許可ホスト名（通常は `launcher.py` が設定） |
+| `NEWS_DEV=1`                                          | 開発サーバー（コードとテンプレートを読み込み直す）                     |
+| `NEWS_KEEP_DAYS` / `NEWS_SAVED_DAYS`                  | 記事と、持ち主の「保存」を残す日数（既定 14 と 30、0 で消さない）      |
+| `NEWS_HEADLINES_URL`                                  | 見出しの訳を取りに行く先（空にすると取りに行かない）                   |
+| `NEWS_SLIM_ON_SAVE=0`                                 | 保存する HTML を軽くしない                                             |
 
 ## 記事の閲覧
 
-起動するとトップページに、保存済み記事が新しい順のカード（サムネイル・見出し・冒頭文・公開日時）で並びます。上部のチップでサイト別（BBC / CNA / NAVER NEWS など）に絞り込め、検索ボックスで見出しと冒頭文を、原文と訳文の両方から検索できます。`articles/<サイト名>/` にHTMLを置くとサイト別に分類されます。HTML以外は表示しません。画面の状態はすべてURL（例: `/?source=CNA&page=2`、`/a/42`）に入るため、戻る操作・リロード・ブックマーク・複数端末での利用が同じ動きになります。
+トップは一面（下）で、その下に保存済みの記事が新しい順に並びます。媒体と分野で絞り込め、検索は見出しと冒頭文を原文と訳文の両方から探します。
 
-記事の見出し・日時・冒頭文は `instance/library.sqlite3` に索引化され（自動取得 `collector.py` は収集の直後にこの索引も更新するので、新着記事は次にトップを開いた時点で表示されます）、HTMLが追加・更新されたものだけが再解析されます（索引は消しても自動で再作成されます）。`HTML_DIRECTORY` 環境変数で記事フォルダの場所を変更できます。なお、以前の「任意フォルダを選択して開く」機能は、URLベースの構成にあわせて廃止しました。
+記事を開くと、写真はブラウザーが表示しようとした時点で（一覧に出る 1 枚目は収集のときに）画像ホストから取り、`<記事ファイル名>_media` に残します。本文の表示は写真を待ちません。取れない写真は表示から外し、一覧ではサイトの頭文字に置き換えます。
 
-記事を開くと、画像はブラウザーが表示しようとした時点で（一覧に出る 1 枚目は自動取得のときに）許可済みの画像ホストから取得し、`<記事ファイル名>_media` フォルダにキャッシュします（本文の表示は画像を待ちません）。取得できない画像は表示から外し、一覧のサムネイルはサイトの頭文字に置き換えます。一覧・記事は索引から返すため、ページを開くたびにHTMLを解析し直すことはありません。
+画面上部の「取得 N 分前」は収集の状況です。持ち主の画面では `/status` に、媒体別の保存数・スキップ数・エラー、索引、読み比べの集計が出ます。3 時間以上止まっていると黄色、失敗すると赤になります。
 
 ### 保存・既読・共有・RSS・キーボード
 
@@ -83,38 +154,36 @@ Windows上で動作するローカルFlaskアプリです。BBC、NAVER NEWS、�
 
 ## 表示言語
 
-画面は日本語・韓国語・英語（英国）・台湾華語（繁體中文）で表示できます。ヘッダー右端の地球儀のメニュー（またはどのアドレスにも `?lang=ko` などを付ける）で選ぶと `lang` クッキー（パス `/`）に残り、Home Page の同じPCの他のサイトとも共有されます。選ぶまではブラウザーの言語設定に従います。翻訳されるのはサイトの文言で、記事と見出しは元の言語のまま、翻訳先（見出しの訳・対訳）は読者が選ぶまで表示言語に合わせます。設定・取得の状況（このPCの持ち主用の画面）は日本語のままです。
+画面は日本語・韓国語・英語（英国）・台湾華語（繁體中文）で、右上の地球儀のメニュー（またはどのアドレスでも `?lang=ko` など）で選びます。選んだ言語は `lang` クッキーに残り、Home Page のほかのサイトと共通です。選ぶまではブラウザーの言語に従います。訳すのは画面の文言と、見出し・書き出しで、記事の本文は元の言語のままです。
 
-文言は日本語で書き、`newsreader/locale/<言語>.json` の `pages`（テンプレートと Python）・`scripts`（ブラウザーのスクリプト、`/i18n/<言語>.js` として配信）に訳を置きます。文言を足したら `python tests/test_i18n.py --missing` で訳の無いものが出ます（`tests/test_i18n.py` が全ページ・全言語で日本語が残っていないことも確かめます）。
+文言は日本語で書き、`newsreader/locale/<言語>.json` の `pages`（テンプレートと Python）・`scripts`（ブラウザーのスクリプト、`/i18n/<言語>.js` として配信）に訳を置きます。文言を足したら `python tests/test_i18n.py --missing` で訳のないものが出ます（`tests/test_i18n.py` が全ページ・全言語で日本語が残っていないことも確かめます）。
 
 ## 同じニュースの読み比べ
 
-上部の「読み比べ」に、複数の媒体（BBC・CNA・NAVER）が報じた同じニュースがまとまって並びます。グループを開くと媒体ごとの列に並べて表示し（スマートフォンでは縦に並びます）、記事ページの下にも「同じニュースの他の記事」が出ます。照合は見出しを英語にそろえて行います。英語以外の見出しは設定中の翻訳サービス（Azure/DeepL）で**見出しだけ**を英訳し（本文は送りません）、訳は保存して二度と送りません。英訳は1日の上限（既定8,000文字、設定画面で500〜200,000文字）の範囲で新しい見出しから行い、上限に達した分は翌日に回ります。翻訳キーが無い場合は英語の見出しだけで照合します。集計は自動取得のたびに行われ、一覧の「今すぐ更新」でも実行できます。無関係な記事を混ぜないことを優先しているため、同じニュースが別のグループに分かれることがあります。
+「読み比べ」に、複数の媒体が報じた同じニュースがまとまって並びます。グループを開くと媒体ごとの列に並び（スマートフォンでは縦）、記事ページの下にも「同じニュースの他の記事」が出ます。照合は見出しを英語にそろえて行い、訳は下の「見出しと書き出し」のものを使います。無関係な記事を混ぜないことを優先しているため、同じニュースが別のグループに分かれることがあります。
 
-## 1時間ごとの自動取得
+集計は収集のたびに行います。グループの中では、死者・負傷者などの数字の食い違い（`library/compare.py`）、片方だけにある言葉、引用を比べられます。
 
-初回起動時に `launcher.py` がWindowsタスクスケジューラへ1時間ごとのタスクを登録し、登録直後に最初の収集も開始します。タスクは独立した `collector.py` プロセスでBBC、NAVER NEWS、中央社CNAの新着記事を確認するため、ブラウザーやWebアプリを開き続ける必要はありません。タスクはコンソールを表示しない `pythonw.exe` で動作し、ログはファイルに記録します。各巡回で各サイト最大3件の新規記事を `articles/BBC`、`articles/NAVER NEWS`、`articles/CNA` に保存し、記事のcanonical URLが既存なら重複をスキップします。保存するHTMLは、スクリプト・スタイル等を取り除いても**抽出結果がまったく同じになる場合に限り**軽量化して保存します（BBCで約4分の1。環境変数 `NEWS_SLIM_ON_SAVE=0` で元のまま保存）。本文の無い動画ページなど記事として読めなかったページは、1日のあいだ再取得しません。記事の 1 枚目の写真（一覧に出るもの）は、画像ホストの `robots.txt` が許せば、記事を保存する直前に取って縮小版まで作ります（`newsreader/collect/pictures.py`。新しい記事のあるページを最初に開いた人が、1 枚 1.5〜2 秒待っていたため）。ほかの画像は記事を初めて開いたときに保存します。収集の直後に索引と読み比べの集計も更新し、結果を `instance/status.json` に記録します。それが終わるまで（`status.json` の `collector.working`）、Webアプリは索引に手を出さず、訪問者には収集前のページを出します。終わると 5 秒以内にページを作り直します（前は同じ索引づけと集計をサーバーでもしていて、小さいサーバーでは毎時 1 分ほど CPU を使い切っていました）。
+## 1 時間ごとの収集
 
-NAVER NEWSは「設定」画面でNAVER API HUBのClient ID/Secretを登録すると自動取得します。API HUBのニュース検索を検索語「뉴스」、日付順に呼び、結果からNAVERのニュース記事URLを選んでHTMLを取得します。NAVERの記事ページでrobots.txtが取得を許可しない、またはルールを確認できない場合は取得をスキップします。APIキーが未登録の場合もスキップし、`instance/news_autofetch.log` に理由を記録します。NAVER Cloudコンソールで「ニュース検索」APIを有効にしてください。新しくSearch APIを使う場合は[NAVER API HUB](https://api.ncloud-docs.com/docs/naver-api-hub-overview)を利用します。ニュース検索は1日25,000回が上限で、このアプリは最大24回/日です。
+媒体と RSS は `newsreader/collect/autofetch.py` の `SOURCES` にあります。1 回に 1 媒体 3 本まで（技術系は 5 本まで）を `articles/<媒体>/` に保存し、同じ記事（canonical URL）は飛ばします。
 
-取得前に各ホストの `robots.txt` を確認し、取得禁止または確認不能の場合はそのホストをスキップします。ログは `instance/news_autofetch.log` に保存します。タスクは現在のWindowsユーザーがログイン中に、PCが起動している間に実行されます。アプリのブラウザー画面を閉じても収集を続けます。PCが停止・スリープしていた時間に実行できなかった巡回をすべて後から埋め合わせることはしません。タスクは同時に複数の収集が走らないようロックします。CNAのRSS利用規約は非商用利用、出典表示等を定め、RSS自体は見出し・前文・リンク・画像を提供するものと説明しています。保存したHTMLは個人閲覧にとどめ、外部へ再配布しないでください。
+- 取る前に各ホストの `robots.txt` を確かめ、禁止か確認できないときはそのホストを飛ばします。媒体の利用規約（CNA の RSS は非商用・出典表示）に従い、保存した HTML は配りません。
+- 保存する HTML は、スクリプトやスタイルを除いても**取り出した結果がまったく同じになる場合に限り**軽くします（BBC で約 4 分の 1）。本文のない動画ページなど、記事として読めなかったページは 1 日のあいだ取り直しません。
+- 記事の 1 枚目の写真は、画像ホストの `robots.txt` が許せば、記事を保存する直前に取って縮小版まで作ります（`collect/pictures.py`。新しい記事のあるページを最初に開いた人が、1 枚 1.5〜2 秒待っていたため）。
+- 収集が終わるまで（`status.json` の `collector.working`）、Web アプリは索引に手を出さず、訪問者には収集前のページを出します。終わると 5 秒以内にページを作り直します。
+- ログは `instance/news_autofetch.log`。同時に 2 つは走りません。公開サーバーでは systemd のタイマー（Home Page の `deploy/`）、Windows の PC では `launcher.py` が登録するタスクが毎時動かします。
 
 ## 翻訳・発音・辞書
 
-記事ページの「対訳で読む」を押すと、原文の各段落の直下にその訳文が並び、見出しの訳も表示されます（もう一度押すか翻訳先を変えると閉じます）。段落ごとに別々に翻訳するため原文と訳文が1対1で対応し、翻訳結果は段落バッチ単位でこのPC内にキャッシュされるので、同じ記事を開き直しても再課金されません。訳文の部分は単語クリック翻訳の対象外です。原文の単語は対訳表示中もそのままクリックして調べられます。
+- **見出しと書き出し（キーなし）**: GitHub Actions（`.github/workflows/headlines.yml`、`tools/translate_headlines.py`）が公開モデル Hy-MT3 で訳し、リリース `headlines` に置きます。サイトは 10 分ごとに取りに行き（`newsreader/services/headlines.py`）、一覧・読み比べ・同じニュースの照合に使います。大きな数は訳す前に読者の言語の単位へ直し、数字や文字種が合わない訳は捨てます。
+- **記事の本文**: Azure Translator（F0、月 200 万文字まで無料）のキーを設定に入れると、「対訳で読む」「全文を翻訳」と、選んだ語や文の翻訳がどのブラウザーでも使えます。無料枠を超えると止まり、有料枠へは移りません。キーがなくても、パソコンの Chrome と Edge ではブラウザー内蔵の翻訳で訳します（文章は外に出ません）。[料金](https://azure.microsoft.com/en-us/pricing/details/translator/) · [対応言語](https://learn.microsoft.com/en-us/azure/ai-services/translator/language-support)
+- 訳は段落ごとに `instance/translation_cache.sqlite3` に残し、同じ文を二度送りません。利用量はこのアプリから送った分だけを数えます。
+- **韓国語の漢字語**: 国立国語院「標準国語大辞典」の Open API から、選んだ語の漢字と語義を出します（キーの[利用申請](https://stdict.korean.go.kr/openapi/openApiInfo.do)が必要）。同音異義語は候補を並べ、出典へリンクします。
+- **中国語の注音符号・語義**: [教育部《重編國語辭典修訂本》](https://dict.revised.moe.edu.tw/index.jsp)で完全に一致する項目があるときだけ、注音と語義を出します。
+- **英語の発音記号**: eSpeak NG をサーバーの中で動かして作ります。辞書ではなく推定なので、頭字語や固有名詞では外れることがあります。
 
-記事本文の単語をクリックするとその単語を翻訳します。文章をドラッグして選択すると、選択範囲を翻訳するボタンが表示されます。本文上部の翻訳先メニューから日本語、English、한국어、繁體中文を選び、「全文を翻訳」で本文全体を訳せます。翻訳先の選択はブラウザ内に記憶されます。
-
-初回は画面上部の「設定」を開き、Azure Translator（F0）またはDeepL APIのキーを登録してください。Azure F0は月次無料枠を使う設定として選べます。Azureアカウント・Translatorリソースの作成後、キーを登録します。地域リソースの場合はリージョン名も入力します。キーを設定しなくても記事の閲覧はできます。
-
-- **見出しと書き出し（キーなし）**: 翻訳キーが無くても、直近の見出しと書き出しは GitHub Actions（`.github/workflows/headlines.yml`、`tools/translate_headlines.py`）が公開モデル Hy-MT3 で訳し、リリース `headlines` に置きます。サイトは 10 分ごとに取りに行き（`newsreader/services/headlines.py`）、一覧・読み比べ・同じニュースの照合に使います。大きな数は訳す前に読者の言語の単位へ直し、数字や文字種が合わない訳は捨てます。`NEWS_HEADLINES_URL` を空にすると取りに行きません。
-- **Azure Translator**: F0は標準翻訳など合算で毎月200万文字が無料です。無料上限でリクエストは拒否され、S1の有料枠へ自動移行しません。Azure言語表で英語は一般コード `en` のためEnglish UKを明示する翻訳はできません。[料金](https://azure.microsoft.com/en-us/pricing/details/translator/) · [対応言語](https://learn.microsoft.com/en-us/azure/ai-services/translator/language-support) · [REST API](https://learn.microsoft.com/en-us/azure/ai-services/translator/text-translation/reference/v3-0-translate)
-- **DeepL API**: 英国英語を `EN-GB` で指定できます。現行Developerプランは合計100万文字まで、Growthは月100万文字を含み超過分は従量課金、Growthの月間上限は5,000万文字です。月次枠を使う場合はGrowth等の月額契約を確認してください。[DeepL APIプラン](https://support.deepl.com/hc/en-us/articles/360021200939-DeepL-API-plans) · [利用量・請求](https://support.deepl.com/hc/en-us/articles/360020685720-Usage-count-and-billing-in-DeepL-API)
-- **韓国語の漢字語**: 国立国語院「標準国語大辞典」のOpen APIから、選択語に対応する漢字と韓国語の語義を表示します。APIキーの[利用申請](https://stdict.korean.go.kr/openapi/openApiInfo.do)が必要です。同音異義語が複数ある場合は候補を複数表示し、辞書の出典へリンクします。
-- **中国語の注音符号・語義**: 選択文字列の完全一致項目を[教育部《重編國語辭典修訂本》](https://dict.revised.moe.edu.tw/index.jsp)の公開検索ページで調べ、該当する場合は注音と辞典本文の語義を表示します。同辞典に公開JSON APIは確認できなかったため、検索ページと項目ページのHTMLを読み取ります。一致項目がないときは読みや語義を推測しません。
-- **英国英語の発音記号**: eSpeak NGを`en-gb`でローカル実行しIPAを生成します。これは辞書の発音を引く方式ではなく、音声エンジンによる発音推定です。頭字語・固有名詞・記事内の特殊な読みは誤ることがあります。
-
-翻訳対象の選択範囲または記事本文は、設定しているAzure TranslatorまたはDeepLへ送信され、翻訳結果はこのPCのSQLiteキャッシュに保存されます。AzureでEnglishを選ぶと地域指定ができないため、エラーを表示してDeepLを案内します。中国語の辞書照会では選択語を教育部サイトへ、韓国語では選択した語を国立国語院APIへ送ります。英語のIPAはPC内で生成されます。APIキーは画面に再表示せず、Windows資格情報ストアに保管します。設定画面からキーを削除できます。利用条件とプライバシー方針は各サービスの公式サイトで確認してください。
+選んだ語や文は、訳すときは Azure へ、辞書を引くときは教育部か国立国語院へ送られます。
 
 ## 容量の整理（maintenance.py）
 
@@ -128,74 +197,30 @@ python maintenance.py compact [--apply] # 索引と翻訳キャッシュを VACU
 
 `--apply` を付けない限り何も変更しません。記事フォルダの外、シンボリックリンク、記事フォルダ内の退避先は扱いません。軽量化はファイルごとに軽量化前後の抽出結果を比べ、同一のときだけ書き換えます（ファイルの日時は保ちます）。実データ130本では31.0MBが12.1MBになり、抽出結果の差は0でした。
 
+## Windows の PC で使う
+
+1. `start_windows.bat` をダブルクリックします。Python 3.15 がなければ公式のインストーラーを取ってきて（SHA-256 を確かめて）入れ、`%LOCALAPPDATA%` の下に専用の仮想環境を作ります。起動の処理は `launcher.py` にあります。
+2. 表示されたアドレスをブラウザーで開きます。Tailscale の IP があればそれを、なければ LAN のプライベート IPv4 を、どちらもなければこの PC だけ（127.0.0.1）で待ち受けます。
+3. 終わるときはコマンド画面で `Ctrl + C` を押します。
+
+初回だけ、待ち受ける IP を固定するか（空欄なら自動）と、起動後に設定を開くかを尋ねます。記事フォルダはアプリの `articles` です。IP・ポート・API キーは後から「設定」で変えられます（IP とポートは次の起動から）。起動すると、1 時間ごとの収集を Windows のタスクに登録し、最初の収集を始めます。ブラウザーを閉じても収集は続き、PC が止まっていた間の分は埋め合わせません。
+
+フォルダに新しい版が置かれる（`VERSION` が更新される）と、表示中のページを返し終えてから自分で再起動します。必要なパッケージが変わっていれば入れ直します。
+
+### スマートフォンから読む（Tailscale）
+
+PC とスマートフォンに Tailscale を入れて同じ tailnet へログインすると、起動画面に出るアドレスをそのまま開けます。ルーターのポート開放は要りません。PC はスリープしないようにしておきます。アプリに利用者の認証はないので、信頼できる tailnet か自分の LAN の中だけで使い、ポート転送や Tailscale Funnel で外に出さないでください。
+
+### 配布用の ZIP
+
+`python make_portable_zip.py` で、アプリ本体だけの ZIP をこのフォルダの隣に作ります。仮想環境・設定・翻訳のキャッシュ・テスト・記事と写真は入りません。受け取った人は展開して `start_windows.bat` を起動します。見本の記事を少し入れたテスト版は `python make_alpha_zip.py`（説明はファイルの先頭）。
+
 ## 対応サイト
 
-- **BBC** 通常記事と動画記事（動画記事は説明文のみ）
-- **NAVER NEWS** 本文コンテナ `#dic_area`（`<br>` 区切りを段落化）
-- **中央社 CNA** `article.article .centralContent` の本文（関連記事を除外）
+- **BBC** 通常の記事と動画の記事（動画は説明文だけ）
+- **中央社 CNA** `article.article .centralContent` の本文（関連記事を除く）
+- **聯合ニュース** `div.story-news.article` の段落（記者の連絡先と著作権表示を除く）
+- **InfoQ・The New Stack・iThome・ZDNet Korea** 本文のいちばん多い所を読む共通の方法（`sources/generic.py`）
+- **NAVER NEWS** 本文コンテナ `#dic_area`（保存済みのページを読むだけで、集めてはいません）
 
-サイト側のHTML構造変更、ライブ記事、特集記事等では抽出できない場合があります。動画の字幕・文字起こしは対象外です。
-
-## 技術・安全性
-
-- Flask、waitress、BeautifulSoup、eSpeak NG音素エンジンを使用。構成は `newsreader/`（`sources/` サイト別の抽出、`library/` 索引・読み比べ・整理、`services/` 翻訳・辞書・画像・設定、`collect/` 自動取得、`web/` 画面）。ルートの `app.py` `collector.py` `launcher.py` `maintenance.py` は入口だけです。
-- 待受けはloopback・プライベートIPv4・Tailscale（100.64.0.0/10）のみで、`0.0.0.0` などは拒否します。Hostヘッダーを検証し、すべてのPOSTにCSRFトークンを要求します。Content-Security-Policyはインラインスクリプトをハッシュで許可したものに限ります。
-- Flask単体の安全な既定値は `127.0.0.1:5000` です。`start_windows.bat` は `start_config.bat` の設定を使い、指定したTailscale/private IPでのみ待受けます。
-- HTML本文はテキストとして表示し、対象ファイルは最大400件・各12MBです。
-- シンボリックリンクとディレクトリ外へのファイル参照を拒否します。
-- APIキー以外の設定、索引（`library.sqlite3`）、翻訳キャッシュ、状態（`status.json`）、ログは `instance` 以下に保存されます。`instance` はGit対象外です。
-
-### 環境変数
-
-| 変数                                                  | 意味                                                                |
-| ----------------------------------------------------- | ------------------------------------------------------------------- |
-| `HTML_DIRECTORY`                                      | 記事フォルダ（既定: アプリの `articles/`）                          |
-| `NEWS_BIND_HOST` / `NEWS_PORT` / `NEWS_ALLOWED_HOSTS` | 待受けIP・ポート・追加の許可ホスト名（通常は `launcher.py` が設定） |
-| `NEWS_DEV=1`                                          | 開発サーバー（自動再読込み）                                        |
-| `NEWS_SLIM_ON_SAVE=0`                                 | 自動取得で保存するHTMLを軽量化しない                                |
-
-### テスト
-
-`python -m pytest tests -q`。翻訳は偽プロバイダ、資格情報ストアはメモリ上の代替、設定・索引・キャッシュは一時フォルダを使い、実際の `instance/` には書き込みません（書き込むとテストが失敗します）。環境変数 `NEWS_REALDATA` に記事フォルダを指定すると、実データでの抽出・索引・読み比べの評価も実行します。
-
-- APIキー（Azure、DeepL、国立国語院、NAVER API HUB）はそのPCのWindows資格情報ストアに保存され、フォルダやZIPには入りません。利用者ごとに各自のキーを設定してください。
-- 保存済みニュースHTMLと画像には各社の著作物が含まれます。配布用ZIPを作るときは記事HTML・画像、`instance`、仮想環境を除外してください。記事の自動取得は受け取った側のPCで実行できます。
-- 本文は保存済みHTMLから読み込みます。画像取得時のみ、BBC・NAVER・CNAの許可済み画像ホストへアクセスします。各サイトの利用規約・著作権に配慮してご利用ください。
-
-### 書式とチェック
-
-Home Page・Infra Game と共通のルールです（1 行 120 字・ダブルクォート・LF ほか）。まとめは [Home Page の docs/CONVENTIONS.md](https://github.com/AlstRafe/home-page/blob/master/docs/CONVENTIONS.md)。VS Code は推奨拡張（EditorConfig・Ruff・Prettier・ESLint・Even Better TOML ほか）を入れると保存時に整形します。
-
-```bash
-uvx ruff@0.16.9 format .   # Python の整形（uv がなければ pip install ruff==0.16.9 で ruff format .）
-uvx ruff@0.16.9 check .    # Python のチェック
-uvx taplo@0.9.3 fmt        # TOML の整形（確かめるだけなら --check）
-npm install                # 初回だけ（Prettier・ESLint）
-npm run format             # JS・CSS・Markdown・JSON・YAML の整形
-npm run lint               # 整形済みかの確認と ESLint（警告 0 件まで）
-```
-
-GitHub に push すると Actions（`.github/workflows/ci.yml`）がテスト（Ubuntu と Windows）・Ruff・Prettier・Taplo・ESLint を通します。VM は master を 1 分以内に配信するので、赤くなったらすぐ直してください。
-
-テンプレート（Jinja）と `newsreader/locale`・`tests/fixtures` のデータは整形しません（`.prettierignore`）。
-
-## 自宅PCでの個人用アクセス（Tailscale）
-
-インターネットに直接公開せずスマートフォンから使う場合は、自宅PCとスマートフォンにTailscaleを入れ、同じtailnetへログインします。ルーターのポート開放やPublic IPでの公開は不要です。TailscaleのMagicDNSを有効にすると、スマートフォンのブラウザーからサーバー名でアクセスできます。クライアント接続が必要で、Tailscaleにログインした端末だけがtailnet内のサービスへ接続します。
-
-1. サーバーPCとスマートフォンにTailscaleをインストールし、同じtailnetへログインします。
-2. `start_windows.bat` を起動します。スクリプトがサーバーPCのTailscale IPを自動で選び、利用可能なポートを表示します。
-3. スマートフォンでTailscale VPNをオンにし、起動画面に表示されたURLを開きます。Tailscaleの状態取得ができる場合はMagicDNS名も許可リストへ追加されます。
-4. サーバーPCのスリープを無効にし、アプリを起動したままにします。Tailscale管理画面のアクセス制御で、このサービスへ接続できるユーザー・端末も確認してください。
-
-アプリは特定のプライベートIPだけで待受け、`0.0.0.0` には広げません。記事は常に `HTML_DIRECTORY` 以下だけに制限されます。アプリ自体にユーザー認証はないため、信頼できるtailnetまたは自分のLAN内でのみ使ってください。Public IPへのポート転送やTailscale Funnelは有効にしないでください。
-
-### DB・ファイルとCodex CLI
-
-- SQLite、翻訳キャッシュ・月間利用記録、記事HTML・画像はアプリと同じ常時稼働PCのローカルディスクに置きます。スマートフォンはWebアプリへリクエストし、DBファイル自体は開きません。SQLiteファイルをSMBなどのネットワーク共有上に置く必要はありません。
-- 月間翻訳利用量は「このアプリからAPIへ送った分」の記録です。キャッシュヒットは数えません。AzureはAPI応答の計上文字数を記録し、応答にない場合は送信文字数を推定値として使います。DeepLは送信文字数の推定で、契約上の正確な残量は各サービスの管理画面で確認します。
-- Codex CLIはこのアプリの起動要件ではなく、配布ZIPにも含まれません。使うPCごとに別途導入・サインインしてください。
-
-## 配布用ZIP
-
-`python make_portable_zip.py` を実行すると、アプリ本体だけのZIPをプロジェクトフォルダの隣に作成します。PC固有の仮想環境、接続先上書き設定、設定・翻訳キャッシュ、テスト、保存済みニュースHTMLと画像は含めません。受け取った側はZIPを展開し、`start_windows.bat` を起動してください。翻訳には利用者自身のAPIキーが必要で、スマートフォンからの接続にはそのPCのTailscaleまたは同じ信頼できるLANが必要です。
+媒体が HTML を変えたとき、ライブ記事や特集では、取り出せないことがあります。動画の字幕は対象外です。

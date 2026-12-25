@@ -55,3 +55,36 @@ jobs:
           cache: npm
       - run: npm ci
       - run: npm run lint
+
+  pages:
+    name: Pages in a browser (4 languages, phone to PC)
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.15"
+          cache: pip
+      - run: python -m pip install -r requirements.txt
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+          cache: npm
+      - run: npm ci
+      # The runner's list of Microsoft's packages is not needed, and apt-get update fails whenever that server does.
+      - run: sudo rm -f /etc/apt/sources.list.d/microsoft-prod.list
+      # Chromium with the fonts it needs (Japanese, Korean and Chinese too).
+      - run: npx playwright install --with-deps chromium
+      - name: Every page as a visitor sees it, and what a reader does (made-up news)
+        run: |
+          python tests/ui/serve.py 5077 > visitor.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:5077/news/ && break; sleep 1; done
+          node tests/ui/check.js http://127.0.0.1:5077
+      - name: The owner's pages
+        run: |
+          python tests/ui/serve.py 5078 --owner > owner.log 2>&1 &
+          for i in $(seq 60); do curl -sf -o /dev/null http://127.0.0.1:5078/news/ && break; sleep 1; done
+          node tests/ui/check.js http://127.0.0.1:5078 --owner
+      - if: failure()
+        run: cat ./*.log

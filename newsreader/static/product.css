@@ -2129,6 +2129,7 @@ mark {
 }
 .list-tools {
   display: flex;
+  flex-wrap: wrap; /* a search has six of them: more than a tablet's width */
   align-items: center;
   gap: 0.5rem;
   margin: 0 0 1.25rem;
@@ -2155,6 +2156,7 @@ mark {
 }
 @media (max-width: 650px) {
   .list-tools {
+    flex-wrap: nowrap;
     margin-inline: calc(-1 * var(--gutter));
     padding-inline: var(--gutter);
     overflow-x: auto;
