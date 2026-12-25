@@ -12,7 +12,8 @@ Korean headlines' one-letter names (美, 北), and names it does not know (好�
 written in the reader's units, the letters spelled out and the names of ``names.toml`` put in the reader's
 language before the text is sent, and an answer is kept only if it passes ``fits``. What an earlier version of these
 rules let through is translated again (``right``). Japanese ones are put into the form papers print headlines in
-here (``finish``): the dictionary that takes would fill a third of the server's memory.
+here (``finish``), and the words of their long phrases found for the line breaks (``long_phrases``): the dictionary
+that takes would fill a third of the server's memory.
 """
 
 from __future__ import annotations
@@ -35,6 +36,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
 from newsreader.library import names as known_names
+from newsreader.services import ja_polish
 from newsreader.services.headlines import EVERYTHING, KEEP_SECONDS, RECENT, TARGETS, key
 from newsreader.services.translation import finished
 
@@ -407,7 +409,17 @@ def load(folder: Path) -> dict[str, dict]:
     return items if isinstance(items, dict) else {}
 
 
-def save(folder: Path, items: dict[str, dict]) -> None:
+def long_phrases(texts: list[dict], items: dict[str, dict]) -> list[str]:
+    """The long phrases of the Japanese headlines with their words (``newsreader.phrases.learn``)."""
+    titles = [row for row in texts if row["k"] == "title"]
+    said = [row["t"] if row["l"] == "ja" else items.get(key("title", row["t"]), {}).get("ja", "") for row in titles]
+    return sorted({phrase for title in said if title for phrase in _phrases_of(title)})
+
+
+_phrases_of = functools.cache(ja_polish.long_phrases)
+
+
+def save(folder: Path, items: dict[str, dict], texts: list[dict]) -> None:
     """Both files; what the site no longer shows is dropped."""
     now = datetime.now(UTC)
     day = lambda days: (now - timedelta(days=days)).strftime("%Y-%m-%d")
@@ -416,8 +428,9 @@ def save(folder: Path, items: dict[str, dict]) -> None:
         del items[name]
     folder.mkdir(parents=True, exist_ok=True)
     recent = {name: said for name, said in items.items() if said["d"] >= day(RECENT_DAYS)}
+    phrases = long_phrases(texts, items)
     for file, part in ((EVERYTHING, items), (RECENT, recent)):
-        body = {"made": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "model": MODEL, "items": part}
+        body = {"made": now.strftime("%Y-%m-%dT%H:%M:%SZ"), "model": MODEL, "items": part, "phrases": phrases}
         packed = gzip.compress(json.dumps(body, ensure_ascii=False, separators=(",", ":")).encode(), 9, mtime=0)
         (folder / file).write_bytes(packed)
 
@@ -467,7 +480,7 @@ def run(read_list, server, folder: Path, seconds: float, publish=lambda: None, r
         texts = read_list()
         if changed := finish(texts, items):
             print(f"{changed} finished", flush=True)
-            save(folder, items)
+            save(folder, items, texts)
             publish()
         queue = missing(texts, items)
         if not queue or time.monotonic() >= ends:
@@ -504,7 +517,7 @@ def run(read_list, server, folder: Path, seconds: float, publish=lambda: None, r
             worker.start()
         for worker in workers:
             worker.join()
-        save(folder, items)
+        save(folder, items, texts)
         publish()
         print(f"{datetime.now(UTC):%H:%M} {count} translated, {refused} refused, {len(queue)} waiting", flush=True)
         if failure:

@@ -22,7 +22,8 @@ closing bracket (never 「（Kubernetes） / を」, nor 「[[site]] / 를」 in
 (「ファイルを / 66 個」).
 
 A phrase longer than ``LONG`` characters would break anywhere in a narrow column (「財産分与金9440億ウ / ォン」), so it
-is cut again at the model's next best places (``_split_long``: after 「・」, before a number, 「ように / しました」).
+is cut again (``_split_long``): in a headline between its words, which a dictionary outside this server finds
+(``learn``: 「半導体輸出 / 規制法案」), else at the model's next best places (after 「・」, before a number, 「ように / しました」).
 
 The text itself decides the model, not only the page: a news title in Japanese on the English page is marked too
 (kana: Japanese; kanji alone: Chinese, since in NewsBridge such a headline is a Chinese outlet's).
@@ -40,9 +41,11 @@ from __future__ import annotations
 import html
 import json
 import re
+from collections.abc import Iterable
 from functools import cache, lru_cache
-from itertools import pairwise
+from itertools import accumulate, pairwise
 from pathlib import Path
+from typing import NamedTuple
 
 HERE = Path(__file__).resolve().parent
 
@@ -56,6 +59,8 @@ LONG = 7
 #: How sure the Chinese model must be of such a place; the last resort of a phrase longer than ``LAST_RESORT`` is any.
 LESS_SURE = 600
 LAST_RESORT = 11
+#: The headlines' phrases longer than ``LONG`` and the places between their words (``learn``).
+_words: dict[str, tuple[int, ...]] = {}
 #: Text no longer than this is never split (a word or a short label).
 SHORT = 4
 #: Words in Latin letters one after another, with a space between them ("Riot ID", "VAL Tracker 2").
@@ -78,6 +83,7 @@ WORDS = {
         "売り越|つり上げ|連れ去|飼い葉|うかがい|役に立|日の出|吊り橋|くるみ割り|もう少し|ちょっとした|こんにちは|騒がし|繰り広|掛け持|もみ合|わくわく|"
         "うつむ|振る舞|思いがけ|つるはし|平方キロメートル|日本たばこ|東南アジア|学生たち|おばあちゃん|おじいちゃん|"
         "ヨルダン川|今なお|全国人民代表大会|"
+        "人工知能|再生可能|二次電池|太陽光|希土類|高付加価値|行方不明|(?:大法|研究|監査)院長|"
         "航空|燃料|発電|法定|必需品|防波堤|自動車|住宅|宇宙|電池|空港|事業|気候|景気|"
         "バージョン|バックグラウンド|バックアップ|バックオフ|イメージ|レプリカ|ラウンド|ペレット|スケジュール|"
         r"[分支助]\w?[ちえけ]合[いう]|"
@@ -258,6 +264,30 @@ def _tag(piece: str) -> tuple[bool, str, bool, bool]:
     )
 
 
+def learn(phrases: Iterable[str]) -> None:
+    """Long phrases of the headlines with ``|`` between their words (「半導体|輸出|規制|法案を」): the places to cut
+    them at. A dictionary finds them outside this server (services/headlines.py, ``ja_polish.long_phrases``)."""
+    known = {}
+    for phrase in phrases:
+        *before, _ = phrase.split("|")
+        known[phrase.replace("|", "")] = tuple(accumulate(map(len, before)))
+    if any(_words.get(phrase) != places for phrase, places in known.items()):
+        _words.update(known)
+        mark.cache_clear()
+
+
+def long_phrases(text: str) -> tuple[str, list[tuple[int, int, list[int]]]]:
+    """The Japanese ``text`` with its held spaces, and its phrases longer than ``LONG``: where each begins and ends,
+    and where a line may break in it if a word ends there."""
+    text = _hold(text)
+    if _language(text, "ja") != "ja":
+        return text, []
+    found = _phrases(text, "ja")
+    spans = [_trimmed(text, a, b) for a, b in pairwise(found.edges)]
+    free = lambda i: i not in found.whole and _may_break(text, i, "")
+    return text, [(a, b, [i for i in range(a + 1, b) if free(i)]) for a, b in spans if _size(text, a, b) > LONG]
+
+
 @lru_cache(maxsize=4096)  # every page shows the same headlines
 def mark(text: str, lang: str) -> str:
     """``text`` escaped for HTML, with ``<wbr>`` between its phrases when it is Japanese or Chinese.
@@ -298,9 +328,20 @@ def _language(text: str, lang: str) -> str:
     return ""
 
 
-def _marked(text: str, lang: str) -> str:
-    if not lang:
-        return html.escape(text)
+class _Phrases(NamedTuple):
+    """What the model says of a text: how good each place in it is (``scores``: those where a line may break,
+    ``rest``: worse ones), the phrases' ``edges``, and the places that are always held or good."""
+
+    edges: list[int]
+    cuts: dict[int, float]
+    scores: dict[int, float]
+    rest: dict[int, float]
+    counted: set[int]
+    open_spaces: set[int]
+    whole: set[int]
+
+
+def _phrases(text: str, lang: str) -> _Phrases:
     found = _cuts(text, _model(lang))
     rules = NUMBER, WORDS[lang], BRACKETED
     whole = {i for rule in rules for word in rule.finditer(text) for i in range(*_inside(word))}
@@ -322,6 +363,9 @@ def _marked(text: str, lang: str) -> str:
         i for i, score in found.items() if score > THRESHOLD[lang] and text[i] == "\u00a0" and text[i + 1].isdigit()
     }
     edges = sorted({0, len(text), *cuts, *open_spaces, *(i for i, char in enumerate(text) if char in " \u3000")})
+    if cuts and _lost_at_the_end(text, last := max(cuts), edges):  # cut better elsewhere, when long (_split_long)
+        del cuts[last]
+        edges.remove(last)
     if lang == "ja":  # never 「使用|率」
         rest = {
             i: _in_name(text, i - name.start(), i, found[i])
@@ -334,12 +378,17 @@ def _marked(text: str, lang: str) -> str:
         scores = {i: LESS_SURE if _seam(text, i) and score < LESS_SURE else score for i, score in scores.items()}
         scores = {i: score for i, score in scores.items() if score >= LESS_SURE}
     counted = {i for i in counted - whole if i < len(text) and not "\u3041" <= text[i] <= "\u309f"}  # 「30分から」
-    places = sorted({*cuts, *_split_long(text, edges, scores, rest, counted)})
-    # A sentence does not end on a line of one or two characters (「…と|なる。」), unless what it joins is long
-    if places and _alone_at_the_end(text, places[-1]):
-        before = max(edge for edge in {0, *edges, *places[:-1]} if edge < places[-1])
-        if len(text) - before <= LONG + 2:
-            places.pop()
+    return _Phrases(edges, cuts, scores, rest, counted, open_spaces, whole)
+
+
+def _marked(text: str, lang: str) -> str:
+    if not lang:
+        return html.escape(text)
+    edges, cuts, scores, rest, counted, open_spaces, _ = _phrases(text, lang)
+    words = {i for a, b in pairwise(edges) for i in _between_words(text, a, b)}
+    places = sorted({*cuts, *_split_long(text, edges, scores, rest, counted, words)})
+    if places and _lost_at_the_end(text, places[-1], [*edges, *places]):
+        places.pop()
     open_spaces |= _too_long(text, sorted({*edges, *places}))
     out = []
     for i, char in enumerate(text):
@@ -350,6 +399,22 @@ def _marked(text: str, lang: str) -> str:
             out.append("<wbr>")
         out.append(html.escape(char))
     return "".join(out)
+
+
+def _trimmed(text: str, a: int, b: int) -> tuple[int, int]:
+    """A phrase without the spaces around it."""
+    phrase = text[a:b]
+    return b - len(phrase.lstrip()), a + len(phrase.rstrip())
+
+
+def _size(text: str, a: int, b: int) -> int:
+    return len(text[a:b].strip(CLAUSE_ENDS + " \u00a0\u2060\u3000（「『("))
+
+
+def _between_words(text: str, a: int, b: int) -> list[int]:
+    """The places between the words of a phrase ``learn`` was told of."""
+    a, b = _trimmed(text, a, b)
+    return [a + i for i in _words.get(text[a:b], ())]
 
 
 def _too_long(text: str, edges: list[int]) -> set[int]:
@@ -431,22 +496,28 @@ def _seam(text: str, i: int) -> bool:
 
 
 def _split_long(
-    text: str, edges: list[int], scores: dict[int, float], rest: dict[int, float], counted: set[int]
+    text: str, edges: list[int], scores: dict[int, float], rest: dict[int, float], counted: set[int], words: set[int]
 ) -> list[int]:
-    """More places inside the phrases longer than ``LONG``: the model's next best one, preferably near the middle,
-    until each piece is short enough or no place is left. Never leaves fewer than two characters. ``rest``: worse
-    places, for a phrase longer than ``LAST_RESORT`` that has no other. ``counted``: where a number and its unit end."""
+    """More places inside the phrases longer than ``LONG``: between its ``words`` when they are known, else the
+    model's next best one, preferably near the middle, until each piece is short enough or no place is left. Never
+    leaves fewer than two characters. ``rest``: worse places, for a phrase longer than ``LAST_RESORT`` that has no
+    other. ``counted``: where a number and its unit end."""
     found = []
     todo = list(pairwise(edges))
     while todo:
         a, b = todo.pop()
-        size = len(text[a:b].strip(CLAUSE_ENDS + " \u00a0\u2060\u3000（「『("))
+        size = _size(text, a, b)
         if size <= LONG:
             continue
         near = lambda i, score: score - 40 * abs(i - (a + b) / 2)  # noqa: B023 (used in this round only)
         # after 「…」 and 「・」 first (a headline's halves, a list's items), then the surer and the nearer to the middle
         first = a + (text[a] in " \u3000")  # the space before the phrase is none of its characters
+        # between words: one after a particle or an ending is better (「持って|中国大使館に」)
         inside = [
+            (near(i, 80 * ("\u3041" <= text[i - 1] <= "\u309f") - 600 * _alone_at_the_end(text, i)), i)
+            for i in words
+            if first + 2 <= i <= b - 2
+        ] or [
             (near(i, score) + (0 if i in counted else _liking(text, i)) - 600 * _alone_at_the_end(text, i), i)
             for i, score in scores.items()
             if first + 2 <= i <= b - 2
@@ -466,6 +537,11 @@ def _split_long(
 def _alone_at_the_end(text: str, i: int) -> bool:
     """Whether a break at ``i`` leaves one or two characters for the last line of a sentence (「停火正式|生效」)."""
     return len(text) >= 12 and len(TRAILING.sub("", text[i:])) <= 2
+
+
+def _lost_at_the_end(text: str, i: int, edges: list[int]) -> bool:
+    """A sentence does not end on a line of one or two characters (「…と|なる。」), unless what it joins is long."""
+    return _alone_at_the_end(text, i) and len(text) - max(edge for edge in edges if edge < i) <= LONG + 2
 
 
 def _in_katakana(text: str, i: int) -> bool:

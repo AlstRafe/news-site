@@ -1,5 +1,6 @@
 """List page: "見出しを訳す" — headline translations, cached one by one, never more than one page."""
 
+import re
 import shutil
 import sys
 import tempfile
@@ -17,6 +18,23 @@ from newsreader.services import translation as ts
 from newsreader.web import create_app
 
 H = {"Host": "localhost"}
+
+
+class OriginalsOnlyTests(unittest.TestCase):
+    """「原文の見出しだけにする」 puts "gloss-off" on <html> (app.js 3b)."""
+
+    CSS = (Path(__file__).resolve().parents[1] / "newsreader" / "static" / "product.css").read_text(encoding="utf-8")
+
+    def test_an_original_is_small_only_under_its_translation(self):
+        # else the headline itself is a small grey line, or gone, once the translations are off
+        rules = re.findall(r"(?:^|[}/;])\s*([^{}/;@]*-gloss[^{}/;,]*\+[^{}/;]*)\{", self.CSS)
+        self.assertGreater(len(rules), 6)
+        self.assertEqual([rule for rule in rules if not rule.startswith("html:not(.gloss-off) ")], [])
+
+    def test_no_translation_is_left_when_they_are_off(self):
+        self.assertRegex(
+            self.CSS, r"html\.gloss-off :is\(\.card-gloss, \.story-gloss\) \{\s*display: none !important;\s*\}"
+        )
 
 
 class ListGlossTests(unittest.TestCase):

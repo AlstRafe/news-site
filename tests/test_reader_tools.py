@@ -214,9 +214,9 @@ class OfflineAndStatsTests(WebTestCase):
         """The site list's server adds the search and the text size to pages, not to what scripts read (home-page
         homepage/common.py): a page a script reads for later must ask as a navigation does, or it opens without them."""
         app = (STATIC / "app.js").read_text(encoding="utf-8")
-        self.assertRegex(
-            app, r'headers: \{ Accept: "text/html,application/xhtml\+xml" \} \};\s+fetch\(a\.href, asked\)'
-        )
+        self.assertRegex(app, r'headers: \{ Accept: "text/html,application/xhtml\+xml" \} \};\s+fetch\(url, asked\)')
+        # a link in a drawing (the front page's axis) has an object for its href, not an address
+        self.assertIn('new URL(a.getAttribute("href"), location.href)', app)
 
     @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
     def test_a_saved_article_is_kept_as_a_visitor_opens_it(self):

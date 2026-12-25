@@ -332,7 +332,7 @@ body {
 }
 .brand small {
   display: block;
-  font-size: 11px;
+  font-size: 0.78rem;
   font-weight: 500;
   color: var(--fg-777777);
   margin-top: 3px;
@@ -354,7 +354,7 @@ body {
   color: var(--fg-5e6167);
   padding: 6px 10px;
   border-radius: 99px;
-  font-size: 10px;
+  font-size: 0.78rem;
   letter-spacing: 1.2px;
 }
 main {
@@ -363,7 +363,7 @@ main {
 }
 .eyebrow,
 .step {
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-a31b23);
   letter-spacing: 1.5px;
   font-weight: 800;
@@ -659,7 +659,7 @@ button.secondary:hover {
   margin: 8px 0;
 }
 .dictionary-source {
-  font-size: 11px;
+  font-size: 0.78rem;
 }
 .translation-error {
   background: var(--bg-fff4f3);
@@ -715,7 +715,7 @@ button.secondary:hover {
   min-width: auto;
 }
 .configured {
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-5a7a50);
   font-weight: 600;
   margin-left: 7px;
@@ -839,7 +839,7 @@ button.secondary:hover {
   }
   .result-actions .close-result {
     padding: 7px 8px;
-    font-size: 11px;
+    font-size: 0.78rem;
   }
 }
 
@@ -883,7 +883,7 @@ button.secondary:hover {
   font-weight: 650;
 }
 .chip span {
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-8a8e96);
   font-weight: 600;
 }
@@ -961,7 +961,7 @@ button.secondary:hover {
   display: flex;
   align-items: center;
   gap: 10px;
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-8a8e96);
 }
 .badge {
@@ -1434,7 +1434,7 @@ html {
   background: var(--bg-fbf5f5);
 }
 .story-members .badge {
-  font-size: 10px;
+  font-size: 0.78rem;
   grid-row: span 2;
   align-self: start;
   margin-top: 2px;
@@ -1447,7 +1447,7 @@ html {
 }
 .story-members .story-time {
   grid-column: 2;
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-878b93);
 }
 .story-more {
@@ -1513,7 +1513,7 @@ html {
   overflow-wrap: anywhere;
 }
 .story-item .story-time {
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-878b93);
 }
 .story-lead {
@@ -1545,7 +1545,7 @@ html {
 }
 .story-chip {
   margin-left: auto;
-  font-size: 10px;
+  font-size: 0.78rem;
   font-weight: 800;
   color: var(--fg-a31b23);
   white-space: nowrap;
@@ -1716,7 +1716,7 @@ html {
 }
 .tr-target {
   margin-left: auto;
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-878b93);
   white-space: nowrap;
 }
@@ -1954,7 +1954,7 @@ html {
   flex-wrap: wrap;
 }
 .story-outlets .badge {
-  font-size: 10px;
+  font-size: 0.78rem;
 }
 .story-headline {
   font-size: 17px;
@@ -2009,7 +2009,7 @@ h1 .story-gloss {
   margin: 4px 0 14px;
 }
 .story-summary .badge {
-  font-size: 10px;
+  font-size: 0.78rem;
 }
 .story-tools {
   display: flex;
@@ -2090,7 +2090,7 @@ h1 .story-gloss {
   align-self: flex-start;
   margin-top: 4px;
   padding: 4px 6px;
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-878b93);
 }
 .exclude-button.confirm {
@@ -2109,7 +2109,7 @@ h1 .story-gloss {
 .join-button {
   flex: none;
   padding: 4px 6px;
-  font-size: 11px;
+  font-size: 0.78rem;
 }
 .join-button.confirm {
   color: var(--fg-ffffff);
@@ -2286,7 +2286,7 @@ h1 .story-gloss {
     overflow: hidden;
     padding: 7px 11px 0;
     margin-bottom: 7px;
-    font-size: 11px;
+    font-size: 0.78rem;
     cursor: pointer;
   }
   .reading {
@@ -2344,13 +2344,13 @@ h1 .story-gloss {
   border-radius: 5px;
   background: var(--bg-faebeb);
   color: var(--fg-a41b22);
-  font-size: 11px;
+  font-size: 0.78rem;
   font-weight: 700;
   text-align: center;
 }
 .senses .senses-source {
   margin-top: 4px;
-  font-size: 10px;
+  font-size: 0.78rem;
   color: var(--fg-878b93);
 }
 /* End of an article: the next (older) and previous (newer) article of the same outlet */
@@ -2395,7 +2395,7 @@ h1 .story-gloss {
   overflow: hidden;
 }
 .next-card .story-time {
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-878b93);
 }
 .next-card:only-child {
@@ -2495,7 +2495,7 @@ body.tr-sheet-open .bi-float {
   border: 1px solid var(--line-e0e3e9);
 }
 .chip-button small {
-  font-size: 10px;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--fg-878b93);
 }
@@ -2522,7 +2522,7 @@ body.tr-sheet-open .bi-float {
   gap: 4px;
 }
 .cmp-label {
-  font-size: 10px;
+  font-size: 0.78rem;
   font-weight: 700;
   letter-spacing: 0.02em;
   color: var(--fg-878b93);
@@ -2713,11 +2713,11 @@ body.tr-sheet-open .bi-float {
 }
 .highlight .story-time {
   margin-top: auto;
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-878b93);
 }
 .highlight .badge {
-  font-size: 10px;
+  font-size: 0.78rem;
 }
 
 /* Keyboard focus is always visible; motion is dropped for readers who ask for less */
@@ -2802,7 +2802,7 @@ code.token {
   user-select: all;
 }
 .build-badge {
-  font-size: 10px;
+  font-size: 0.78rem;
   vertical-align: 2px;
   margin-left: 4px;
 }
@@ -2900,7 +2900,7 @@ code.token {
   flex-wrap: wrap;
 }
 .diff-flag {
-  font-size: 11px;
+  font-size: 0.78rem;
   font-weight: 800;
   color: var(--diff-fg);
   background: var(--diff-bg);
@@ -2999,7 +2999,7 @@ mark.fact-num {
   font-size: 14px;
 }
 .word-chip small {
-  font-size: 11px;
+  font-size: 0.78rem;
   opacity: 0.85;
 }
 @media (max-width: 650px) {
@@ -3038,7 +3038,7 @@ mark.fact-num {
   margin: 0 4px 0 -2px;
 }
 .fact-trail time {
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-878b93);
 }
 .fact-kind.differs .fact-trail strong {
@@ -3046,7 +3046,7 @@ mark.fact-num {
 }
 .lag {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.78rem;
   font-weight: 700;
   color: var(--fg-878b93);
   background: var(--bg-f8f9fb);
@@ -3121,7 +3121,7 @@ mark.fact-num {
   color: var(--diff-fg);
 }
 .dispute .fact-trail time {
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-878b93);
 }
 .dispute .card-gloss {
@@ -3187,7 +3187,7 @@ mark.fact-num {
   display: flex;
   justify-content: space-between;
   gap: 8px;
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-878b93);
   margin-top: 4px;
 }
@@ -3271,7 +3271,7 @@ mark.fact-num {
   -webkit-box-orient: vertical;
 }
 .topic-items .story-time {
-  font-size: 11px;
+  font-size: 0.78rem;
   white-space: nowrap;
 }
 .topic-all {
@@ -3434,7 +3434,7 @@ a.diff-flag {
 }
 .quote-shared {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.78rem;
   font-weight: 800;
   color: var(--word-only-fg);
   background: var(--word-only-bg);
@@ -3487,7 +3487,7 @@ a.diff-flag {
   -webkit-box-orient: vertical;
 }
 .outlet-scoops .story-time {
-  font-size: 11px;
+  font-size: 0.78rem;
   white-space: nowrap;
 }
 .article-dispute {
@@ -3587,7 +3587,7 @@ a.diff-flag {
 }
 .digest-firsts .story-time {
   white-space: nowrap;
-  font-size: 11px;
+  font-size: 0.78rem;
 }
 .digest-outlets h2 {
   font-size: 17px;
@@ -3712,11 +3712,11 @@ a.diff-flag {
   font-weight: 700;
 }
 .prov-link .badge {
-  font-size: 10px;
+  font-size: 0.78rem;
 }
 .story-prov {
   margin: 2px 0 0;
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-878b93);
   line-height: 1.5;
 }
@@ -3815,7 +3815,7 @@ a.diff-flag {
   text-decoration: underline;
 }
 .arc-here {
-  font-size: 11px;
+  font-size: 0.78rem;
   color: var(--fg-a41b22);
 }
 .arc-outlets {
@@ -3825,7 +3825,7 @@ a.diff-flag {
   color: var(--fg-878b93);
 }
 .arc-outlets .badge {
-  font-size: 10px;
+  font-size: 0.78rem;
   margin-right: 3px;
 }
 .prov-kinds {
@@ -3861,7 +3861,7 @@ a.diff-flag {
 }
 .arc-tag {
   display: inline-block;
-  font-size: 11px;
+  font-size: 0.78rem;
   font-weight: 600;
   padding: 1px 6px;
   border-radius: 6px;

@@ -298,6 +298,10 @@ body {
   line-break: strict;
   overflow-wrap: break-word;
 }
+/* a small word beside a large one, never below the smallest text of the site */
+small {
+  font-size: max(0.78rem, 0.8333em);
+}
 h1,
 h2,
 h3,
@@ -1035,6 +1039,11 @@ input::placeholder {
   background: var(--alt);
   color: var(--ink);
 }
+/* a word and a smaller one on one baseline, in the middle of the button */
+.chip-button {
+  flex-wrap: wrap;
+  align-content: center;
+}
 .segmented .seg[aria-pressed="true"],
 .chip-button[aria-pressed="true"],
 .follow-topic[aria-pressed="true"] {
@@ -1354,11 +1363,8 @@ main.front-page {
   line-height: 1.45;
   text-wrap: pretty;
 }
-.card-gloss.t + strong.t {
+html:not(.gloss-off) .card-gloss.t + strong.t {
   display: none;
-}
-.gloss-off .card-gloss.t + strong.t {
-  display: block;
 }
 .from {
   display: block;
@@ -1447,7 +1453,7 @@ main.front-page > .list:first-child {
   line-height: inherit;
   font-feature-settings: "palt";
 }
-.lead-story h2 .card-gloss.t + strong.t {
+html:not(.gloss-off) .lead-story h2 .card-gloss.t + strong.t {
   display: block;
   margin-top: 0.5rem;
   font-family: var(--sans);
@@ -1576,7 +1582,7 @@ main.front-page > .list:first-child {
   font-size: 1.12rem;
   line-height: 1.55;
 }
-.version .card-gloss.t + strong.t {
+html:not(.gloss-off) .version .card-gloss.t + strong.t {
   display: block;
   margin-top: 0.3rem;
   font-family: var(--sans);
@@ -1813,6 +1819,10 @@ mark {
     display: grid;
     grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
     gap: 1.6rem;
+  }
+  /* beside its picture: as large as leaves nine characters to a line */
+  .lead-top.with-photo h2 {
+    font-size: clamp(1.6rem, 5.2cqi, 3rem);
   }
 }
 @media (min-width: 60rem) {
@@ -2160,12 +2170,13 @@ mark {
   max-width: var(--text);
   margin: 0.25rem 0 1rem;
 }
-/* The list: two columns of entries on a computer, each a headline with its picture as a small 3:2 cut at the
+/* The list: as many columns of entries as leave each headline twelve characters to a line beside its picture (one
+   on a phone, two on a tablet, three on a computer), each a headline with its picture as a small 3:2 cut at the
    right; a hairline between entries, a day's date as a small heading */
 .card-grid {
   display: grid;
-  grid-template-columns: minmax(0, 1fr);
-  gap: 0 3rem !important;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 20.5rem), 1fr)) !important;
+  gap: 0 2.25rem !important;
 }
 .card-grid::before {
   display: none;
@@ -2208,7 +2219,7 @@ mark {
 }
 .card-thumb {
   flex: none;
-  width: 7rem !important;
+  width: clamp(5.25rem, 30%, 10rem) !important;
   aspect-ratio: 3 / 2 !important;
   margin-top: 0.2rem;
   background: var(--alt) !important;
@@ -2234,28 +2245,32 @@ mark {
   font-size: 0.8125rem;
   color: var(--soft);
 }
+/* the whole headline: cut off after three lines, half of them lost what the news was */
 .card h2,
 .card .card-gloss {
+  display: block !important;
   margin: 0;
+  overflow: visible;
+  -webkit-line-clamp: none;
   font-size: 1.1rem;
   font-weight: 700;
   line-height: 1.55;
   letter-spacing: 0;
   color: var(--ink);
+}
+/* below a translated headline the original one, in one line */
+html:not(.gloss-off) .card .card-gloss + h2 {
   display: -webkit-box !important;
   -webkit-box-orient: vertical;
-  -webkit-line-clamp: 3;
-  overflow: hidden;
-}
-.card .card-gloss + h2 {
+  -webkit-line-clamp: 1;
   margin-top: 0.25rem;
+  overflow: hidden;
   font-family: var(--sans);
   font-size: 0.8rem;
   font-weight: 400;
   line-height: 1.55;
   letter-spacing: 0;
   color: var(--soft);
-  -webkit-line-clamp: 1;
 }
 .card-body p {
   color: var(--soft);
@@ -2265,7 +2280,7 @@ mark {
   font-size: 0.86rem;
   line-height: 1.7;
 }
-.card-body:has(.card-gloss) .card-lead[lang]:not(.said) {
+html:not(.gloss-off) .card-body:has(.card-gloss) .card-lead[lang]:not(.said) {
   display: none;
 }
 .card:hover :is(.card-gloss, h2:first-of-type) {
@@ -2276,7 +2291,9 @@ mark {
 .card:hover .card-thumb img {
   opacity: 0.88;
 }
-.gloss-off .card-gloss {
+/* 「原文の見出しだけにする」: no translation anywhere, and every original as a headline is (what makes it the small
+   line under its translation stands behind html:not(.gloss-off)) */
+html.gloss-off :is(.card-gloss, .story-gloss) {
   display: none !important;
 }
 .card-genre::before,
@@ -2337,24 +2354,9 @@ mark {
   flex: 1;
   border-top: 1px solid var(--link);
 }
-@media (min-width: 651px) {
-  .card-grid {
-    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
-  }
-  .card-thumb {
-    width: 8rem !important;
-  }
-}
-@media (min-width: 72rem) {
-  .card-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
-    gap: 0 2.25rem !important;
-  }
-}
 @media (max-width: 650px) {
   .card .card-gloss {
     font-size: 1.05rem;
-    -webkit-line-clamp: 4;
   }
 }
 /* Pages: the newer and the older ones */
@@ -2978,7 +2980,7 @@ main.article > :is(.next-articles, .article-end, .endnote-option, .endnote) {
   font-weight: 700;
   line-height: 1.5;
 }
-.story-gloss + [data-gloss-id] {
+html:not(.gloss-off) .story-gloss + [data-gloss-id] {
   display: block;
   margin-top: 0.15rem;
   color: var(--soft);
@@ -2998,8 +3000,7 @@ h1 .story-gloss {
   font-size: inherit;
   line-height: 1.15;
 }
-.story-headline .story-gloss + [data-gloss-id],
-h1 .story-gloss + [data-gloss-id] {
+html:not(.gloss-off) :is(.story-headline, h1) .story-gloss + [data-gloss-id] {
   display: block;
   font-size: 1.05rem;
   font-weight: 400;
@@ -3427,6 +3428,9 @@ a:hover > .chart-dot {
     overflow-x: auto;
     scrollbar-width: none;
   }
+  .digest-names .name-chips li {
+    flex: none; /* else each name shrinks to one letter a line before the row slides */
+  }
 }
 .digest-list {
   margin: 1.5rem 0 0;
@@ -3457,7 +3461,7 @@ a:hover > .chart-dot {
   font-weight: 800;
   line-height: 1.35 !important;
 }
-.digest-title .card-gloss + [data-gloss-id] {
+html:not(.gloss-off) .digest-title .card-gloss + [data-gloss-id] {
   display: block;
   font-size: 0.95rem;
   font-weight: 400;
@@ -3498,20 +3502,31 @@ a:hover > .chart-dot {
 .digest-firsts li a:hover {
   text-decoration: underline;
 }
-/* A translated headline inside its link, the original under it (app.js) */
-:is(.digest-firsts, .outlet-scoops) .card-gloss {
+/* The headline is the link, the same in every language and whole; under a translated one stands the original (app.js) */
+:is(.digest-firsts, .outlet-scoops) li a {
   display: block;
-  margin: 0;
-  color: var(--ink);
+  overflow: visible;
+  -webkit-line-clamp: none;
   font-family: var(--serif);
   font-size: 1rem;
   font-weight: 700;
   line-height: 1.5;
 }
-.card-gloss + .original {
+:is(.digest-firsts, .outlet-scoops) .card-gloss {
+  display: block;
+  margin: 0;
+  color: var(--ink);
+  font-family: var(--serif); /* of its own language, not of the original's */
+  font-size: inherit;
+  font-weight: inherit;
+  line-height: inherit;
+}
+html:not(.gloss-off) .card-gloss + .original {
   display: block;
   margin-top: 0.1rem;
+  font-family: var(--sans);
   font-size: 0.82rem;
+  font-weight: 400;
   line-height: 1.55;
   color: var(--soft);
 }

@@ -48,6 +48,32 @@ class StyleTests(unittest.TestCase):
             self.assertEqual(ja_polish.polish("逮捕しました。 彼は"), "逮捕しました。彼は")
 
 
+class LongPhraseTests(unittest.TestCase):
+    """Where a phrase too long for a narrow column is cut (newsreader.phrases.learn)."""
+
+    def test_between_words_that_can_stand_alone(self):
+        for text, expected in (
+            ("米上院、半導体輸出規制法案を可決", "半導体|輸出|規制|法案を"),
+            ("北朝鮮最高人民会議常任委員会の声明", "北朝鮮|最高|人民|会議|常任|委員会の"),
+            ("2028年米大統領選争いに参入した極右", "2028年|米大統領選|争いに"),
+            ("政府備蓄米放出計画を発表へ", "政府|備蓄米|放出|計画を"),  # rice, not America
+            ("日米韓首脳会談開催へ", "日米韓|首脳|会談|開催へ"),
+            ("韓国銀行職員約1000人、青瓦台へ夜間行進", "韓国|銀行|職員|約1000人、"),
+            ("サムスン電子労働組合員約3万人が参加", "サムスン|電子|労働|組合員|約3万人が"),
+            ("ユン・ソンニョル前大統領夫人を起訴", "ユン・ソンニョル|前大統領|夫人を"),
+            ("「凶器を持って中国大使館に侵入」", "持って|中国|大使館に"),
+            ("揺らぐバンス…競争構図がますます際立つ", "競争|構図が|ますます|際立つ"),
+        ):
+            with self.subTest(text=text):
+                self.assertEqual(ja_polish.long_phrases(text), [expected])
+
+    def test_short_phrases_other_languages_and_bars_are_left_alone(self):
+        for text in ("半導体指数が上昇", "半導體出口管制法案", "Chip export controls", "速報|半導体輸出規制法案を可決"):
+            self.assertEqual(ja_polish.long_phrases(text), [], text)
+        with mock.patch.object(ja_polish, "_analyser", return_value=None):
+            self.assertEqual(ja_polish.long_phrases("半導体輸出規制法案を可決"), [])
+
+
 class TranslationTests(unittest.TestCase):
     def test_sentence_pairing_survives_polishing(self):
         source = "Police arrested her. She admitted it."
