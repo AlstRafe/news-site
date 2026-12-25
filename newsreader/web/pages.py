@@ -369,6 +369,9 @@ def index_page():
     from newsreader.web import front_view
 
     front = None if narrowed else front_view.build(db, highlights)
+    # headlines of this list that stay in their original language until the next translations come
+    can_read = front_view.reader()
+    untranslated = 0 if query else sum(not can_read(item) for item in result["items"])
     from newsreader.services.settings import collects_hourly
     from newsreader.services.settings import topics as followed_topics
 
@@ -406,6 +409,7 @@ def index_page():
             opening=not narrowed,
             keep=keep,
             muted=result["muted"],
+            untranslated=untranslated,
             mute_words=mute_words,
             mute_sources=mute_sources,
             list_days=LIST_DAYS,

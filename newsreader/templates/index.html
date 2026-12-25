@@ -33,7 +33,7 @@
 {% if front.countries %}<section class="abroad" aria-labelledby="abroad-head"><h2 class="label" id="abroad-head">{{ _('各国の一面') }}</h2>
 {% for a in front.countries %}<a class="piece" href="{{ url_for('story_page', key=a.story) if a.story else url_for('show_article', article_id=a.id) }}"><span class="from">{{ _(a.country) }}<small>{{ a.source|outlet }}{% if a.count > 1 %} {{ _('{count} 本', count=a.count) }}{% endif %}</small></span>{{ words(a) }}{{ summary(a) }}{% if a.alone %}<span class="alone">{{ _('ほかの国の媒体はまだ報じていません') }}</span>{% endif %}</a>{% endfor %}</section>{% endif %}
 {% if front.wire %}<section class="wire" aria-labelledby="wire-head"><h2 class="label" id="wire-head">{{ _('速報') }}</h2>
-<ol>{% for a in front.wire %}<li><a href="{{ url_for('show_article', article_id=a.id) }}"><time datetime="{{ a.published }}">{{ a.published|localclock }}</time><span class="from">{{ a.source|outlet }}</span>{{ words(a) }}</a></li>{% endfor %}</ol><p><a class="more" href="#list-head">{{ _('新着をすべて見る') }}<span aria-hidden="true">›</span></a></p></section>{% endif %}
+<ol>{% for a in front.wire %}<li><a href="{{ url_for('show_article', article_id=a.id) }}"><time datetime="{{ a.published }}">{{ a.published|localclock }}</time><span class="from">{{ a.source|outlet }}</span>{{ words(a) }}</a></li>{% endfor %}</ol><p><a class="more" href="#list-head">{{ _('新着をすべて見る') }}<span aria-hidden="true">›</span></a></p>{% if front.waiting %}<p class="waiting">{{ _('訳がまだの {count} 本は出していません。', count=front.waiting)|wbr }}</p>{% endif %}</section>{% endif %}
 {% if front.also %}<section class="also" aria-labelledby="also-head"><h2 class="label" id="also-head">{{ _('ほかに各社が報じているニュース') }}<a href="{{ url_for('stories_page') }}">{{ _('読み比べ一覧') }}</a></h2>
 <div class="row n{{ front.also|length }}">{% for story in front.also %}<a class="piece" href="{{ url_for('story_page', key=story.key) }}"><span class="from">{% for name, n in story.outlet_counts %}{{ name|outlet }}{% if not loop.last %}{{ _('・') }}{% endif %}{% endfor %}<small>{{ story.newest_time|localtime_short }}</small></span>{% if story.ja %}<span class="card-gloss t" lang="{{ gloss_tag }}">{{ story.ja|wbr }}</span>{% endif %}<strong class="t" data-gloss-id="{{ story.lead_id }}"{{ story.lead_source|lang_attr }}>{{ story.lead_title|wbr }}</strong></a>{% endfor %}</div></section>{% endif %}
 </div>
@@ -77,6 +77,8 @@
 <button type="button" class="text-button" id="alerts-notify" hidden>{{ _('端末の通知も使う') }}</button></section>
 <p class="hint">{{ _('この端末のブラウザーに残ります。ほかの端末と同じにするには「保存」ページの同期を使います。')|wbr }}</p>
 </div></details></div>
+{#- why the newest are not in the reader's language: translations are made outside this server, every few hours #}
+{% if untranslated > 2 %}<p class="hint muted-note">{{ _('原文のままの {count} 本は、訳がまだの新しい記事です。訳は数時間おきに入ります。', count=untranslated)|wbr }}</p>{% endif %}
 {% if muted %}<p class="hint muted-note">{{ _('表示しない語・媒体の設定で {count} 件を出していません。', count=muted) }} <a href="#list-prefs" data-open-prefs>{{ _('設定を見る') }}</a></p>{% endif %}
 {% if query and items %}{% from '_search_note.html' import search_note with context %}{{ search_note(query, english_query, loose, hits) }}{% endif %}
 {% if items %}

@@ -59,7 +59,7 @@ GitHub に push すると Actions（`.github/workflows/ci.yml`）が、テスト
 | `newsreader/web/`・`templates/`・`static/`                | 画面と API（Flask）。`kept.py` は作り終えたページの控えで、よく開くページは作り直さずに返す      |
 | `newsreader/locale/`                                      | 画面の文言の訳（キーは日本語）                                                                   |
 | `newsreader/hosting.py`                                   | Home Page のサーバーに渡す入口（`sites.toml` の `entry`）                                        |
-| `tools/translate_headlines.py`                            | 見出しと書き出しを訳す（GitHub Actions `headlines.yml` が 15 分ごとに動かす）                    |
+| `tools/translate_headlines.py`                            | 見出しと書き出しを訳す（GitHub Actions `headlines.yml` が動かす）                                |
 | `tools/og.html`                                           | 貼ったリンクに出る絵（`static/og.png`）の元                                                      |
 | `app.py`・`collector.py`・`launcher.py`・`maintenance.py` | 入口だけ                                                                                         |
 
@@ -177,7 +177,7 @@ GitHub に push すると Actions（`.github/workflows/ci.yml`）が、テスト
 
 ## 翻訳・発音・辞書
 
-- **見出しと書き出し（キーなし）**: GitHub Actions（`.github/workflows/headlines.yml`、`tools/translate_headlines.py`）が公開モデル Hy-MT3 で訳し、リリース `headlines` に置きます。サイトは 10 分ごとに取りに行き（`newsreader/services/headlines.py`）、一覧・読み比べ・同じニュースの照合に使います。大きな数は訳す前に読者の言語の単位へ直し、数字や文字種が合わない訳は捨てます。
+- **見出しと書き出し（キーなし）**: GitHub Actions（`.github/workflows/headlines.yml`、`tools/translate_headlines.py`）が公開モデル Hy-MT3 で訳し、リリース `headlines` に置きます。GitHub の定期の実行は大半が飛ばされるので、終わるたびに次の回を予約します（`headlines-again.yml`。リポジトリの Settings → Environments → `headlines-pause` に「Wait timer」40 分を設定すると働きます）。訳がまだの見出しは、一面の速報と分野ごとの紙面では後回しにします（`newsreader/web/front_view.py` の `readable_first`）。サイトは 10 分ごとに取りに行き（`newsreader/services/headlines.py`）、一覧・読み比べ・同じニュースの照合に使います。大きな数は訳す前に読者の言語の単位へ直し、数字や文字種が合わない訳は捨てます。
 - **記事の本文**: Azure Translator（F0、月 200 万文字まで無料）のキーを設定に入れると、「対訳で読む」「全文を翻訳」と、選んだ語や文の翻訳がどのブラウザーでも使えます。無料枠を超えると止まり、有料枠へは移りません。キーがなくても、パソコンの Chrome と Edge ではブラウザー内蔵の翻訳で訳します（文章は外に出ません）。[料金](https://azure.microsoft.com/en-us/pricing/details/translator/) · [対応言語](https://learn.microsoft.com/en-us/azure/ai-services/translator/language-support)
 - 訳は段落ごとに `instance/translation_cache.sqlite3` に残し、同じ文を二度送りません。利用量はこのアプリから送った分だけを数えます。
 - **韓国語の漢字語**: 国立国語院「標準国語大辞典」の Open API から、選んだ語の漢字と語義を出します（キーの[利用申請](https://stdict.korean.go.kr/openapi/openApiInfo.do)が必要）。同音異義語は候補を並べ、出典へリンクします。

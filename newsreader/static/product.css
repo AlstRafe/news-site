@@ -1656,6 +1656,12 @@ mark {
   font-weight: 500;
   line-height: 1.6;
 }
+.wire .waiting {
+  margin: 0.2rem 0 0;
+  font-size: 0.8rem;
+  line-height: 1.6;
+  color: var(--soft);
+}
 .also {
   padding-top: 0.6rem;
   border-top: 2px solid var(--ink);
@@ -2589,7 +2595,7 @@ main.article > .back {
 .article-dispute-more::after {
   content: " ›";
 }
-/* The first picture, wider than the text, uncovered as it comes up */
+/* The first picture, wider than the text */
 main.article > .lead-image {
   max-width: 58rem;
   margin: 2rem auto 0 !important;
@@ -3681,8 +3687,30 @@ html:not(.gloss-off) .digest-earlier .card-gloss + [data-gloss-id] {
   grid-row: 1;
   font-size: 0.85rem;
 }
+/* Shares: the same bar in every browser (their own are green, and glossy on an iPhone) */
 meter {
-  accent-color: var(--link);
+  appearance: none;
+  border: 0;
+  background: var(--line);
+}
+meter::-webkit-meter-bar {
+  height: 100%;
+  border: 0;
+  border-radius: 0;
+  background: var(--line);
+}
+meter::-webkit-meter-optimum-value,
+meter::-webkit-meter-suboptimum-value {
+  background: var(--ink);
+}
+meter::-webkit-meter-even-less-good-value {
+  background: var(--accent);
+}
+meter::-moz-meter-bar {
+  background: var(--ink);
+}
+meter:-moz-meter-sub-sub-optimum::-moz-meter-bar {
+  background: var(--accent);
 }
 .outlet-pairs ul {
   gap: 0.25rem 1.75rem;
@@ -4023,7 +4051,10 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
    Only when the reader has not asked for less of it. Everything is in its place without it (and in browsers
    that cannot tie an animation to the scroll): the effects only bring in what is already there. Tied to the
    scroll, so scrolling back up plays them backwards; nothing moves by itself except the opening, once. Each
-   part of a page has its own way of coming in, not one effect everywhere. */
+   part of a page has its own way of coming in, not one effect everywhere.
+   What is tied to the scroll begins out of its place or smaller, never pale and never cut away: half the screen of a
+   phone was white under the rule of the front page's list until 500 px of it had come up, and a picture of the whole
+   page (an iPhone's "Full Page" screenshot) shows what was not scrolled to yet as it begins (tests/test_motion.py). */
 @media (prefers-reduced-motion: no-preference) {
   /* The front page: the marks of the lead story's axis grow from the line of time, first report first */
   .axis-mark {
@@ -4059,45 +4090,29 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
   @supports (animation-timeline: view()) {
     /* The rule over each part of the front page is drawn from the left as it comes up */
     :is(.disputes, .topics, .kinds, main.front-page > .list:not(:first-child)) {
-      border-image: linear-gradient(var(--ink) 0 0) 3 0 0 0;
+      border-top-color: transparent;
+      background: linear-gradient(var(--ink) 0 0) 0 0 / 100% 3px no-repeat border-box;
       animation: rule var(--follow) both;
       animation-timeline: view();
-      animation-range: entry 0% cover 25%;
+      animation-range: entry 0px entry min(20rem, 45vh);
     }
-    /* Release notes: each day's date is uncovered, its lines slide in after it */
-    .note-day h2 {
-      animation: uncover var(--follow) both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 20%;
-    }
+    /* Release notes: each day's lines come in from the side */
     .note-line {
       animation: slide-in var(--follow) both;
       animation-timeline: view();
       animation-range: entry 0% cover 24%;
     }
-    /* The comparisons assemble card by card, from both sides */
+    /* The comparisons assemble card by card */
     .topic-card {
       animation: assemble var(--follow) both;
       animation-timeline: view();
       animation-range: entry 0% cover 25%;
     }
-    .topic-card:nth-child(even) {
-      animation-name: assemble-down;
-    }
-    /* In the long lists only the pictures move: each is uncovered from the left as it comes up */
-    .card-thumb img,
-    .column img,
-    .story-thumb img,
-    .story-item img {
-      animation: reveal-left var(--follow) both;
-      animation-timeline: view();
-      animation-range: entry 0% cover 30%;
-    }
-    /* An article's first picture: uncovered from the middle and settling from a little larger */
-    .lead-image img {
+    /* In the long lists only the pictures move: each settles in its frame from a little larger */
+    :is(.card-thumb, .story-thumb) img {
       animation: settle-in var(--follow) both;
       animation-timeline: view();
-      animation-range: entry 0% cover 45%;
+      animation-range: entry 0% cover 40%;
     }
     /* A comparison: the outlets' columns come up one after another. By length, not in % of the column: on a phone one
        is 5,000 px long, and its head was pale until 1,900 px of it had passed. */
@@ -4112,8 +4127,10 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
     .story-column:nth-child(n + 3) {
       animation-range: entry 0px entry min(22rem, 45vh);
     }
-    /* ...and the timeline's dots run out along their lines */
+    /* ...and the timeline's dots grow in their places */
     .story-chart .chart-dot {
+      transform-box: fill-box;
+      transform-origin: center;
       animation: dot-in var(--follow) both;
       animation-timeline: view();
       animation-range: entry 10% cover 35%;
@@ -4133,13 +4150,7 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
 }
 @keyframes rule {
   from {
-    clip-path: inset(0 100% calc(100% - 3px) 0);
-  }
-  35% {
-    clip-path: inset(0 0 calc(100% - 3px) 0);
-  }
-  to {
-    clip-path: inset(0);
+    background-size: 20% 3px;
   }
 }
 @keyframes marker {
@@ -4147,65 +4158,29 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
     background-size: 0 100%;
   }
 }
-@keyframes fade {
-  from {
-    opacity: 0;
-  }
-}
 @keyframes assemble {
   from {
-    opacity: 0;
-    transform: translateY(1.5rem) scale(0.96);
-  }
-}
-@keyframes assemble-down {
-  from {
-    opacity: 0;
-    transform: translateY(-1.5rem) scale(0.96);
+    transform: translateY(1.25rem) scale(0.97);
   }
 }
 @keyframes rise {
   from {
-    opacity: 0;
-    transform: translateY(2.25rem);
+    transform: translateY(1.5rem);
   }
 }
 @keyframes slide-in {
   from {
-    opacity: 0;
-    transform: translateX(-1.75rem);
-  }
-}
-@keyframes uncover {
-  from {
-    clip-path: inset(100% -0.3em -0.3em -0.3em);
-    transform: translateY(0.5em);
-  }
-  to {
-    clip-path: inset(-0.3em);
-  }
-}
-@keyframes reveal-left {
-  from {
-    clip-path: inset(0 100% 0 0);
-  }
-  to {
-    clip-path: inset(0);
+    transform: translateX(-0.75rem);
   }
 }
 @keyframes settle-in {
   from {
-    clip-path: inset(6% 8%);
-    transform: scale(1.06);
-  }
-  to {
-    clip-path: inset(0);
+    transform: scale(1.14);
   }
 }
 @keyframes dot-in {
   from {
-    opacity: 0;
-    transform: translateX(-2rem);
+    transform: scale(0.5);
   }
 }
 

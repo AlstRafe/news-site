@@ -19,6 +19,7 @@ from newsreader import i18n
 from newsreader.branding import OUTLET_COUNTRY, source_language
 from newsreader.library import genres, index, stories, stories_core
 from newsreader.services import headlines, translation
+from newsreader.web import public
 
 #: Newest headlines in the wire, and how many of them one outlet may fill (Yonhap sends half of all news).
 WIRE, WIRE_PER_OUTLET = 8, 4
@@ -28,6 +29,9 @@ ALSO = 6
 LABEL = 34
 #: Headlines in a kind's column; the first has its picture.
 COLUMN = 4
+#: The newest articles the wire and the columns choose from: about fifteen hours of them. Translated headlines come
+#: every few hours only, and until then a page of the newest ones is one its reader cannot read.
+POOL = 240
 #: An outlet that wrote nothing for this long is not listed as "not yet".
 ACTIVE_HOURS = 36
 #: The countries, in the order of the time zones shown in the masthead.
@@ -55,6 +59,36 @@ def in_page_language(articles: list[dict]) -> None:
     for article, title, lead in zip(articles, titles, leads):
         article["ja"], article["lead_ja"] = title, lead
         article["summary"] = headlines.opening(article.get("lead") or "")
+
+
+def reader():
+    """``can_read(article)``: whether this page's reader can read an article's headline, because it is translated
+    (``ja``), written in the page's language, or translated as soon as the page asks (a server with a key)."""
+    from newsreader.web.pages import READER_SOURCE_LANGUAGE
+
+    mine = READER_SOURCE_LANGUAGE.get(i18n.current(), "")
+    asked = not public.translated_outside()
+    return lambda article: asked or bool(article["ja"]) or (bool(mine) and source_language(article["source"]) == mine)
+
+
+def with_titles(articles: list[dict]) -> list[dict]:
+    """The articles with ``ja``: the headline in the page's language, where kept."""
+    from newsreader.web.pages import page_target
+
+    titles = translation.cached_titles([a.get("title") or "" for a in articles], page_target())
+    for article, title in zip(articles, titles):
+        article["ja"] = title
+    return articles
+
+
+def readable_first(articles: list[dict], can_read) -> list[dict]:
+    """Those of the last day and a half the reader can read, then the others; each newest first, as they came."""
+    since = _iso(ACTIVE_HOURS)
+    return sorted(articles, key=lambda a: not (newest_first(a) >= since and can_read(a)))
+
+
+def newest_first(article: dict) -> str:
+    return article["published"] or ""
 
 
 # ---- 誰がいつ報じたか ----------------------------------------------------------------
@@ -278,20 +312,27 @@ def countries(db: Path, skip: set[str], shown: set[int]) -> list[dict]:
     return out
 
 
-def wire(db: Path) -> list[dict]:
-    """The newest headlines, routine notices left out, not all from one outlet."""
+def wire(pool: list[dict]) -> tuple[list[dict], int]:
+    """The newest headlines the reader can read, routine notices left out, not all from one outlet; and how many
+    others as new as these are left out because their translation has not come yet."""
     from newsreader.web.pages import ROUTINE_TITLE
 
+    can_read = reader()
+    news = [item for item in pool if not ROUTINE_TITLE.match(item["title"] or "")]
     taken: dict[str, int] = {}
     out = []
-    for item in listed(db, per_page=60):
-        if ROUTINE_TITLE.match(item["title"] or "") or taken.get(item["source"], 0) >= WIRE_PER_OUTLET:
+    for item in readable_first(news, can_read):
+        if taken.get(item["source"], 0) >= WIRE_PER_OUTLET:
             continue
         taken[item["source"]] = taken.get(item["source"], 0) + 1
         out.append(item)
         if len(out) == WIRE:
             break
-    return out
+    out.sort(key=newest_first, reverse=True)
+    here = {item["id"] for item in out}
+    oldest = newest_first(out[-1]) if out else ""
+    waiting = [i for i in news if i["id"] not in here and newest_first(i) >= oldest and not can_read(i)]
+    return out, len(waiting) if any(map(can_read, out)) else 0
 
 
 def chosen_sections() -> list[str]:
@@ -306,20 +347,27 @@ def chosen_sections() -> list[str]:
     return chosen or keys
 
 
-def sections(db: Path, chosen: list[str], shown: set[int]) -> list[dict]:
-    """A column of headlines per kind of news, without what the page already shows above."""
+def sections(db: Path, pool: list[dict], chosen: list[str], shown: set[int]) -> list[dict]:
+    """A column of headlines per kind of news, those the reader can read first, without what the page already shows
+    above."""
     from newsreader.web.pages import article_picture
 
+    can_read = reader()
     out = []
     for key in chosen:
-        items = [item for item in listed(db, per_page=COLUMN * 3, genre=key) if item["id"] not in shown]
+        items = [item for item in pool if (item["genre"] or genres.OTHER) == key and item["id"] not in shown]
+        if sum(map(can_read, items)) < COLUMN:  # a kind with little news: look further back
+            further = [item for item in listed(db, per_page=COLUMN * 6, genre=key) if item["id"] not in shown]
+            items = with_titles(further)
+        items = readable_first(items, can_read)
         # the first with a picture goes on top
-        top = next((item for item in items if article_picture(item)), None)
+        among = items[: max(COLUMN, sum(map(can_read, items)))]
+        top = next((item for item in among if article_picture(item)), None)
         if top:
             items.remove(top)
-            items.insert(0, top)
-        if items:
-            out.append({"key": key, "label": genres.LABELS[key], "articles": items[:COLUMN]})
+        rest = sorted(items[: COLUMN - bool(top)], key=newest_first, reverse=True)
+        if top or rest:
+            out.append({"key": key, "label": genres.LABELS[key], "articles": [top, *rest] if top else rest})
     return out
 
 
@@ -335,9 +383,10 @@ def build(db: Path, highlights: list[dict]) -> dict:
     shown |= {article["id"] for article in tops}
     led = {article["story"] for article in tops}
     also = [story for story in highlights[1:] if story["key"] not in led][:ALSO]
-    newest = wire(db)
+    pool = with_titles(listed(db, per_page=POOL))
+    newest, waiting = wire(pool)
     chosen = chosen_sections()
-    columns = sections(db, chosen, shown)
+    columns = sections(db, pool, chosen, shown)
     articles = tops + newest + [article for column in columns for article in column["articles"]]
     in_page_language(articles)
     for column in columns:
@@ -348,6 +397,7 @@ def build(db: Path, highlights: list[dict]) -> dict:
         "also": also,
         "countries": tops,
         "wire": newest,
+        "waiting": waiting,
         "sections": columns,
         "chosen": chosen,
     }
