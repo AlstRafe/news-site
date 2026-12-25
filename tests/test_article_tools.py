@@ -200,12 +200,19 @@ class ArticlePageTests(WebTestCase):
         visitor = {"headers": {"Host": "sites.duckdns.org"}, "environ_overrides": {"homepage.visitor": True}}
         said = "いまは翻訳を止めているため"
         read = lambda page: page.get_data(as_text=True).replace("<wbr>", "")  # noqa: E731
+        with mock.patch.object(translation, "cached_titles", lambda titles, *_: ["訳した見出し"] * len(titles)):
+            self.assertIn("見出しは機械翻訳、本文は原文です。", read(self.client.get(f"/a/{self.cna}", **visitor)))
         page = read(self.client.get(f"/a/{self.cna}", **visitor))
-        self.assertIn("見出しは機械翻訳、本文は原文です。", page)
+        self.assertIn("原文のままです。ブラウザーの翻訳機能で訳せます。", page)  # no translation of the headline yet
         self.assertIn(' data-off data-source-tag="zh-Hant">', page)
         # the controls come with the browser's own translator, where it has one (local_translate.js)
         self.assertIn('<div class="tc-buttons" data-needs-translator hidden', page)
         self.assertIn("local_translate.js", page)
+        # read in the language it is written in, there is nothing to translate
+        taiwan = {**visitor, "headers": {**visitor["headers"], "Accept-Language": "zh-TW"}}
+        own = read(self.client.get(f"/a/{self.cna}", **taiwan))
+        self.assertNotIn("data-without-translator", own)
+        self.assertRegex(own, r'<section class="translation-controls"[^>]* data-needs-translator hidden')
         self.assertIn(said, read(self.client.get("/", **visitor)))
         self.assertNotIn("翻訳キー未設定", read(self.client.get("/stories", **visitor)))
         token = translation.visitor_translations.set(True)
