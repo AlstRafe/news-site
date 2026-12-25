@@ -180,8 +180,9 @@ class Pages:
             if kept is not None and time.monotonic() - kept.since < keep:
                 # While the collector is at work each of its steps changes the pages: a visitor gets the one from
                 # before, and the new one is made ahead when it is through (pipeline.keep_warm).
-                before = public.is_visitor() and status.collecting(current_app.config["STATUS_PATH"])
-                if before or kept.made_of == made_of:
+                if kept.made_of == made_of or (
+                    public.is_visitor() and status.collecting(current_app.config["STATUS_PATH"])
+                ):
                     return kept.sent()
             response = current_app.make_response(make())
             if response.status_code != 200 or response.mimetype != "text/html":
