@@ -3,6 +3,24 @@
     {
       "day": "2026-12-26",
       "kind": "new",
+      "pr": [64],
+      "ja": "ニュース地図で数える国と地域を 75 から 163 に増やしました。セルビア、クウェート、グリーンランドなどの記事も地図に出て、国名の検索ではどの言語の記事も見つかります。色も、記事が 5 本の国と 50 本の国を見分けられるようにしました。",
+      "ko": "뉴스 지도에서 세는 나라와 지역을 75곳에서 163곳으로 늘렸습니다. 세르비아, 쿠웨이트, 그린란드 등의 기사도 지도에 나오고, 나라 이름으로 검색하면 어느 언어의 기사든 찾을 수 있습니다. 색도 기사가 5건인 나라와 50건인 나라를 구별할 수 있게 했습니다.",
+      "en-GB": "The News map now counts 163 countries and territories instead of 75. Articles about Serbia, Kuwait or Greenland show up on it, and searching for a country’s name finds articles in every language. The colours now tell a country with 5 articles from one with 50.",
+      "zh-TW": "新聞地圖統計的國家與地區從 75 個增加到 163 個。塞爾維亞、科威特、格陵蘭等地的文章也會出現在地圖上，搜尋國名時可找到各種語言的文章。顏色也能分辨只有 5 篇與有 50 篇文章的國家。"
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "fix",
+      "pr": [64],
+      "ja": "記事の「情報の出どころ」に、読む人の言語になっていない地名が出ることがあったのを直しました。訳のない町は国名で示します。件数は、どのページでも「1,412」のように区切って書きます。",
+      "ko": "기사의 ‘정보 출처’에 읽는 사람의 언어로 되어 있지 않은 지명이 나오던 문제를 고쳤습니다. 번역이 없는 도시는 나라 이름으로 표시합니다. 건수는 모든 페이지에서 ‘1,412’처럼 자릿수를 구분해 씁니다.",
+      "en-GB": "“Where the information comes from” in an article no longer shows place names in another script. A town without an English name is given by its country. Counts are written with separators (1,412) on every page.",
+      "zh-TW": "修正文章的「資訊來源」有時出現非讀者語言的地名的問題。沒有譯名的城鎮會以國名表示。篇數在每個頁面都會加上千分位，例如「1,412」。"
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "new",
       "pr": [63],
       "ja": "記事のページで、見出しの下に書き出しの訳を出すようにしました。iPhone のように、ページの中で訳せないブラウザーには「日本語で読む（Google 翻訳）」のボタンが出て、元の記事を日本語で開けます。",
       "ko": "기사 페이지에서 제목 아래에 첫머리 번역이 나옵니다. iPhone처럼 페이지 안에서 번역할 수 없는 브라우저에는 ‘한국어로 읽기(Google 번역)’ 버튼이 나와, 원래 기사를 한국어로 열 수 있습니다.",

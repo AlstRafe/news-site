@@ -96,9 +96,20 @@ def _number(value):
     return value
 
 
+def figure(value):
+    """A whole number with its separators (1,412), anything else as it is."""
+    return f"{value:,}" if type(value) is int else value
+
+
 def fill(said: str, values: dict, put=str) -> str:
-    """``{name}`` in ``said`` replaced by ``values[name]`` (one without a value is left as it is)."""
-    return _HOLE.sub(lambda m: put(values[m.group(1)]) if m.group(1) in values else m.group(0), said)
+    """``{name}`` in ``said`` replaced by ``values[name]`` (one without a value is left as it is). An error's
+    ``{code}`` is no figure."""
+
+    def one(hole: re.Match) -> str:
+        value = values[hole[1]] if hole[1] in values else hole[0]
+        return put(value if hole[1] == "code" else figure(value))
+
+    return _HOLE.sub(one, said)
 
 
 def from_browser(header: str) -> str:

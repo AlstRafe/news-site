@@ -12,8 +12,9 @@
   NR.lang = document.documentElement.lang || "ja";
   // The translation target that reads as the page's language: 翻訳先 until the reader picks another
   NR.target = document.querySelector('meta[name="translation-default"]')?.content || "ja";
+  const figure = (value) => (Number.isInteger(value) ? value.toLocaleString("en") : value); // 1,412, as the server does
   const fill = (said, values) =>
-    values ? String(said).replace(/\{(\w+)\}/g, (hole, key) => (own(values, key) ? values[key] : hole)) : said;
+    values ? String(said).replace(/\{(\w+)\}/g, (hole, key) => (own(values, key) ? figure(values[key]) : hole)) : said;
   NR.t = (ja, values) => {
     let said = own(texts, ja) ? texts[ja] : ja;
     if (said && typeof said === "object")

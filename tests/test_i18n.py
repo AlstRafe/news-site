@@ -253,6 +253,9 @@ class TranslationTests(unittest.TestCase):
         self.assertEqual(i18n.text("{count} 件", "en-GB", count=1), "1 item")
         self.assertEqual(i18n.text("{count} 件", "en-GB", count=3), "3 items")
         self.assertEqual(i18n.text("{count} 件", "en-GB", count="1"), "1 item")
+        self.assertEqual(
+            i18n.text("{count} 件", "ja", count=1412), "1,412 件"
+        )  # with separators wherever it is written
         from markupsafe import Markup
 
         with self.app_page("en-GB"):  # a figure in bold still picks the singular (媒体くらべ: "1 article")

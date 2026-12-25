@@ -133,7 +133,7 @@ GitHub に push すると Actions（`.github/workflows/ci.yml`）が、テスト
 
 ### 地図・媒体・フィード（2026-12-17）
 
-- **ニュース地図**: `/map`。直近 1・7・14 日の見出しと書き出しに出てくる国名・首都名（英語・韓国語・中国語、`newsreader/library/places.py`）を数え、国ごとに 4 段階で塗ります。国を押すとその国名（表示言語）で検索。輪郭は Natural Earth 1:110m（パブリックドメイン）を world-atlas 2.0.2（ISC）から 360×150 の正距円筒図法に変換した `newsreader/library/data/world-110m.json`。
+- **ニュース地図**: `/map`。直近 1・7・14 日の見出しと書き出しに出てくる国名・首都名（英語・韓国語・中国語、163 の国と地域、`newsreader/library/places.py`）を数え、国ごとに 4 段階で塗ります。国を押すとその国名（表示言語）で検索。輪郭は Natural Earth 1:110m（パブリックドメイン）を world-atlas 2.0.2（ISC）から 360×150 の正距円筒図法に変換した `newsreader/library/data/world-110m.json`。
 - **国・地域ごと**: 読み比べのページで、媒体の国（`branding.OUTLET_COUNTRY`）ごとにまとめ、いちばん早い報道を上に。
 - **出典の偏り目安**: `/outlets` で、本文の出典（報道機関・通信社）のうち最多のものの割合と、出典の 8 割を占める社数（5 件以上のときだけ）。
 - **OPML**: `/feeds.opml` で全媒体のフィード（このサイトの Atom と媒体の原文フィード）を書き出し。`/outlets` で読み込んだ OPML はブラウザーの中だけで照合し、その中の媒体だけを一覧に出せます（表示しない媒体の Cookie を使用）。

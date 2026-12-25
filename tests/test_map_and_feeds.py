@@ -28,6 +28,32 @@ class PlaceTests(unittest.TestCase):
         # whole words only: "Usual" is not the US, "Iranian" is Iran
         self.assertEqual(places.countries_in("Usual business for Iranian firms"), {"364"})
 
+    def test_the_map_counts_every_country_the_news_names(self):
+        """Half of the map could never be anything but blank: 13 headlines about Serbia, 0 on the map (2026-12-26)."""
+        for text, country in (
+            ("塞爾維亞大爆炸", "688"),
+            ("쿠웨이트 정부가 이라크", "414"),
+            ("Greenland's PM said", "304"),
+            ("남수단 내년 870만명", "728"),
+            ("요르단강 서안 베들레헴", "275"),
+            ("數千民眾齊聚約旦河西岸", "275"),
+            ("아이티 갱단 폭력", "332"),
+            ("海地首都太子港", "332"),
+            ("가나 대통령 방한", "288"),
+        ):
+            self.assertEqual(places.countries_in(text), {country} | ({"368"} if "이라크" in text else set()), text)
+        # words that only look like a country
+        for text in (
+            *("아이티센그룹, 2027년", "부탄가스 폭발", "오만한 태도", "말리지 마라", "금리 어디로 가나", "암만 해도"),
+            *("沿海地區", "參加彭博論壇", "歐巴馬利用", "Jordan Bardella said", "Iceland boss says"),
+        ):
+            self.assertEqual(places.countries_in(text), set(), text)
+        self.assertEqual(places.countries_in("上海地鐵 印尼日惹 소말리아 索馬利亞"), {"360", "706"})
+
+    def test_the_colours_tell_few_articles_from_many(self):
+        self.assertEqual([places.level(count, 685) for count in (1, 5, 6, 30, 122, 186, 685)], [1, 1, 2, 3, 3, 4, 4])
+        self.assertEqual((places.level(1, 1), places.level(2, 2)), (1, 3))
+
     def test_every_country_has_four_names_in_the_right_script(self):
         for row in places.COUNTRIES:
             self.assertTrue(all(row[1:5]), row)
