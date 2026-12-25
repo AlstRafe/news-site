@@ -3,6 +3,8 @@
 
 import json
 import re
+import shutil
+import subprocess
 import sys
 import tempfile
 import time
@@ -17,6 +19,7 @@ from test_web import H, WebTestCase
 from newsreader.library import index, sync
 from newsreader.web import public
 
+STATIC = Path(__file__).resolve().parents[1] / "newsreader" / "static"
 VISITOR = {"headers": {"Host": "sites.duckdns.org"}, "environ_overrides": {"homepage.visitor": True}}
 
 
@@ -182,6 +185,33 @@ class OfflineAndStatsTests(WebTestCase):
         self.assertIn('<meta name="sw-url" content="/sw.js">', self.client.get("/", headers=H).get_data(as_text=True))
         self.assertEqual(self.client.get("/offline", **VISITOR).status_code, 200)
 
+    def test_pages_read_ahead_are_asked_for_as_a_visitor_opens_them(self):
+        """The site list's server adds the search and the text size to pages, not to what scripts read (home-page
+        homepage/common.py): a page a script reads for later must ask as a navigation does, or it opens without them."""
+        app = (STATIC / "app.js").read_text(encoding="utf-8")
+        self.assertRegex(
+            app, r'headers: \{ Accept: "text/html,application/xhtml\+xml" \} \};\s+fetch\(a\.href, asked\)'
+        )
+
+    @unittest.skipUnless(shutil.which("node"), "Node.js is not installed")
+    def test_a_saved_article_is_kept_as_a_visitor_opens_it(self):
+        program = f"""
+          const asked = [], kept = [], on = {{}};
+          const store = {{ put: async (key) => kept.push(String(key)), match: async () => undefined }};
+          globalThis.caches = {{ open: async () => store }};
+          const page = {{ ok: true, type: "basic", clone: () => page, text: async () => "<p>" }};
+          globalThis.fetch = async (url, how = {{}}) => (asked.push([url.pathname, how.headers?.Accept ?? "*/*"]), page);
+          globalThis.location = {{ origin: "https://x.test" }};
+          globalThis.self = {{ location, registration: {{ scope: "https://x.test/news/" }},
+            addEventListener: (name, act) => (on[name] = act) }};
+          require({json.dumps(str(STATIC / "sw.js"))});
+          let work;
+          on.message({{ data: {{ type: "keep", url: "/news/a/7" }}, waitUntil: (promise) => (work = promise) }});
+          work.then(() => console.log(JSON.stringify({{ asked, kept }})));
+        """
+        got = json.loads(subprocess.run(["node", "-e", program], capture_output=True, text=True, check=True).stdout)
+        self.assertEqual(got, {"asked": [["/news/a/7", "text/html,application/xhtml+xml"]], "kept": ["/news/a/7"]})
+
     def test_the_reading_record_page(self):
         page = self.client.get("/reading", **VISITOR).get_data(as_text=True)
         self.assertIn('id="reading-stats"', page)
@@ -196,8 +226,7 @@ class OfflineAndStatsTests(WebTestCase):
         self.assertIn('data-home=""', page)  # on its own there is no site list to sum the results up
         under = self.client.get("/survey", environ_overrides={"SCRIPT_NAME": "/news"}, **{"headers": H})
         self.assertIn('data-home="/survey"', under.get_data(as_text=True))
-        data = Path(__file__).resolve().parents[1] / "newsreader" / "static" / "survey-data.js"
-        addresses = set(re.findall(r'href: "([^"]+)"', data.read_text(encoding="utf-8")))
+        addresses = set(re.findall(r'href: "([^"]+)"', (STATIC / "survey-data.js").read_text(encoding="utf-8")))
         self.assertGreater(len(addresses), 8)
         for address in addresses:
             with self.subTest(address):

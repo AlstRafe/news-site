@@ -75,11 +75,13 @@ self.addEventListener("fetch", (event) => {
   else if (path.startsWith("/img/")) event.respondWith(fromDevice(request, "nb-img", PICTURES));
 });
 
-// 後で読む: the page and its first pictures are kept until the article is unsaved.
+// 後で読む: the page and its first pictures are kept until the article is unsaved. It asks as a navigation does: the
+// site list's server adds its parts (the text size, the search) to pages, not to what scripts read.
 const keep = async (address) => {
   const url = new URL(address, self.location.origin);
   if (!own(url) || !article(url)) return;
-  const response = await fetch(url, { credentials: "same-origin" });
+  const headers = { Accept: "text/html,application/xhtml+xml" };
+  const response = await fetch(url, { credentials: "same-origin", headers });
   if (!usable(response)) return;
   const html = await response.clone().text();
   await (await caches.open("nb-kept")).put(url.pathname, response);
