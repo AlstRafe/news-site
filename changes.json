@@ -2,6 +2,24 @@
   "changes": [
     {
       "day": "2026-12-25",
+      "kind": "better",
+      "pr": [51],
+      "ja": "虫眼鏡（全サイトの検索）で、見出しに言葉のある記事を先に並べるようにしました。本文にだけ出てくる記事はその後ろです。",
+      "ko": "돋보기(모든 사이트 검색)에서 제목에 찾는 말이 있는 기사를 먼저 보여 줍니다. 본문에만 나오는 기사는 그 뒤에 나옵니다.",
+      "en-GB": "The search over all sites (the magnifying glass) now lists the articles with your words in their headline first. Those that only mention them in the text follow.",
+      "zh-TW": "放大鏡（全站搜尋）會先列出標題含有搜尋字詞的文章，只在內文出現的文章排在後面。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [51],
+      "ja": "文字の大きさを「大きめ」「とても大きい」にすると、単語の訳のカードが単語から離れた所に出ていたのを直しました。横向きのスマホでは、カードが単語の上に重ならず横に出ます。",
+      "ko": "글자 크기를 ‘크게’, ‘아주 크게’로 하면 단어 번역 카드가 단어에서 떨어진 곳에 나오던 문제를 고쳤습니다. 가로로 돌린 스마트폰에서는 카드가 단어를 가리지 않고 옆에 나옵니다.",
+      "en-GB": "With the text size at “Larger” or “Largest”, the card with a word’s translation opened well away from the word. It is beside it again, and on a phone held sideways it no longer covers the word.",
+      "zh-TW": "修正把文字大小設成「較大」或「特大」時，單字翻譯卡片出現在離單字很遠處的問題。手機橫放時，卡片會顯示在單字旁邊，不再蓋住單字。"
+    },
+    {
+      "day": "2026-12-25",
       "kind": "fix",
       "pr": [50],
       "ja": "タブレットと小さいスマホで、記事一覧の見出しが「…」で途中までしか出なかったのを直しました。見出しはいつも全文が出ます。写真の大きさと段の数は、画面の広さに合わせて変わります。",

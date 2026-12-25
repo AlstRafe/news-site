@@ -28,7 +28,7 @@ from newsreader.web.assets import YEAR
 #: The keys of an API answer that are messages to show (the rest is data: translations, headlines).
 MESSAGES = ("error", "translation_error")
 #: A script's text from this length on may take more than one line on a phone: its phrases go with it.
-SENTENCE = 12
+SENTENCE = 9
 #: A place for a number in a text ({count} 件): the word after it stays on its line.
 NUMBER_HOLE = re.compile(r"(\{(?:count|n|total|done|all)\}) (?=\S)")
 

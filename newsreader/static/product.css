@@ -1230,7 +1230,6 @@ input::placeholder {
 .sect {
   margin: 0 !important;
   padding-block: var(--space);
-  scroll-margin-top: var(--nav);
 }
 .band {
   background: var(--alt);
@@ -1991,7 +1990,6 @@ mark {
   margin-top: 2rem;
   padding-top: 1.75rem;
   border-top: 1px solid var(--line);
-  scroll-margin-top: var(--nav);
 }
 .note-day h2 {
   margin: 0 0 1rem;
@@ -2736,7 +2734,7 @@ main.article > .more-images {
   left: 50%;
   translate: -50% 0;
   width: max-content !important;
-  max-width: calc(100vw - 2rem);
+  max-width: calc(100% - 2rem);
   min-height: 2.75rem;
   padding: 0.6rem 1.25rem;
   border: 0;
@@ -2760,7 +2758,7 @@ main.article > .more-images {
   left: 1rem;
   bottom: calc(1rem + env(safe-area-inset-bottom));
   width: auto !important;
-  max-width: calc(100vw - 2rem);
+  max-width: calc(100% - 2rem);
   min-height: 2.75rem;
   padding: 0.6rem 1.1rem;
   border: 0;
@@ -3818,6 +3816,10 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
 
 /* ── Phones: the menu as a tab bar at the bottom, see-through over the page ───────────────────────────────── */
 @media (max-width: 650px) {
+  /* what the keyboard reaches stops above the bar, not under it */
+  html {
+    scroll-padding-bottom: calc(3.75rem + env(safe-area-inset-bottom));
+  }
   .tabbar {
     grid-template-columns: none !important;
     grid-auto-flow: column;
@@ -3904,7 +3906,7 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
   top: 0.75rem;
 }
 .keys-dialog {
-  max-width: min(26rem, calc(100vw - 2rem));
+  max-width: min(26rem, calc(100% - 2rem));
   padding: 1.25rem 1.5rem 1rem;
   border: 1px solid var(--edge);
   background: var(--screen);

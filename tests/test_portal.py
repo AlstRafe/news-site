@@ -225,6 +225,27 @@ class HostingTests(Library):
         self.assertEqual(made["find"]("alpine volcano"), [])  # the nearest ones are for the site's own search
         self.assertEqual(made["find"](" "), [])
 
+    def test_the_hosts_search_puts_the_headlines_with_the_words_first(self):
+        titles = ["Storm warning", "Snow in the Alps", "Roads closed", "Heavy snow", "Trains stop", "Schools shut"]
+        rows = [
+            {"id": number, "title": title, "source": "BBC", "published": "2026-12-25T03:00:00Z"}
+            for number, title in enumerate(titles)
+        ]
+        with (
+            unittest.mock.patch(
+                "newsreader.library.index.list_articles", return_value={"items": rows, "loose": False}
+            ) as listed,
+            unittest.mock.patch(
+                "newsreader.services.translation.cached_titles",
+                side_effect=lambda titles, target: [
+                    "Snow shuts schools" if t == "Schools shut" else "" for t in titles
+                ],
+            ),
+        ):
+            found = hosting.find(self.app, "snow", "en-GB")
+        self.assertEqual([path for _, path, _ in found], ["/a/1", "/a/3", "/a/5", "/a/0", "/a/2"])
+        self.assertGreater(listed.call_args.kwargs["per_page"], len(found))
+
     def test_the_front_pages_preview_shows_only_headlines_in_the_language(self):
         stories = [{"lead_title": f"Headline {n}", "key": f"s{n}", "outlets": 2} for n in range(1, 6)]
         stories[0]["thumb"] = "/img/1/0"

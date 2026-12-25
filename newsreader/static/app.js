@@ -782,7 +782,7 @@
         dt.append(kbd);
       });
       const dd = document.createElement("dd");
-      dd.textContent = what;
+      NR.put(dd, what);
       list.append(dt, dd);
     });
     const close = document.createElement("button");
