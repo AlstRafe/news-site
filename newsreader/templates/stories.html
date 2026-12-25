@@ -17,7 +17,7 @@
 {% set keep_scope = result.scope if result.scope in ('all', 'disputes') else None %}
 {% if result.query and result.stories %}{% from '_search_note.html' import search_note with context %}{{ search_note(result.query, result.english_query, result.loose, result.hits) }}{% endif %}
 {% if result.query %}<p class="hint link-line"><a href="{{ url_for('stories_page', scope=keep_scope) }}">{{ _('検索をやめる') }}</a></p>{% endif %}
-<p class="hint stories-note">{% if info.refreshed %}{{ _('{when}に集計', when=refreshed_ago) }}{% else %}{{ _('まだ集計していません') }}{% endif %}{% if info.pending and not visitor() %} · {{ _('英訳待ちの見出し {count} 件', count=info.pending) }}{% endif %}{% if info.key_configured is defined and not info.key_configured and not visitor() %} · {{ _('翻訳キー未設定（英語の見出しのみで照合）') }}{% endif %}
+<p class="hint stories-note">{% if info.refreshed %}{{ _m('{when}に集計', when=refreshed_ago) }}{% else %}{{ _('まだ集計していません') }}{% endif %}{% if info.pending and not visitor() %} · {{ _('英訳待ちの見出し {count} 件', count=info.pending) }}{% endif %}{% if info.key_configured is defined and not info.key_configured and not visitor() %} · {{ _('翻訳キー未設定（英語の見出しのみで照合）') }}{% endif %}
 {% if not visitor() %}<button type="button" class="link-button" data-action="stories-refresh">{{ _('今すぐ更新') }}</button>{% endif %}<span class="refresh-state" role="status" aria-live="polite"></span>{% if result.stories %}{{ gloss_toggle() }}{% endif %}</p>
 {% for story in result.stories %}
 <section class="story-card">

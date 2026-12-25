@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from contextlib import closing
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -30,6 +31,21 @@ class ArticleNavigationTests(unittest.TestCase):
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def test_the_neighbours_follow_the_list_to_its_end(self):
+        library.sync(self.root, self.db, force=True)
+        with closing(library.connect(self.db)) as db:
+            for n in range(12):  # some at the same time, some of the same file time too, the last without a date
+                published = f"2026-10-1{n // 3}T00:00:00Z" if n < 9 else ""
+                db.execute(
+                    "INSERT INTO articles(source, filename, title, published, size, mtime) VALUES('BBC',?,?,?,1,?)",
+                    (f"x{n}.html", f"x{n}", published, n % 2),
+                )
+        order = [i["id"] for i in library.list_articles(self.db, source="BBC", per_page=100)["items"]]
+        self.assertGreater(len(order), 12)
+        around = [library.neighbours(self.db, i) for i in order]
+        self.assertEqual([a["older"] and a["older"]["id"] for a in around], [*order[1:], None])
+        self.assertEqual([a["newer"] and a["newer"]["id"] for a in around], [None, *order[:-1]])
 
     def test_article_end_links_the_next_and_previous_article_of_the_outlet(self):
         for n, stamp in ((1, 1_700_000_300), (2, 1_700_000_200), (3, 1_700_000_100)):

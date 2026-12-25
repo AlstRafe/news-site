@@ -292,6 +292,31 @@ class SchemaTests(IndexTestCase):
         with closing(sqlite3.connect(self.db)) as raw:
             self.assertEqual(raw.execute("PRAGMA user_version").fetchone()[0], index.SCHEMA_VERSION)
 
+    def test_the_lists_are_counted_without_the_articles_texts(self):
+        index.sync(self.root, self.db, force=True)
+        counting = []
+        connect = index.connect
+
+        def noting(path):
+            db = connect(path)
+            db.set_trace_callback(lambda sql: counting.append(sql) if "FROM articles" in sql else None)
+            return db
+
+        with mock.patch.object(index, "connect", noting):
+            index.sources(self.db)
+            index.sources(self.db, genre="tech")
+            index.genre_counts(self.db)
+            index.genre_counts(self.db, source="BBC")
+            index.outlet_pictures(self.db)
+            index.count_newer(self.db, "2026-10-01T00:00:00Z")
+            index.list_articles(self.db)
+        self.assertGreaterEqual(len(counting), 11)
+        with closing(connect(self.db)) as db:
+            for sql in counting:
+                plan = " ".join(row[3] for row in db.execute("EXPLAIN QUERY PLAN " + sql))
+                wanted = "USING INDEX idx_articles_order" if " LIMIT " in sql else "USING COVERING INDEX"
+                self.assertIn(wanted, plan, sql)
+
     def test_rolling_back_to_v3_and_forward_again_never_serves_stale_bodies(self):
         index.sync(self.root, self.db, force=True)
         target = self.root / "CNA" / "c.html"

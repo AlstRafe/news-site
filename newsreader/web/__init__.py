@@ -12,7 +12,7 @@ import time
 from pathlib import Path
 
 import jinja2
-from flask import Flask
+from flask import Flask, g
 from markupsafe import Markup
 
 from newsreader import i18n, paths
@@ -47,25 +47,30 @@ def phrases(text: str) -> Markup:
     )
 
 
-#: What a visitor opens first, and between them the reads the other pages share (stories, names in the headlines).
+#: What people open first, and between them the reads the other pages share (stories, names in the headlines).
 FIRST_PAGES = ("/", "/stories", "/timeline", "/digest")
+#: Opened after those and after what the article pages need: counted anew from every article of the last days.
+LATER_PAGES = ("/outlets", "/map")
 
 
-def open_pages(app: Flask) -> None:
-    """Opens the pages visitors come to first, as a visitor does (nothing is marked as read), so that their
-    reads, headlines and line breaks are ready (pipeline.keep_warm): every one in Japanese, and the front page in the
-    other languages. After each it rests as long as it took, for whoever asks for a page meanwhile."""
+def open_pages(app: Flask, pages: tuple[str, ...] = FIRST_PAGES) -> None:
+    """Opens the pages people come to, so that they are made when somebody asks (kept.py), with their reads, headlines
+    and line breaks (pipeline.keep_warm): in Japanese as a visitor and as the owner, and the front page in the other
+    languages as a visitor. Nothing is marked as read. After each it rests as long as it took, for whoever asks for a
+    page meanwhile."""
     from werkzeug.test import Client  # Flask's own loads a debugger and asyncio: a second on the server, and 8 MB
 
-    from newsreader.web import public
+    from newsreader.web import kept, public
 
-    client, visitor = Client(app), {public.HOST_VISITOR_KEY: True, "REMOTE_ADDR": "127.0.0.1"}
-    for lang in i18n.LANGS:
+    client, owner = Client(app), {"REMOTE_ADDR": "127.0.0.1", kept.RENEW: True}
+    visitor = {**owner, public.HOST_VISITOR_KEY: True}
+    asked = [(i18n.DEFAULT, page, who) for page in pages for who in (visitor, owner)]
+    asked += [(lang, "/", visitor) for lang in i18n.LANGS if lang != i18n.DEFAULT and "/" in pages]
+    for lang, page, who in asked:
         client.set_cookie("lang", lang, domain="127.0.0.1")
-        for page in FIRST_PAGES if lang == i18n.DEFAULT else FIRST_PAGES[:1]:
-            began = time.monotonic()
-            client.get(page, base_url="http://127.0.0.1", environ_overrides=visitor)
-            time.sleep(min(time.monotonic() - began, 2.0))
+        began = time.monotonic()
+        client.get(page, base_url="http://127.0.0.1" + app.config["MOUNT"], environ_overrides=who)
+        time.sleep(min(time.monotonic() - began, 2.0))
 
 
 def _speculation_rules(mount: str = "") -> str:
@@ -106,6 +111,7 @@ def create_app(
         api,
         assets,
         compare_view,
+        kept,
         language,
         pages,
         public,
@@ -123,6 +129,7 @@ def create_app(
     app.config.update(
         LIBRARY_ROOT=root,
         LIBRARY_DB=Path(db_path) if db_path else index.DEFAULT_DB_PATH,
+        MOUNT=mount,
     )
     # status.json lives beside the index: instance/ in production, the test's temp dir in tests.
     app.config["STATUS_PATH"] = app.config["LIBRARY_DB"].parent / "status.json"
@@ -137,6 +144,8 @@ def create_app(
     @app.after_request  # after assets: an answer is marked before it is given its ETag and gzipped
     def _between_phrases(response):
         # The texts no template marked with ``wbr``: labels, hints, notes (newsreader/phrases)
+        if "phrases_marked" in g:  # a kept page (kept.py) was marked when it was made
+            return response
         if response.mimetype == "text/html" and not response.direct_passthrough and not response.is_streamed:
             response.set_data(mark_page(response.get_data(as_text=True), i18n.current()))
         return response
@@ -214,12 +223,18 @@ def create_app(
                 result, app.config["LIBRARY_DB"], app.config["STATUS_PATH"]
             ),
         )
+        app.extensions[kept.EXTENSION] = kept.Pages()
         # The compiled templates stay on disk over a restart: compiling them was a seventh of the work of a start
         compiled = app.config["LIBRARY_DB"].parent / f"templates-{jinja2.__version__}"
         compiled.mkdir(parents=True, exist_ok=True)
         app.jinja_env.bytecode_cache = jinja2.FileSystemBytecodeCache(str(compiled))
         pipeline.keep_warm(
-            app.config["LIBRARY_DB"], sync_interval, templates=app.jinja_env, pages=lambda: open_pages(app)
+            app.config["LIBRARY_DB"],
+            sync_interval,
+            templates=app.jinja_env,
+            pages=lambda: open_pages(app),
+            later=lambda: open_pages(app, LATER_PAGES),
+            made_of=lambda: kept.data(app),
         )
         from newsreader.services import headlines
 

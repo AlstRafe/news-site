@@ -252,7 +252,7 @@ class Corpus:
         self.names = names
         self.forbidden = forbidden or set()
         self.apart = apart  # (a, b) -> True: different news whatever the headlines say
-        self.times = {i: t for i, (_, t) in items.items()}
+        self.times = {i: t.timestamp() for i, (_, t) in items.items()}
         doc_freq: dict[str, int] = defaultdict(int)
         for feats, _ in items.values():
             for token in feats:
@@ -268,13 +268,15 @@ class Corpus:
 
     def sim(self, a: int, b: int) -> float:
         key = (a, b) if a < b else (b, a)
-        if key in self._cache:
-            return self._cache[key]
+        if key not in self._cache:
+            self._cache[key] = self._similar(*key)
+        return self._cache[key]
+
+    def _similar(self, a: int, b: int) -> float:
         value = 0.0
-        if key in self.forbidden:  # the reader said these are different news
-            self._cache[key] = value
+        if (a, b) in self.forbidden:  # the reader said these are different news
             return value
-        if abs((self.times[a] - self.times[b]).total_seconds()) <= MAX_GAP_HOURS * 3600:
+        if abs(self.times[a] - self.times[b]) <= MAX_GAP_HOURS * 3600:
             va, vb = self.vectors[a], self.vectors[b]
             small, big = (va, vb) if len(va) <= len(vb) else (vb, va)
             shared = [t for t in small if t in big]
@@ -286,11 +288,10 @@ class Corpus:
             accepted = score >= PAIR_THRESHOLD and (len(specific) >= 2 or score >= 0.6)
             if accepted and self.names is not None and score < NAME_EVIDENCE_BELOW:
                 accepted = any(token in self.names for token in specific)
-            if accepted and self.apart is not None and self.apart(*key):
+            if accepted and self.apart is not None and self.apart(a, b):
                 accepted = False
             if accepted:
                 value = score
-        self._cache[key] = value
         return value
 
     def raw(self, a: int, b: int) -> float:
@@ -305,23 +306,22 @@ class Corpus:
         return CONTAIN_BLEND * contained + (1 - CONTAIN_BLEND) * cosine
 
     def candidate_pairs(self) -> list[tuple[float, int, int]]:
+        """Every two articles that are similar, most similar first: those within MAX_GAP_HOURS that share a word (not
+        one that a quarter of all have) are compared. Of the hundreds of thousands of pairs only the similar ones are
+        remembered, which are few (all of them took 100 MB of a small server)."""
         postings: dict[str, list[int]] = defaultdict(list)
         limit = max(8, int(self.n * COMMON_SHARE))
         for i, vec in self.vectors.items():
             for token in vec:
                 if self.doc_freq[token] <= limit:
                     postings[token].append(i)
-        seen: set[tuple[int, int]] = set()
-        pairs = []
-        for ids in postings.values():
-            for x in range(len(ids)):
-                for y in range(x + 1, len(ids)):
-                    key = (min(ids[x], ids[y]), max(ids[x], ids[y]))
-                    if key not in seen:
-                        seen.add(key)
-                        score = self.sim(*key)
-                        if score > 0:
-                            pairs.append((score, *key))
+        pairs, times, most = [], self.times, MAX_GAP_HOURS * 3600
+        for a, vec in self.vectors.items():
+            when = times[a]
+            for b in set().union(*(postings[token] for token in vec if token in postings)):
+                if a < b and abs(when - times[b]) <= most and (score := self._similar(a, b)) > 0:
+                    self._cache[a, b] = score
+                    pairs.append((score, a, b))
         return sorted(pairs, reverse=True)
 
 

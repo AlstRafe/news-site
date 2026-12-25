@@ -137,7 +137,7 @@ class FrontPageTests(StoryTestCase):
             open_pages(self.app)
         self.assertEqual(
             opened,
-            [("ja", page, 200, True) for page in FIRST_PAGES]
+            [("ja", page, 200, visitor) for page in FIRST_PAGES for visitor in (True, False)]
             + [(lang, "/", 200, True) for lang in ("ko", "en-GB", "zh-TW")],
         )
 

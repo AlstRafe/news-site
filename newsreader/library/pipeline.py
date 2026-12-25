@@ -15,7 +15,18 @@ import time
 from collections.abc import Callable
 from pathlib import Path
 
-from newsreader.library import compare, facts_watch, index, provenance, search, status, stories, stories_core
+from newsreader.library import (
+    alike,
+    arcs,
+    compare,
+    facts_watch,
+    index,
+    provenance,
+    search,
+    status,
+    stories,
+    stories_core,
+)
 
 log = logging.getLogger("newsreader.pipeline")
 
@@ -30,6 +41,9 @@ def _code_of(*modules) -> str:
 #: The code that makes the groups and their figures, read when this process loaded it: a deploy that
 #: changes it makes the web server regroup at its next start (``after_sync``).
 GROUPING_CODE = _code_of(stories, stories_core, facts_watch, compare)
+#: Code -> the code before it that makes the same groups (it was only made faster, or something else in those files
+#: changed): regrouping for that would cost the server 40 s of its CPU and 300 MB for nothing.
+SAME_GROUPS: dict[str, tuple[str, ...]] = {"a12cb7dc162045f4": ("c88c6c6fa0a85135",)}
 
 
 def refresh_stories(db_path: Path, status_path: Path | None = None) -> dict | None:
@@ -55,9 +69,14 @@ def refresh_stories(db_path: Path, status_path: Path | None = None) -> dict | No
     except Exception:
         log.exception("Same-news grouping failed")
         return None
+    status_path = status_path or Path(db_path).parent / "status.json"
+    status.update("stories", {"code": GROUPING_CODE}, path=status_path)
     if settings["stories_enabled"]:
         refresh_facts(db_path, status_path)
-    status.update("stories", {"code": GROUPING_CODE}, path=status_path or Path(db_path).parent / "status.json")
+        try:
+            status.update("stories", {"arcs": arcs.refresh(db_path)}, path=status_path)
+        except Exception:
+            log.exception("Finding the groups of the same matter failed")
     return result
 
 
@@ -67,7 +86,8 @@ def groups_current(status_path: Path) -> bool:
     data = status.read(status_path)
     made = data.get("stories") or {}
     synced = (data.get("library") or {}).get("synced", "")
-    return bool(made.get("refreshed")) and made.get("code") == GROUPING_CODE and made["refreshed"] >= synced
+    codes = (GROUPING_CODE, *SAME_GROUPS.get(GROUPING_CODE, ()))
+    return bool(made.get("refreshed")) and made.get("code") in codes and made["refreshed"] >= synced
 
 
 def after_sync(result: dict, db_path: Path, status_path: Path) -> dict | None:
@@ -82,14 +102,27 @@ def after_sync(result: dict, db_path: Path, status_path: Path) -> dict | None:
     return refresh_stories(db_path, status_path)
 
 
-def keep_warm(db_path: Path, interval: float = 60.0, templates=None, pages: Callable | None = None) -> threading.Thread:
+#: Without a change the pages are opened again this often (web/kept.py keeps one for twice as long).
+PAGES_SECONDS = 900.0
+
+
+def keep_warm(
+    db_path: Path,
+    interval: float = 60.0,
+    templates=None,
+    pages: Callable | None = None,
+    later: Callable | None = None,
+    made_of: Callable | None = None,
+) -> threading.Thread:
     """In the web server: prepare what the pages ask for whenever the groups change (the
     collector regroups in its own process, so this looks rather than waits to be told). Each
-    round is cheap when nothing changed (stories.arc keeps its results per state).
+    round is cheap when nothing changed.
 
     pages: opens the pages visitors come to first (web.open_pages). They come before everything else, at the start
     and after each change: the first visitor after a deploy waited 10 to 20 seconds on the VM, for these pages and
-    for the rest of this work, which now rests as long as it works.
+    for the rest of this work, which now rests as long as it works. ``later``: opens more of them, after the rest.
+    ``made_of``: what the pages are made of besides the index (web/kept.py ``data``). Without a change they are opened
+    every ``PAGES_SECONDS``: what they say of the last 24 hours moves on.
     templates: the app's Jinja environment, compiled once at the start so that the first visitor to a page
     does not wait for it (about 0.3 s per page on a fast PC, seconds on the VM)."""
 
@@ -103,20 +136,29 @@ def keep_warm(db_path: Path, interval: float = 60.0, templates=None, pages: Call
 
     def loop() -> None:
         started, warmed = True, None
+        opened, of = 0.0, None  # when the pages were opened last, and what they were made of
         while True:
-            now = index.db_stamp(db_path)  # unchanged index: nothing to prepare (no query at all)
-            if now != warmed:
+            now, data = index.db_stamp(db_path), made_of() if made_of is not None else None
+            again = now != warmed or data != of or time.monotonic() - opened >= PAGES_SECONDS
+            if again:  # else nothing to prepare (no query at all)
                 if pages is not None:
                     prepare("pages", pages)
                 prepare("the search", functools.partial(_rested, search.texts, db_path))
+            if now != warmed:
                 if started and templates is not None:
                     for name in templates.list_templates(extensions=["html"]):
                         prepare(name, functools.partial(_rested, templates.get_template, name))
                 started = False
-                if prepare("媒体くらべ", functools.partial(provenance.profiles, db_path)) and prepare(
-                    "続報", functools.partial(stories.warm_arcs, db_path, pause=True)
+                if prepare("似た記事", functools.partial(_rested, alike.headlines, db_path)) and prepare(
+                    "媒体くらべ", functools.partial(provenance.profiles, db_path)
                 ):
                     warmed = now
+                if not arcs.ready(db_path):  # else whoever makes the groups does it (refresh_stories)
+                    prepare("続報", functools.partial(arcs.refresh, db_path, most=60, pause=True))
+            if again:
+                if later is not None:
+                    prepare("the other pages", later)
+                opened, of = time.monotonic(), data
             time.sleep(interval)
 
     thread = threading.Thread(target=loop, name="warm-pages", daemon=True)

@@ -23,7 +23,7 @@ import time
 from collections import Counter
 from collections.abc import Callable
 from contextlib import closing
-from datetime import UTC, datetime
+from datetime import datetime
 from pathlib import Path
 
 from newsreader.library import index, status
@@ -192,26 +192,22 @@ def _refresh_locked(
         forbidden = {(row[0], row[1]) for row in db.execute("SELECT a, b FROM story_exclusions")}
         # Two articles in one language whose texts share almost nothing are different news, however
         # alike their headlines (D-75: 「日相高市」 tied a spy arrest, an Okinawa case and more)
-        bodies = (
-            _body_vectors(
-                db_path,
-                [
-                    dict(row)
-                    for row in db.execute(
-                        f"SELECT id, title, published FROM articles WHERE id IN ({','.join('?' * len(items))})",
-                        tuple(items),
-                    )
-                ],
-            )
-            if items
-            else {}
+        bodies = Bodies(
+            db_path,
+            [
+                dict(row)
+                for row in db.execute(
+                    f"SELECT id, title, published FROM articles WHERE id IN ({','.join('?' * len(items))})",
+                    tuple(items),
+                )
+            ],
         )
 
         def apart(a: int, b: int) -> bool:
-            body = _body_cosine(bodies, a, b) if a in bodies and b in bodies else None
-            return (
-                body is not None and body < BODY_APART and min(len(bodies[a][1]), len(bodies[b][1])) >= BODY_APART_TERMS
-            )
+            if min(bodies.size(a), bodies.size(b)) < BODY_APART_TERMS:
+                return False
+            alike = bodies.alike(a, b)
+            return alike is not None and alike < BODY_APART
 
         clusters = core.cluster(items, shapes, forbidden, apart) if len(items) > 1 else []
         joins = [
@@ -591,94 +587,14 @@ def related(db_path: Path, article_id: int) -> dict | None:
     return {"key": row["story_key"], "members": others} if others else None
 
 
-#: 似た記事 (D-66): looser than grouping (PAIR_THRESHOLD), for the reader to judge.
-SIMILAR_MIN = 0.2
-SIMILAR_HOURS = 72
-
-
-def similar(db_path: Path, article_id: int, limit: int = 5) -> list[dict]:
-    """Articles of other outlets whose English headlines resemble this one's, within three days,
-    that are not already in its group: [{"id", "source", "title", "published", "score"}]."""
-    from datetime import timedelta
-
-    with closing(index.connect(db_path)) as db:
-        me = db.execute(
-            """SELECT a.id, a.source, a.published, s.pivot, m.story_key FROM articles a
-                           JOIN story_items s ON s.article_id = a.id LEFT JOIN story_members m ON m.article_id = a.id
-                           WHERE a.id = ? AND s.pivot IS NOT NULL""",
-            (article_id,),
-        ).fetchone()
-        moment = core.parse_utc(me["published"]) if me else None
-        if me is None or moment is None:
-            return []
-        low = (moment - timedelta(hours=SIMILAR_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        high = (moment + timedelta(hours=SIMILAR_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        rows = db.execute(
-            """SELECT a.id, a.source, a.title, a.published, s.pivot, m.story_key FROM articles a
-                             JOIN story_items s ON s.article_id = a.id LEFT JOIN story_members m ON m.article_id = a.id
-                             WHERE a.error = '' AND s.pivot IS NOT NULL AND a.published BETWEEN ? AND ?""",
-            (low, high),
-        ).fetchall()
-    items = {row["id"]: (core.features(row["pivot"]), core.parse_utc(row["published"]) or moment) for row in rows}
-    if article_id not in items:
-        return []
-    corpus = core.Corpus(items)
-    pivots = {row["id"]: row["pivot"] for row in rows}
-
-    def names(pivot: str) -> set[str]:
-        return {word for word, shape in core.shapes(pivot).items() if shape & {"name", "quoted"}}
-
-    mine = names(pivots[article_id])
-    with closing(index.connect(db_path)) as db:  # pairs the reader already said are different news
-        apart = {
-            row[0] if row[1] == article_id else row[1]
-            for row in db.execute("SELECT a, b FROM story_exclusions WHERE a = ? OR b = ?", (article_id, article_id))
-        }
-    found = []
-    for row in rows:
-        if (
-            row["source"] == me["source"]
-            or row["id"] == article_id
-            or row["id"] in apart
-            or (me["story_key"] and row["story_key"] == me["story_key"])
-        ):
-            continue
-        score = corpus.raw(article_id, row["id"])
-        # a shared name (a person, place, organisation) as well: shared common words are not enough
-        if score >= SIMILAR_MIN and mine & names(row["pivot"]):
-            found.append(
-                {
-                    "id": row["id"],
-                    "source": row["source"],
-                    "title": row["title"],
-                    "published": row["published"],
-                    "score": round(score, 2),
-                }
-            )
-    found.sort(key=lambda item: -item["score"])
-    return found[:limit]
-
-
-#: このニュースの流れ (D-74): groups before and after this one about the same matter (a developing
-#: story is several groups: the attack, the second attack, the response), within ARC_DAYS of it.
-ARC_DAYS = 10
-#: Two articles in one language whose opening paragraphs share this much (tf-idf cosine) are about
-#: the same matter (measured: follow-ups 0.17-0.25, unrelated news at most 0.13).
-ARC_BODY_MIN = 0.16
-#: Across languages only headlines compare: this similar (core.Corpus.raw) with two shared names,
-#: or ARC_ONE_NAME with one.
-ARC_HEADLINE_MIN = 0.22
-ARC_ONE_NAME = 0.4
-ARC_LIMIT = 8
-ARC_PARAGRAPHS = 8
+#: The paragraphs of an article that its text is compared by.
+BODY_PARAGRAPHS = 8
 #: D-75: same-language articles below this text similarity are not grouped (measured on the live
 #: library: different news 0.014-0.045, the same news from 0.07; on the labelled set from 0.10)...
 BODY_APART = 0.045
 #: ...when both have enough text to judge (distinct terms in the opening paragraphs).
 BODY_APART_TERMS = 40
 _body_cache: dict[tuple[int, str], tuple[str, dict[str, float]]] = {}
-#: (database, group) -> (state of all groups, result): a refresh, correction or join changes the state.
-_arc_cache: dict[tuple[str, str], tuple[tuple, list[dict]]] = {}
 
 
 def _body_terms(db_path: Path, article: dict, content: dict | None = None) -> tuple[str, dict[str, float]]:
@@ -689,7 +605,7 @@ def _body_terms(db_path: Path, article: dict, content: dict | None = None) -> tu
             _body_cache.clear()
         content = content or index.get_content(db_path, article["id"]) or {"paragraphs": []}
         lang = core.detect_lang(article["title"])
-        counts = core.body_terms("\n".join(content["paragraphs"][:ARC_PARAGRAPHS]), lang)
+        counts = core.body_terms("\n".join(content["paragraphs"][:BODY_PARAGRAPHS]), lang)
         # 語は intern、重みは回数ごとに 1 つの float を使い回す: 20 日分（約 4000 本）を持つと、
         # 語と重みが記事ごとの別オブジェクトでサーバーの 100 MB 以上を占めていた（2026-11-30）
         _body_cache[key] = (lang, {sys.intern(t): _weight(c) for t, c in counts.items()})
@@ -707,199 +623,44 @@ def _weight(count: int) -> float:
     return found
 
 
-def _body_vectors(db_path: Path, articles: list[dict]) -> dict[int, tuple[str, dict[str, float]]]:
-    """Opening paragraphs as unit tf-idf vectors, idf over the given articles in the same language
-    ("했다", "表示" are in every Korean / Chinese article, rare among all)."""
-    # まだ持っていない本文は 1 回の接続でまとめて読む（記事ごとに接続すると 1,500 本で 0.4 秒）
-    missing = [a["id"] for a in articles if (a["id"], a["published"] or "") not in _body_cache]
-    contents = index.get_contents(db_path, missing) if missing else {}
-    terms = {a["id"]: _body_terms(db_path, a, contents.get(a["id"])) for a in articles}
-    df: dict[str, Counter] = {}
-    docs: Counter = Counter()
-    for lang, tf in terms.values():
-        docs[lang] += 1
-        df.setdefault(lang, Counter()).update(tf.keys())
-    idf = {
-        lang: {t: math.log((docs[lang] + 1) / (count + 0.5)) for t, count in counts.items()}
-        for lang, counts in df.items()
-    }
-    bodies = {}
-    for article_id, (lang, tf) in terms.items():
-        weights = {t: w * idf[lang][t] for t, w in tf.items()}
-        norm = math.sqrt(sum(w * w for w in weights.values())) or 1.0
-        bodies[article_id] = (lang, {t: w / norm for t, w in weights.items()})
-    return bodies
+class Bodies:
+    """The opening paragraphs of articles, to say how alike two of them are: the cosine of their words, a word weighing
+    more the fewer of the given articles in the same language have it ("했다", "表示" are in every Korean / Chinese
+    article, rare among all)."""
 
-
-def _body_cosine(bodies: dict, a: int, b: int) -> float | None:
-    """None when the two are in different languages (or one has no text)."""
-    (lang_a, va), (lang_b, vb) = bodies[a], bodies[b]
-    if lang_a != lang_b or not va or not vb:
-        return None
-    small, big = (va, vb) if len(va) <= len(vb) else (vb, va)
-    return sum(w * big.get(t, 0.0) for t, w in small.items())
-
-
-def warm_arcs(db_path: Path, hours: int = 72, pause: bool = False) -> int:
-    """Work out the 続報 of the last ``hours``' multi-outlet groups ahead of time (今日のまとめ asks
-    for all of them at once; after a collection the first visitor would otherwise wait)."""
-    from datetime import timedelta
-
-    since = (datetime.now(UTC) - timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    recent = [g for g in list_stories(db_path, scope="multi", per_page=60)["stories"] if (g["newest"] or "") >= since]
-    return len(arcs(db_path, recent, pause=pause))
-
-
-def arcs(db_path: Path, groups: list[dict], pause: bool = False, kept: bool = False) -> dict[str, list[dict]]:
-    """{key: ``arc``} of several groups (as ``list_stories`` gives them): those of one day after each other, so that
-    they share the larger part of the work (``_Window``). On their own the day's 50 groups took five times as long.
-
-    ``pause``: in the background, rest after each for as long as it took, so that a visitor's page goes first.
-    ``kept``: only what is worked out already, [] for the rest (a page that does not wait for the background)."""
-    state, windows, found = _arc_state(db_path), {}, {}
-    for group in sorted(groups, key=lambda g: g["oldest"] or ""):
-        if kept:
-            hit = _arc_cache.get((str(db_path), group["key"]))
-            found[group["key"]] = hit[1] if hit and hit[0] == state else []
-            continue
-        started = time.monotonic()
-        found[group["key"]] = _kept_arc(db_path, group["key"], ARC_LIMIT, state, windows)
-        if pause and (took := time.monotonic() - started) > 0.02:
-            time.sleep(min(took, 2.0))
-    return found
-
-
-def arc(db_path: Path, key: str, limit: int = ARC_LIMIT) -> list[dict]:
-    """Groups of the same developing matter as group ``key``, oldest first, this group included
-    (``"current": True``); [] when there is none. Each: {"key", "title", "lead_id", "lead_source",
-    "count", "current", "score", "outlet_counts", "first", "oldest", "newest_time"}."""
-    return _kept_arc(db_path, key, limit, _arc_state(db_path), {})
-
-
-def _arc_state(db_path: Path) -> tuple:
-    """Changes with every regrouping, correction and join: an arc is kept for one state."""
-    with closing(index.connect(db_path)) as db:
-        return tuple(
-            db.execute(
-                "SELECT COUNT(*), COALESCE(SUM(rowid), 0), COALESCE(SUM(LENGTH(story_key)), 0) FROM story_members"
-            ).fetchone()
-        )
-
-
-def _kept_arc(db_path: Path, key: str, limit: int, state: tuple, windows: dict) -> list[dict]:
-    cached = _arc_cache.get((str(db_path), key))
-    if cached and cached[0] == state:
-        return cached[1]
-    if len(_arc_cache) > 2000:
-        _arc_cache.clear()
-    result = _arc(db_path, key, limit, windows)
-    _arc_cache[(str(db_path), key)] = (state, result)
-    return result
-
-
-class _Window:
-    """Every group with an article between two times, and what comparing them needs: the bodies as vectors, the
-    English headlines as a corpus. The larger part of the work of an arc, and the same for all groups of a day."""
-
-    def __init__(self, db_path: Path, low: str, high: str) -> None:
-        with closing(index.connect(db_path)) as db:
-            keys = [
-                row[0]
-                for row in db.execute(
-                    """SELECT DISTINCT m.story_key FROM story_members m JOIN articles a ON a.id = m.article_id
-                   WHERE a.error = '' AND a.published BETWEEN ? AND ?""",
-                    (low, high),
-                )
-            ]
-            self.groups = _members(db, keys)
-        everyone = [m for g in self.groups.values() for m in g]
-        dated = [core.parse_utc(m["published"]) for m in everyone if m.get("published")]
-        self.bodies = _body_vectors(db_path, everyone)
-        # headlines (English pivots) for pairs in different languages
-        pivoted = {m["id"]: m["pivot"] for m in everyone if m.get("pivot")}
-        some_time = next((d for d in dated if d), None)
-        self.items = {i: (f, some_time) for i, f in ((i, core.features(p)) for i, p in pivoted.items()) if f}
-        self.corpus = core.Corpus(self.items) if self.items else None
-        shapes = {i: core.shapes(p) for i, p in pivoted.items()}
-        self.names = core.name_tokens(shapes)
-        # whatever ties two groups, their headlines must share a name (a place, person, organisation):
-        # "military base", "killed" alone tie a fire in Canada to a missile strike in Yemen
-        # (a name here: capitalised in the window's headlines and never written in lower case: not "Military Base")
-        seen: dict[str, set[str]] = {}
-        for shape in shapes.values():
-            for word, found in shape.items():
-                seen.setdefault(word, set()).update(found)
-        self.proper = {
-            w
-            for w, f in seen.items()
-            if "lower" not in f and f & {"name", "quoted", "initial"} and w not in core._GENERIC
+    def __init__(self, db_path: Path, articles: list[dict]):
+        # まだ持っていない本文は 1 回の接続でまとめて読む（記事ごとに接続すると 1,500 本で 0.4 秒）
+        missing = [a["id"] for a in articles if (a["id"], a["published"] or "") not in _body_cache]
+        contents = index.get_contents(db_path, missing) if missing else {}
+        self.terms = {a["id"]: _body_terms(db_path, a, contents.get(a["id"])) for a in articles}
+        having: dict[str, Counter] = {}
+        docs: Counter = Counter()
+        for lang, tf in self.terms.values():
+            docs[lang] += 1
+            having.setdefault(lang, Counter()).update(tf.keys())
+        self.rare = {
+            lang: {t: math.log((docs[lang] + 1) / (count + 0.5)) ** 2 for t, count in counts.items()}
+            for lang, counts in having.items()
         }
+        self.lengths: dict[int, float] = {}
 
+    def size(self, article_id: int) -> int:
+        return len(self.terms[article_id][1]) if article_id in self.terms else 0
 
-def _arc(db_path: Path, key: str, limit: int, windows: dict) -> list[dict]:
-    from datetime import timedelta
+    def _length(self, article_id: int) -> float:
+        if article_id not in self.lengths:
+            lang, tf = self.terms[article_id]
+            rare = self.rare[lang]
+            self.lengths[article_id] = math.sqrt(sum([w * w * rare[t] for t, w in tf.items()])) or 1.0
+        return self.lengths[article_id]
 
-    with closing(index.connect(db_path)) as db:
-        mine = _members(db, [key]).get(key, [])
-    dated = [d for d in (core.parse_utc(m["published"]) for m in mine if m.get("published")) if d]
-    if not dated:
-        return []
-    # whole days, and none after today, so that the groups of one day share a window
-    low = (min(dated) - timedelta(days=ARC_DAYS)).strftime("%Y-%m-%dT00:00:00Z")
-    high = min(max(dated) + timedelta(days=ARC_DAYS), max(datetime.now(UTC), *dated)).strftime("%Y-%m-%dT23:59:59Z")
-    if (low, high) not in windows:
-        windows.clear()  # one at a time: the vectors are large
-        windows[low, high] = _Window(db_path, low, high)
-    window = windows[low, high]
-    groups, bodies, corpus, items = window.groups, window.bodies, window.corpus, window.items
-    mine = groups.get(key) or mine
-
-    def pair(a: int, b: int) -> float:
-        """How strongly two articles tie the groups: 1.0 = just enough."""
-        body = _body_cosine(bodies, a, b)
-        if body is not None:
-            return body / ARC_BODY_MIN
-        if corpus is None or a not in items or b not in items:
-            return 0.0
-        common = sum(1 for t in corpus.vectors[a] if t in corpus.vectors[b] and t in window.names)
-        score = corpus.raw(a, b)
-        return score / ARC_HEADLINE_MIN if common >= 2 or (common and score >= ARC_ONE_NAME) else 0.0
-
-    def group_names(members: list[dict]) -> set[str] | None:
-        if not any(m["id"] in items for m in members):
-            return None  # headlines not translated yet: nothing to require
-        return {t for m in members if m["id"] in items for t in corpus.vectors[m["id"]] if t in window.proper}
-
-    my_names = group_names(mine)
-    found = []
-    for other, members in groups.items():
-        if other == key:
-            continue
-        their_names = group_names(members)
-        if my_names is not None and their_names is not None and not my_names & their_names:
-            continue
-        best = max((pair(a["id"], b["id"]) for a in mine for b in members), default=0.0)
-        if best >= 1.0:
-            found.append((best, other))
-    found.sort(reverse=True)
-    if not found:
-        return []
-    scores = {other: score for score, other in found}
-    result = []
-    for other in [o for _, o in found[: max(1, limit - 1)]] + [key]:
-        members = groups[other]
-        central = max(members, key=lambda m: (m["score"], m["published"]))
-        result.append(
-            {
-                "key": other,
-                "title": central["title"],
-                "lead_id": central["id"],
-                "lead_source": central["source"],
-                "count": len(members),
-                "current": other == key,
-                "score": round(scores.get(other, 0.0), 2),
-                **_summary(members),
-            }
-        )
-    result.sort(key=lambda g: (g["oldest"], g["key"]))
-    return result
+    def alike(self, a: int, b: int) -> float | None:
+        """None when the two are in different languages (or one has no text)."""
+        (lang, small), (other, big) = self.terms[a], self.terms[b]
+        if lang != other or not small or not big:
+            return None
+        if len(small) > len(big):
+            small, big = big, small
+        rare = self.rare[lang]
+        shared = sum([w * big[t] * rare[t] for t, w in small.items() if t in big])
+        return shared / (self._length(a) * self._length(b))
