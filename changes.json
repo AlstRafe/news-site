@@ -2,6 +2,15 @@
   "changes": [
     {
       "day": "2026-12-25",
+      "kind": "fix",
+      "pr": [48],
+      "ja": "スマホで話題や媒体を選ぶと、選んだものが画面の外に隠れて、どれを見ているのか分からないことがありました。ページを開いたときに、見える位置まで寄せるようにしました。",
+      "ko": "스마트폰에서 주제나 매체를 고르면, 고른 항목이 화면 밖에 가려져 무엇을 보고 있는지 알 수 없는 경우가 있었습니다. 이제 페이지를 열 때 고른 항목을 보이는 위치로 옮깁니다.",
+      "en-GB": "On phones, the topic or outlet you had picked could be hidden past the edge of the screen, so you couldn’t tell what you were looking at. The page now opens with it in view.",
+      "zh-TW": "在手機上選擇主題或媒體後，選取的項目有時會落在畫面外，看不出目前在看哪一個。現在開啟頁面時，會把它移到看得見的位置。"
+    },
+    {
+      "day": "2026-12-25",
       "kind": "better",
       "pr": [47],
       "ja": "話題や媒体で絞り込んだとき、検索したときに、ブラウザーのタブと履歴の名前にもその条件が入ります。前は、どれも「NewsBridge」でした。",

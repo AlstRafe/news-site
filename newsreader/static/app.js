@@ -97,6 +97,15 @@
     tick();
   }
 
+  // 1f. On phones the outlets, topics and periods are rows that slide sideways: each page starts them at their left
+  //     end, so the chosen one is brought into view.
+  document.querySelectorAll(".chips, .genre-row").forEach((row) => {
+    const chosen = row.querySelector("[aria-current]");
+    if (!chosen || row.scrollWidth <= row.clientWidth) return;
+    const left = chosen.offsetLeft - (chosen.offsetParent === row ? 0 : row.offsetLeft);
+    if (left + chosen.offsetWidth > row.clientWidth) row.scrollLeft = left - (row.clientWidth - chosen.offsetWidth) / 2;
+  });
+
   // 2. Theme: automatic (follow the OS) -> light -> dark -> automatic. The choice lives in
   //    localStorage("theme"); the inline boot script in <head> applies it before first paint.
   //    The button names what it changes (ダークモード 自動 / オフ / オン), and its spoken name starts

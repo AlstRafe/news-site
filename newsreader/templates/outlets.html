@@ -4,7 +4,7 @@
 {% block main_class %} outlets-page{% endblock %}
 {% block content %}<a class="back" href="{{ url_for('digest_page') }}">{{ _('今日のまとめへ') }}</a>
 <div class="list-head"><h1>{{ _('媒体くらべ')|wbr }}</h1><span class="count">{{ _('直近 {n} 日', n=stats.days) }}</span></div>
-<nav class="chips" aria-label="{{ _('期間') }}">{% for d in (1, 7, 30) %}<a class="chip{% if stats.days == d %} active{% endif %}" href="{{ url_for('outlets_page', days=d) }}">{{ _('{n} 日', n=d) }}</a>{% endfor %}</nav>
+<nav class="chips" aria-label="{{ _('期間') }}">{% for d in (1, 7, 30) %}<a class="chip{% if stats.days == d %} active{% endif %}"{% if stats.days == d %} aria-current="true"{% endif %} href="{{ url_for('outlets_page', days=d) }}">{{ _('{n} 日', n=d) }}</a>{% endfor %}</nav>
 {% if not stats.outlets %}<p class="empty">{{ _('この期間の記事はまだありません。') }}</p>{% else %}
 <p class="hint">{{ _('集めた記事と読み比べのグループから集計しています（翻訳は使いません）。複数の媒体が報じたニュース: {count} 件。', count=stats.shared_news) }}</p>
 <div class="outlet-grid">{% for o in stats.outlets %}<section class="outlet-card">
