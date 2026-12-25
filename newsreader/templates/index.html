@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from '_headline.html' import gloss_toggle with context %}
 {% from '_names.html' import name_links with context %}
+{% from '_figures.html' import figures_kind %}
 {#- what the list was narrowed to, so that tabs and the browser's history can be told apart #}
 {% macro narrowed() %}{% set parts = [_('「{q}」の検索結果', q=query) if query, source|outlet if source, _(genre_label) if genre]|select|list %}{% if parts or page > 1 %}{{ parts|join(' · ') or _('新着記事') }}{% if page > 1 %} ({{ page }}){% endif %} | {% endif %}{% endmacro %}
 {% block title %}{{ narrowed() }}{{ app_name }}{% endblock %}
@@ -37,8 +38,8 @@
 {% if front.also %}<section class="also" aria-labelledby="also-head"><h2 class="label" id="also-head">{{ _('ほかに各社が報じているニュース') }}<a href="{{ url_for('stories_page') }}">{{ _('読み比べ一覧') }}</a></h2>
 <div class="row n{{ front.also|length }}">{% for story in front.also %}<a class="piece" href="{{ url_for('story_page', key=story.key) }}"><span class="from">{% for name, n in story.outlet_counts %}{{ name|outlet }}{% if not loop.last %}{{ _('・') }}{% endif %}{% endfor %}<small>{{ story.newest_time|localtime_short }}</small></span>{% if story.ja %}<span class="card-gloss t" lang="{{ gloss_tag }}">{{ story.ja|wbr }}</span>{% endif %}<strong class="t" data-gloss-id="{{ story.lead_id }}"{{ story.lead_source|lang_attr }}>{{ story.lead_title|wbr }}</strong></a>{% endfor %}</div></section>{% endif %}
 </div>
-{% if disputes %}<section class="disputes" aria-labelledby="disputes-head"><h2 class="label" id="disputes-head">{{ _('数字が食い違うニュース') }}</h2>
-<div class="row n{{ disputes|length }}">{% for d in disputes %}<a class="piece dispute" href="{{ url_for('story_page', key=d.key) }}#facts">{% if d.ja %}<span class="card-gloss t" lang="{{ gloss_tag }}">{{ d.ja|wbr }}</span>{% endif %}<strong class="t" data-gloss-id="{{ d.lead_id }}"{{ d.lead_source|lang_attr }}>{{ d.title|wbr }}</strong>{% for k in d.kinds[:1] %}<span class="dispute-label">{{ _(k.label) }}</span><span class="figures">{% for t in k.trail[:4] %}<span><b>{{ t.text|fact }}</b><small>{{ t.source|outlet }}　{{ t.published|localtime_short }}</small></span>{% endfor %}</span>{% endfor %}</a>{% endfor %}</div></section>{% endif %}
+{% if disputes %}<section class="disputes" aria-labelledby="disputes-head"><h2 class="label" id="disputes-head">{{ _('媒体で数字が違うニュース') }}</h2>
+<div class="row n{{ disputes|length }}">{% for d in disputes %}<a class="piece dispute" href="{{ url_for('story_page', key=d.key) }}#facts">{% if d.ja %}<span class="card-gloss t" lang="{{ gloss_tag }}">{{ d.ja|wbr }}</span>{% endif %}<strong class="t" data-gloss-id="{{ d.lead_id }}"{{ d.lead_source|lang_attr }}>{{ d.title|wbr }}</strong>{% for k in d.kinds[:1] %}{{ figures_kind(k) }}<span class="figures">{% for t in k.trail[:4] %}<span><b>{{ t.text|fact }}</b><small>{{ t.source|outlet }}　{{ t.published|localtime_short }}</small></span>{% endfor %}</span>{% endfor %}</a>{% endfor %}</div></section>{% endif %}
 {% endif %}
 {% if topic_cards %}<section class="topics" aria-labelledby="topics-head">
 <h2 class="label" id="topics-head">{{ _('追っている話題') }}</h2>

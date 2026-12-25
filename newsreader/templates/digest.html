@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from '_headline.html' import both, gloss, gloss_toggle with context %}
 {% from '_names.html' import name_links with context %}
+{% from '_figures.html' import figures_kind, figures_word %}
 {% block title %}{{ _('今日のまとめ') }}{% if hours != 24 %} · {{ _('直近 {n} 時間', n=hours) }}{% endif %} | {{ app_name }}{% endblock %}
 {% block description %}{{ _('複数の媒体が報じたニュースを、扱いの多いものから並べています。各媒体の見出しと、最初の報道からどれだけ遅れたかがわかります。') }}{% endblock %}
 {% block main_class %} digest-page{% endblock %}
@@ -10,9 +11,9 @@
 {% if not groups %}<p class="empty">{{ _('この期間に複数の媒体が報じたニュースはまだありません。') }}</p>{% else %}
 <p class="hint">{{ _('複数の媒体が報じたニュース {count} 件。媒体の多いもの、数字が違うものから。各媒体の最初の記事と、最初の報道からの遅れを並べています。', count=groups|length) }}</p>
 <ol class="digest-list">{% for g in groups %}<li class="digest-item{% if g.disputes %} disputed{% endif %}">
-<div class="digest-head"><a class="digest-title" href="{{ url_for('story_page', key=g.key) }}">{{ gloss(g.lead_title, 'card') }}<span data-gloss-id="{{ g.lead_id }}"{{ g.lead_source|lang_attr }}>{{ g.lead_title|wbr }}</span></a>{% if g.disputes %}<a class="diff-flag" href="{{ url_for('story_page', key=g.key) }}#facts">{{ _('{kinds}の数字が違う', kinds=g.disputes|map(attribute='label')|map('tr')|join(_('・'))) }}</a>{% endif %}</div>
+<div class="digest-head"><a class="digest-title" href="{{ url_for('story_page', key=g.key) }}">{{ gloss(g.lead_title, 'card') }}<span data-gloss-id="{{ g.lead_id }}"{{ g.lead_source|lang_attr }}>{{ g.lead_title|wbr }}</span></a>{% if g.disputes %}<a class="diff-flag" href="{{ url_for('story_page', key=g.key) }}#facts">{{ figures_word(g.disputes) }}</a>{% endif %}</div>
 {% if g.earlier %}<p class="digest-earlier"><span class="arc-tag">{{ _('続報') }}</span> {{ _('前の報道:') }} <a href="{{ url_for('story_page', key=g.earlier.key) }}">{{ g.earlier.oldest|localtime_short }} {{ gloss(g.earlier.title, 'card') }}<span data-gloss-id="{{ g.earlier.lead_id }}"{{ g.earlier.lead_source|lang_attr }}>{{ g.earlier.title|wbr }}</span></a></p>{% endif %}
-{% for k in g.disputes[:2] %}<div class="dispute-kind"><span class="dispute-label">{{ _(k.label) }}</span><span class="fact-trail digest-trail" role="list">{% for t in k.trail[:5] %}<span role="listitem"><span class="badge" data-lang="{{ t.source|src_lang }}">{{ t.source|outlet }}</span><strong>{{ t.text|fact }}</strong></span>{% endfor %}</span></div>{% endfor %}
+{% for k in g.disputes[:2] %}<div class="dispute-kind">{{ figures_kind(k) }}<span class="fact-trail digest-trail" role="list">{% for t in k.trail[:5] %}<span role="listitem"><span class="badge" data-lang="{{ t.source|src_lang }}">{{ t.source|outlet }}</span><strong>{{ t.text|fact }}</strong></span>{% endfor %}</span></div>{% endfor %}
 <ul class="digest-firsts">{% for m in g.firsts %}<li><span class="badge" data-lang="{{ m.source|src_lang }}">{{ m.source|outlet }}</span><a href="{{ url_for('show_article', article_id=m.id) }}" data-gloss-id="{{ m.id }}"{{ m.source|lang_attr }}>{{ both(m.title) }}</a><span class="story-time">{{ m.published|localtime_short }}{% set lag = m.published|lag(g.firsts[0].published) %}{% if lag %} <span class="lag">{{ lag }}</span>{% elif not loop.first %}{% else %} <span class="lag first">{{ _('最初') }}</span>{% endif %}</span></li>{% endfor %}</ul>
 </li>{% endfor %}</ol>{% endif %}
 {% if stats.outlets %}<section class="digest-outlets" aria-labelledby="digest-outlets-head"><h2 id="digest-outlets-head">{{ _('媒体ごと')|wbr }}</h2>

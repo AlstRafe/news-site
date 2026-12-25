@@ -45,7 +45,14 @@ class PlaceTests(unittest.TestCase):
         # words that only look like a country
         for text in (
             *("아이티센그룹, 2027년", "부탄가스 폭발", "오만한 태도", "말리지 마라", "금리 어디로 가나", "암만 해도"),
-            *("沿海地區", "參加彭博論壇", "歐巴馬利用", "Jordan Bardella said", "Iceland boss says"),
+            *(
+                "沿海地區",
+                "透過AI與「海地星空」網路",
+                "參加彭博論壇",
+                "歐巴馬利用",
+                "Jordan Bardella said",
+                "Iceland boss says",
+            ),
         ):
             self.assertEqual(places.countries_in(text), set(), text)
         self.assertEqual(places.countries_in("上海地鐵 印尼日惹 소말리아 索馬利亞"), {"360", "706"})

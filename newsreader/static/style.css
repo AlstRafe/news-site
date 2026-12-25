@@ -3258,7 +3258,6 @@ mark.fact-num {
   color: var(--word-shared-fg);
 }
 .list-head-link {
-  margin-left: auto;
   font-size: 13px;
   font-weight: 700;
   text-decoration: none;
@@ -3495,9 +3494,6 @@ a.diff-flag {
 .head-links {
   display: flex;
   gap: 12px;
-}
-.list-head-link + .list-head-link {
-  margin-left: 12px;
 }
 .digest-list {
   list-style: none;

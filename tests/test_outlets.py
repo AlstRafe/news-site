@@ -11,6 +11,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from newsreader.library import index, outlets
+from newsreader.library.facts_watch import FACTS_VERSION
 from newsreader.web import create_app
 
 NOW = datetime(2026, 10, 20, 12, 0, 0)
@@ -45,18 +46,25 @@ class OutletTests(unittest.TestCase):
                 )
                 if key:
                     db.execute("INSERT INTO story_members(article_id, story_key, score) VALUES(?,?,0.5)", (aid, key))
-            summary = [
-                {
-                    "kind": "dead",
-                    "label": "死者",
-                    "differs": True,
-                    "trail": [{"source": "Yonhap", "text": "20人"}, {"source": "BBC", "text": "50人"}],
-                }
-            ]
-            db.execute(
-                "INSERT INTO story_facts(story_key, members, newest, differs, cohesive, summary) VALUES('s1','1,2,3',?,1,1,?)",
-                (at(7), json.dumps(summary)),
-            )
+
+            def figures(kind, rises, *said):
+                trail = [{"source": source, "text": text} for source, text in said]
+                return {"kind": kind, "label": "死者", "differs": True, "rises": rises, "trail": trail}
+
+            apart = figures("dead", False, ("Yonhap", "20人"), ("BBC", "50人"))
+            grew = figures("injured", True, ("CNA", "3人"), ("BBC", "9人"))  # a toll going up is no disagreement
+            for key, members, summary in (
+                ("s1", f"v{FACTS_VERSION}:1,2,3", [apart, grew]),
+                (
+                    "s4",
+                    "v2:4,5",
+                    [figures("dead", False, ("CNA", "4人"), ("BBC", "6人"))],
+                ),  # read by an earlier version
+            ):
+                db.execute(
+                    "INSERT INTO story_facts(story_key, members, newest, differs, cohesive, summary) VALUES(?,?,?,1,1,?)",
+                    (key, members, at(4), json.dumps(summary)),
+                )
 
     def tearDown(self):
         shutil.rmtree(self.tmp, ignore_errors=True)

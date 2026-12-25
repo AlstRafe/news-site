@@ -12,7 +12,7 @@ from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-from newsreader.library import facts_watch, index
+from newsreader.library import facts_watch, index, outlets
 from newsreader.services import cache
 from newsreader.services import translation as ts
 from newsreader.web import create_app
@@ -136,7 +136,7 @@ class FactsWatchTests(unittest.TestCase):
         self.assertEqual(facts_watch.differing(self.db), [])
 
     def test_old_groups_are_left_alone(self):
-        later = datetime.now(UTC) + timedelta(days=5)
+        later = datetime.now(UTC) + timedelta(days=8)
         self.assertEqual(facts_watch.refresh(self.db, self.to_english, now=later)["compared"], 0)
 
     def test_home_page_lists_the_disagreement(self):
@@ -148,7 +148,7 @@ class FactsWatchTests(unittest.TestCase):
                 .get("/", headers=H)
                 .get_data(as_text=True)
             )
-        self.assertIn("数字が食い違うニュース", page.replace("<wbr>", ""))  # headings carry <wbr> between phrases
+        self.assertIn("媒体で数字が違うニュース", page.replace("<wbr>", ""))  # headings carry <wbr> between phrases
         self.assertIn('href="/stories/s1#facts"', page)
         self.assertIn("少なくとも 20人", page)
         self.assertNotIn("/stories/s3#facts", page)  # the outlets agree on 3
@@ -160,12 +160,52 @@ class FactsWatchTests(unittest.TestCase):
         with mock.patch.object(ts, "_translate_batch", lambda provider, texts, target: texts):
             listing = client.get("/stories", headers=H).get_data(as_text=True)
             page = client.get("/stories/s1", headers=H).get_data(as_text=True)
-        self.assertIn("死者の数字が違う", listing)
+        self.assertIn("死者の数字が増えている", listing)  # 20 dead, and more than 50 three hours later
         with mock.patch.object(ts, "_translate_batch", lambda provider, texts, target: texts):
             only = client.get("/stories?scope=disputes", headers=H).get_data(as_text=True)
         self.assertIn("/stories/s1", only)
         self.assertNotIn("/stories/s3", only)
+        self.assertIn("死者の数字が増えている", page)
+
+    def test_fewer_dead_in_a_later_report_is_a_disagreement(self):
+        self.add_group(
+            "s6",
+            [
+                (
+                    6,
+                    "Yonhap",
+                    "ko",
+                    "장례식장 테러…최소 27명 사망",
+                    "Funeral bombing kills 27",
+                    5,
+                    "최소 27명이 숨졌다.",
+                ),
+                (
+                    7,
+                    "BBC",
+                    "en",
+                    "At least 19 killed at funeral",
+                    "At least 19 killed at funeral",
+                    1,
+                    "It happened today.",
+                ),
+            ],
+        )
+        facts_watch.refresh(self.db)
+        found = facts_watch.disputed(self.db, ["s1", "s6"])
+        self.assertEqual(
+            {key: [kind["rises"] for kind in kinds] for key, kinds in found.items()}, {"s1": [True], "s6": [False]}
+        )
+        client = create_app(self.tmp / "articles", self.db, start_background=False, secret_key=b"f" * 32).test_client()
+        with mock.patch.object(ts, "_translate_batch", lambda provider, texts, target: texts):
+            front = client.get("/", headers=H).get_data(as_text=True).replace("<wbr>", "")
+            listing = client.get("/stories", headers=H).get_data(as_text=True)
+            page = client.get("/stories/s6", headers=H).get_data(as_text=True)
+        self.assertEqual(front.count("時間とともに増加"), 1)
+        self.assertIn("死者の数字が違う", listing)
         self.assertIn("死者の数字が媒体で違います", page)
+        counted = {o["source"]: o["disputes"] for o in outlets.stats(self.db)["outlets"]}
+        self.assertEqual(counted, {"BBC": 1, "Yonhap": 1, "CNA": 0})  # s1 only went up
 
     def test_article_page_says_its_group_disagrees(self):
         facts_watch.refresh(self.db)
@@ -196,7 +236,8 @@ class FactsWatchTests(unittest.TestCase):
         self.assertIn("今日のまとめ", page)
         self.assertLess(page.index("/stories/s1"), page.index("/stories/s3"))  # the disagreement first
         self.assertIn('<span class="lag first">最初</span>', page)
-        self.assertIn("死者の数字が違う", page)
+        self.assertIn("死者の数字が増えている", page)
+        self.assertIn("死者 · 時間とともに増加", page)
         self.assertEqual(client.get("/digest?hours=x", headers=H).status_code, 200)
         self.assertNotIn("よく出た名前", page)  # no name in two headlines here
 

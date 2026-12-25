@@ -27,6 +27,18 @@
       );
     return text;
   };
+  // NR.when(iso): "12/25 08:34", "25 Dec 08:34", as the server writes the times of a list (newsreader/i18n.py short_time)
+  const MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ");
+  NR.when = (iso) => {
+    const date = new Date(iso);
+    if (Number.isNaN(date.getTime())) return "";
+    const two = (number) => String(number).padStart(2, "0");
+    const day =
+      NR.lang === "en-GB"
+        ? `${date.getDate()} ${MONTHS[date.getMonth()]}`
+        : `${two(date.getMonth() + 1)}/${two(date.getDate())}`;
+    return `${day} ${two(date.getHours())}:${two(date.getMinutes())}`;
+  };
   // NR.phrased(node, pieces, text): a headline from the server put on the page with <wbr> between its phrases
   // (the pieces the server cut it into, newsreader/phrases), so its lines break between words in every browser;
   // without pieces, the text as it is.

@@ -5,6 +5,7 @@ import sys
 import tempfile
 import unittest
 from contextlib import closing
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
@@ -17,41 +18,7 @@ from newsreader.web import create_app
 H = {"Host": "localhost"}
 
 
-def kinds(text):
-    return [(f.kind, f.text) for f in compare.facts_in(text)]
-
-
-class FactExtractionTests(unittest.TestCase):
-    def test_counts_of_people_by_kind(self):
-        self.assertEqual(kinds("Houthi missile strike on Yemen camp kills 50"), [("dead", "50人")])
-        self.assertEqual(kinds("A missile hit the base, killing at least 20 people."), [("dead", "少なくとも 20人")])
-        self.assertEqual(kinds("The death toll rose to 53 on Sunday."), [("dead", "53人")])
-        self.assertEqual(kinds("He killed 5 people and injured 20."), [("dead", "5人"), ("injured", "20人")])
-        self.assertEqual(
-            kinds("Two people were killed and 15 injured, while dozens remain missing."),
-            [("injured", "15人"), ("dead", "2人"), ("missing", "数十人")],
-        )
-        self.assertEqual(kinds("More than 1,200 protesters were detained in Paris."), [("detained", "1,200人超")])
-        self.assertEqual(
-            kinds("The attack killed more than 50 people and injuring about 200, officials said."),
-            [("dead", "50人超"), ("injured", "約 200人")],
-        )
-
-    def test_money_percent_age_and_what_is_not_a_figure(self):
-        self.assertEqual(kinds("Iraq lost about $1.4bn."), [("money", "約 14億ドル")])
-        self.assertEqual(kinds("It earned 5.2 billion won."), [("money", "52億ウォン")])
-        self.assertEqual(kinds("Support fell to 47%, the lowest since 2021."), [("percent", "47%")])
-        self.assertEqual(kinds("The gap narrowed to 0.6 percentage points."), [("percent", "0.6ポイント")])
-        self.assertEqual(kinds("A 54-year-old man was arrested."), [("age", "54歳")])
-        for text in (
-            "The G7 met for the 19th time.",
-            "It happened in 2026 at 10:30.",
-            "on 19 October",
-            "Musk will give every child one share.",
-            "The road is 5m wide.",
-        ):
-            self.assertEqual(kinds(text), [], text)
-
+class ComparisonTests(unittest.TestCase):
     def test_outlets_that_disagree_on_a_count_are_flagged(self):
         members = [
             {
@@ -87,6 +54,81 @@ class FactExtractionTests(unittest.TestCase):
         same = compare.compare([dict(m, english="Strike kills 50.") for m in members[:2]])
         self.assertFalse(same[0]["differs"])
 
+    def differ(self, *reports, kind="dead"):
+        """(differs, rises) for reports as (outlet, hours after the first one, text or (language, text))."""
+        members = []
+        for number, (source, hours, text) in enumerate(reports, start=1):
+            stamp = (datetime(2026, 12, 24) + timedelta(hours=hours)).strftime("%Y-%m-%dT%H:%M:%SZ")
+            member = {"id": number, "source": source, "published": stamp}
+            members.append(
+                member | ({"english": text} if isinstance(text, str) else {"lang": text[0], "native": text[1]})
+            )
+        found = {c["kind"]: c for c in compare.compare(members)}
+        return found[kind]["differs"], found[kind]["rises"]
+
+    def test_a_toll_that_only_goes_up_is_told_from_a_disagreement(self):
+        peru = [
+            ("BBC", 0, "At least 23 killed."),
+            ("CNA", 12, ("zh", "土石流奪31命")),
+            ("BBC", 34, "At least 54 people killed."),
+        ]
+        self.assertEqual(self.differ(*peru), (True, True))
+        # at about the same time, or fewer in the later report
+        self.assertEqual(self.differ(("BBC", 0, "50 killed."), ("Yonhap", 1, ("ko", "53명 숨져"))), (True, False))
+        self.assertEqual(
+            self.differ(("Yonhap", 0, ("ko", "최소 27명 사망")), ("BBC", 4, "At least 19 killed.")), (True, False)
+        )
+        # "at least 16" leaves room for 17
+        self.assertEqual(
+            self.differ(("BBC", 0, "At least 16 killed."), ("Yonhap", 0.3, ("ko", "17명 숨져"))), (True, True)
+        )
+
+    def test_the_same_count_in_other_words_is_no_disagreement(self):
+        bus = [
+            (
+                "BBC",
+                0,
+                "The incident left 45 vehicles damaged and 21 people injured.\nBus driver shot dead after chase",
+            ),
+            ("CNA", 2, ("zh", "造成21傷。\n新加坡巴士衝撞45車釀21傷")),
+            ("Yonhap", 6, ("ko", "차량 40여대를 들이받고 20여명을 다치게 했다.\n버스 기사, 차 45대 충돌")),
+        ]
+        self.assertEqual(self.differ(*bus, kind="injured"), (False, False))
+        nigeria = [
+            (
+                "Yonhap",
+                0,
+                ("ko", "최소 19명이 압사했다.\n경찰은 미성년자 1명이 사망했다고 전했다.\n나이지리아서 최소 19명 압사"),
+            ),
+            ("CNA", 1, ("zh", "死者包括15名女性。\n發生踩踏 至少19死12傷")),
+        ]
+        self.assertEqual(self.differ(*nigeria), (False, False))
+
+    def test_the_headline_and_the_first_paragraph_answer_for_an_article(self):
+        text = (
+            "At least 23 people have died after a mudslide.\n"
+            "It comes days after another mudslide killed at least 25 others.\n"
+            "At least 23 killed in second deadly mudslide in Peru"
+        )
+        members = [
+            {"id": 1, "source": "BBC", "published": "", "english": text},
+            {"id": 2, "source": "CNA", "published": "", "lang": "zh", "native": "已知23死。\n去年曾有80人死亡。\n23死"},
+        ]
+        rows = compare.compare(members)[0]["rows"]
+        self.assertEqual([[f["text"] for f in row["facts"]] for row in rows], [["少なくとも 23人"], ["23人"]])
+        # A headline that only says "dozens" leaves the answer to the first paragraph, not to a later one
+        for paragraphs, answer in (
+            (
+                "At least 23 people have died.\nPolice said 14 died in one village.",
+                ["少なくとも 23人", "数十人", "14人"],
+            ),
+            ("Dozens of people have died.\nPolice said 14 died in one village.", ["数十人", "14人"]),
+        ):
+            members[0]["english"] = f"{paragraphs}\nDozens killed in mudslide"
+            with self.subTest(paragraphs):
+                facts = compare.compare(members)[0]["rows"][0]["facts"]
+                self.assertEqual([fact["text"] for fact in facts], answer)
+
     def test_reports_days_apart_are_not_a_disagreement(self):
         members = [
             {"id": 1, "source": "BBC", "published": "2026-10-16T00:31:00Z", "english": "Attack kills five."},
@@ -102,36 +144,6 @@ class FactExtractionTests(unittest.TestCase):
             {"id": 3, "source": "CNA", "published": "", "english": "A fire broke out."},
         ]
         self.assertEqual(compare.compare(members), [])
-
-
-class NativeCountTests(unittest.TestCase):
-    """D-65: counts of people read in Korean and Chinese without translation."""
-
-    def native(self, text, lang):
-        return [(f.kind, f.text) for f in compare.native_facts(text, lang)]
-
-    def test_korean(self):
-        self.assertEqual(
-            self.native("이날 공격으로 최소 20명이 사망했으며 24명 이상의 부상자도 발생했다.", "ko"),
-            [("dead", "少なくとも 20人"), ("injured", "24人超")],
-        )
-        self.assertEqual(
-            self.native("50명 이상이 죽고 200여명이 부상하는 등 피해가 발생했다.", "ko"),
-            [("dead", "50人超"), ("injured", "約 200人")],
-        )
-        self.assertEqual(self.native("아이티 갱단, 유엔지원군 공격…4명 실종", "ko"), [("missing", "4人")])
-        self.assertEqual(self.native("수십 명이 다쳤다.", "ko"), [("injured", "数十人")])
-        self.assertEqual(self.native("2026년 10월 19일 3명이 회의에 참석했다.", "ko"), [])
-
-    def test_chinese(self):
-        self.assertEqual(self.native("總理：已知4軍人罹難數十人重傷", "zh"), [("dead", "4人"), ("injured", "数十人")])
-        self.assertEqual(
-            self.native("至少53人死亡，逾200人受傷。", "zh"), [("dead", "少なくとも 53人"), ("injured", "200人超")]
-        )
-        self.assertEqual(self.native("火災造成3人死亡、10多人受傷。", "zh"), [("dead", "3人"), ("injured", "約 10人")])
-        self.assertEqual(self.native("兩人遭逮捕", "zh"), [("detained", "2人")])
-        self.assertEqual(self.native("有5000人參加示威。這是1名男子的故事。", "zh"), [])
-        self.assertEqual(self.native("anything", "en"), [])
 
     def test_native_counts_replace_translated_ones(self):
         members = [

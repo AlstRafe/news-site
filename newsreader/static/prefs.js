@@ -618,9 +618,7 @@
       if (info.code) {
         document.getElementById("sync-code").textContent = info.code.replace(/(.{4})(?=.)/g, "$1-");
         document.getElementById("sync-when").textContent = info.at
-          ? T("最後に同期: {when}", {
-              when: new Date(info.at).toLocaleString(NR.lang, { dateStyle: "short", timeStyle: "short" }),
-            })
+          ? T("最後に同期: {when}", { when: NR.when(info.at) })
           : "";
       }
     };

@@ -12,7 +12,7 @@ import re
 from flask import jsonify
 
 from newsreader import branding, i18n
-from newsreader.library import compare, facts_watch, stories
+from newsreader.library import compare, facts_watch, figures, stories
 from newsreader.phrases import chunks
 from newsreader.services import sentences
 from newsreader.services.translation import TARGETS, TranslationError, translate_titles
@@ -128,7 +128,7 @@ def story_facts():
         category["label"] = i18n.text(category["label"])
         for row in category["rows"]:
             for fact in row["facts"]:
-                fact["text"] = compare.say_fact(fact["text"], lang)
+                fact["text"] = figures.say_fact(fact["text"], lang)
     return jsonify({"categories": categories, "compared": len(english_of)})
 
 

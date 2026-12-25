@@ -1,6 +1,6 @@
 """読み比べの数字を見張る (D-59): for recent news groups reported by several outlets, compare the
 figures once in the background and keep a summary, so the home page can point at the news whose
-outlets disagree on a count ("聯合 20人 → 53人 · BBC 50人超").
+outlets give different counts ("聯合 20人 → 53人 · BBC 50人超"), and say when the count only went up.
 
 The same summary is written when someone opens 「数字を比べる」 on a group page. In the
 background nothing is translated: counts of people are read in English, Korean and Chinese as
@@ -25,11 +25,14 @@ TranslateEn = Callable[[list[str]], list[str]]
 FACT_PARAGRAPHS = 3
 FACT_CHARS = 1_000
 MAX_MEMBERS = 12
-RECENT_HOURS = 48
+#: As far back as 媒体くらべ counts the disagreements (a new FACTS_VERSION compares them all again).
+RECENT_HOURS = 7 * 24
 #: Only groups whose every member is this close to the rest (stories_core mean similarity) are
 #: put on the home page: a loosely chained group can mix two events and show a false disagreement.
 COHESIVE_SCORE = 0.25
-MAX_GROUPS_PER_RUN = 30
+#: Groups looked at in one run, and compared in it: a group is compared when it is new or has changed.
+MAX_GROUPS = 150
+MAX_GROUPS_PER_RUN = 60
 
 
 def opening(content: dict | None) -> str:
@@ -67,23 +70,22 @@ def english_of(
 
 
 def summary(categories: list[dict]) -> list[dict]:
-    """The compared counts only: [{"kind", "label", "differs", "trail": [{"id", "source", "published", "text"}]}]."""
+    """The compared counts only, each article with its own answer:
+    [{"kind", "label", "differs", "rises", "trail": [{"id", "source", "published", "text"}]}]."""
     out = []
     for category in categories:
         if not category["compared"]:
             continue
-        trail = []
-        for row in category["rows"]:
-            top = max(row["facts"], key=lambda f: -1 if f["value"] is None else f["value"])
-            trail.append({"id": row["id"], "source": row["source"], "published": row["published"], "text": top["text"]})
-        out.append(
-            {"kind": category["kind"], "label": category["label"], "differs": category["differs"], "trail": trail}
-        )
+        trail = [
+            {"id": r["id"], "source": r["source"], "published": r["published"], "text": r["facts"][0]["text"]}
+            for r in category["rows"]
+        ]
+        out.append({key: category[key] for key in ("kind", "label", "differs", "rises")} | {"trail": trail})
     return out
 
 
-#: Bumped when the comparison itself changes, so every group is compared again (D-68: 24 hours).
-FACTS_VERSION = "2"
+#: Bumped when the comparison itself changes, so every group is compared again (3: each number has its own words).
+FACTS_VERSION = "3"
 
 
 def _signature(members: list[dict]) -> str:
@@ -135,13 +137,13 @@ def refresh(db_path: Path, translate_en: TranslateEn | None = None, *, now: date
     and Chinese ones in their own language (D-65). ``translate_en`` is not used any more."""
     now = now or datetime.now(UTC)
     since = (now - timedelta(hours=RECENT_HOURS)).strftime("%Y-%m-%dT%H:%M:%SZ")
-    groups = stories.list_stories(db_path, scope="multi", per_page=MAX_GROUPS_PER_RUN)["stories"]
+    groups = stories.list_stories(db_path, scope="multi", per_page=MAX_GROUPS)["stories"]
     with closing(index.connect(db_path)) as db:
         done = {row[0]: row[1] for row in db.execute("SELECT story_key, members FROM story_facts")}
     result = {"compared": 0, "differs": 0}
     for group in groups:
-        if (group["newest"] or "") < since:
-            continue
+        if (group["newest"] or "") < since or result["compared"] >= MAX_GROUPS_PER_RUN:
+            break  # newest first
         members = newest_members(group)
         if done.get(group["key"]) == _signature(members):
             continue
@@ -162,8 +164,8 @@ def refresh(db_path: Path, translate_en: TranslateEn | None = None, *, now: date
 
 
 def disputed(db_path: Path, keys: list[str]) -> dict[str, list[dict]]:
-    """For the given groups, the kinds of count their outlets disagree on (closely matched
-    groups whose summary is still current): {key: [{"label", "trail"}]}."""
+    """For the given groups, the kinds of count their outlets give differently (closely matched
+    groups whose summary is still current): {key: [{"label", "rises", "trail"}]}."""
     if not keys:
         return {}
     with closing(index.connect(db_path)) as db:
@@ -202,8 +204,8 @@ def disputed_keys(db_path: Path) -> list[str]:
 
 
 def differing(db_path: Path, *, days: int = 3, limit: int = 4, now: datetime | None = None) -> list[dict]:
-    """Recent groups whose outlets disagree on a count, newest first, for the home page:
-    [{"key", "title", "lead_source", "kinds": [{"label", "trail": [...]}]}]."""
+    """Recent groups whose outlets give different counts, newest first, for the home page:
+    [{"key", "title", "lead_source", "kinds": [{"label", "rises", "trail": [...]}]}]."""
     now = now or datetime.now(UTC)
     since = (now - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
     with closing(index.connect(db_path)) as db:

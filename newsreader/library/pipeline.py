@@ -20,6 +20,7 @@ from newsreader.library import (
     arcs,
     compare,
     facts_watch,
+    figures,
     index,
     provenance,
     search,
@@ -38,12 +39,14 @@ def _code_of(*modules) -> str:
     return digest.hexdigest()[:16]
 
 
-#: The code that makes the groups and their figures, read when this process loaded it: a deploy that
-#: changes it makes the web server regroup at its next start (``after_sync``).
-GROUPING_CODE = _code_of(stories, stories_core, facts_watch, compare)
+#: The code that makes the groups, read when this process loaded it: a deploy that changes it makes the web server
+#: regroup at its next start (``after_sync``).
+GROUPING_CODE = _code_of(stories, stories_core)
+#: The code that compares their figures: a deploy that changes only this compares them again, without regrouping.
+FIGURES_CODE = _code_of(facts_watch, compare, figures)
 #: Code -> the code before it that makes the same groups (it was only made faster, or something else in those files
 #: changed): regrouping for that would cost the server 40 s of its CPU and 300 MB for nothing.
-SAME_GROUPS: dict[str, tuple[str, ...]] = {"a12cb7dc162045f4": ("c88c6c6fa0a85135",)}
+SAME_GROUPS: dict[str, tuple[str, ...]] = {"8e15743250645970": ("398c6f0fd7ca1c13",)}
 
 
 def refresh_stories(db_path: Path, status_path: Path | None = None) -> dict | None:
@@ -98,6 +101,8 @@ def after_sync(result: dict, db_path: Path, status_path: Path) -> dict | None:
     on every deploy. So it is left out while the stored groups are current (``groups_current``)."""
     if not (result.get("added") or result.get("updated") or result.get("removed")) and groups_current(status_path):
         log.info("Same-news groups are current: not regrouped")
+        if (status.read(status_path).get("facts") or {}).get("code") != FIGURES_CODE:
+            refresh_facts(db_path, status_path)
         return None
     return refresh_stories(db_path, status_path)
 
@@ -195,7 +200,9 @@ def refresh_facts(db_path: Path, status_path: Path | None = None) -> dict | None
         log.exception("Comparing figures failed")
         return None
     status.update(
-        "facts", {**result, "refreshed": status.now_iso()}, path=status_path or Path(db_path).parent / "status.json"
+        "facts",
+        {**result, "refreshed": status.now_iso(), "code": FIGURES_CODE},
+        path=status_path or Path(db_path).parent / "status.json",
     )
     return result
 
