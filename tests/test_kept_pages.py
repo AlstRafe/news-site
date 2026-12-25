@@ -1,6 +1,7 @@
 """The list pages are made once and used again (web/kept.py): the same page for everyone it is right for, for nobody else,
 and for no longer than what it is made of stays as it was."""
 
+import json
 import re
 import sys
 import threading
@@ -114,6 +115,23 @@ class KeptPagesTests(StoryTestCase):
         self.assertIn('href="/news/stories"', page)
         self.assertMade(0, self.reader(owner=True))
         self.assertMade(0, self.reader(lang="ko"))
+
+    def test_a_visitor_gets_the_page_from_before_while_a_collection_is_at_work(self):
+        """Its steps change what the pages are made of one after the other; the server makes them again at the end."""
+        visitor, owner = self.reader(), self.reader(owner=True)
+        before = self.get(visitor)
+        self.get(owner)
+        status.update("collector", {"working": True, "started": status.now_iso()}, path=self.status)
+        self.write("BBC", "new.html", bbc("Storm closes the harbour", "2026-10-19T03:00:00Z"))
+        index.sync(self.root, self.db, force=True)
+        self.assertEqual(self.assertMade(0, visitor), before)
+        self.assertIn("Storm closes the harbour", self.assertMade(1, owner))
+        since = "/api/version?since=2026-10-01T00:00:00Z"
+        self.assertEqual(json.loads(self.get(visitor, since))["fresh"], 0)
+        self.assertMade(1, self.reader(topics='["Nobel"]'))  # nothing of theirs is kept: made as ever
+        status.update("collector", {"working": False}, path=self.status)
+        self.assertIn("Storm closes the harbour", self.assertMade(1, visitor))
+        self.assertGreater(json.loads(self.get(visitor, since))["fresh"], 0)
 
     # ---- only for whom it is right ----
 

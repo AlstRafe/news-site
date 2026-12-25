@@ -92,7 +92,9 @@ def app_version():
     body: dict = {"version": current_app.config.get("APP_VERSION", "")}
     since = request.args.get("since", "")
     if _ISO_TIME.fullmatch(since):
-        body["fresh"] = index.count_newer(current_app.config["LIBRARY_DB"], since)
+        # none while the collector is at work: the page is still the one from before (web/kept.py)
+        waiting = status.collecting(current_app.config["STATUS_PATH"])
+        body["fresh"] = 0 if waiting else index.count_newer(current_app.config["LIBRARY_DB"], since)
     response = jsonify(body)
     response.headers["Cache-Control"] = "no-store"
     return response

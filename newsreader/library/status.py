@@ -4,8 +4,9 @@ Written by the collector process (and later the story pipeline), read by the web
 every page. Two rules keep that cheap and safe (D-12):
 - writers replace the file atomically (temp file + ``os.replace``), with a short retry on
   Windows, where a reader holding the file open makes the replace fail for a moment;
-- readers ``stat`` it once per request and re-read only when the mtime changed; a missing
-  or corrupt file reads as "nothing known yet" — it never breaks a page.
+- readers ``stat`` it once per request and re-read only when it is another file (the time alone is
+  not enough: two reports can come within one tick of the clock, 16 ms on Windows); a missing or
+  corrupt file reads as "nothing known yet" — it never breaks a page.
 """
 
 from __future__ import annotations
@@ -26,7 +27,7 @@ STATUS_PATH = paths.STATUS_PATH
 _REPLACE_RETRIES = 20
 
 _cache_lock = threading.Lock()
-_cache: dict[str, tuple[int, dict]] = {}
+_cache: dict[str, tuple[tuple, dict]] = {}
 
 
 def now_iso() -> str:
@@ -36,12 +37,12 @@ def now_iso() -> str:
 def read(path: Path | None = None) -> dict:
     path = Path(path or STATUS_PATH)
     try:
-        mtime = path.stat().st_mtime_ns
+        found = path.stat()
     except OSError:
         return {}
-    key = str(path)
+    key, stamp = str(path), (found.st_mtime_ns, found.st_ino, found.st_size)
     cached = _cache.get(key)
-    if cached and cached[0] == mtime:
+    if cached and cached[0] == stamp:
         return cached[1]
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
@@ -50,7 +51,7 @@ def read(path: Path | None = None) -> dict:
     except OSError, ValueError:
         return cached[1] if cached else {}  # half-written or corrupt: keep the last good view
     with _cache_lock:
-        _cache[key] = (mtime, data)
+        _cache[key] = (stamp, data)
     return data
 
 
@@ -94,6 +95,17 @@ def minutes_since(iso_utc: str) -> int | None:
     except TypeError, ValueError:
         return None
     return max(0, int((datetime.now(UTC) - moment).total_seconds() // 60))
+
+
+#: A collector that began longer ago than this and never said it was done was stopped on the way.
+COLLECTING_MINUTES = 20
+
+
+def collecting(path: Path | None = None) -> bool:
+    """Whether the collector is at work on the library: from its start until its articles are indexed and grouped."""
+    collector = read(path).get("collector") or {}
+    minutes = minutes_since(collector.get("started", "")) if collector.get("working") else None
+    return minutes is not None and minutes < COLLECTING_MINUTES
 
 
 def ago(iso_utc: str) -> str:

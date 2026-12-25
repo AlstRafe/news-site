@@ -3,7 +3,8 @@
 Rendering a page never downloads anything: the page points at ``/img/<id>/<n>`` and the
 first request for that URL fetches the image from the news site's image host, stores it
 beside the article (``<article>_media/<hash>.<ext>``, the v3 cache layout, so existing
-caches keep working) and every later request is a plain file read.
+caches keep working) and every later request is a plain file read. For the picture an article
+has in the lists, that first request is the collector's (collect/pictures.py).
 
 Only https URLs on the four known image hosts are fetched, redirects may not leave those
 hosts, responses are size-capped and must really be images (magic bytes), so a crafted
@@ -171,6 +172,8 @@ def cached_or_fetch(source: str, media_dir: Path, referer: str = "") -> Path:
 #: 一覧は幅 480 px、記事は 1200 px の WebP に縮めて返す。作るのは最初の 1 回だけで、元画像の隣に置く。
 VARIANT_WIDTHS = {"s": 480, "m": 1200}
 VARIANT_QUALITY = 74
+#: WebP の手間のかけ方（0〜6）。2 は 4 の半分以下の時間で、大きさは 3% 増えるだけ（2026-12-25 計測）。
+VARIANT_METHOD = 2
 #: 縮小は CPU を使うので同時に 2 枚まで（VM は 1/8 OCPU）。
 _resize_slots = threading.BoundedSemaphore(2)
 
@@ -180,10 +183,10 @@ def variant_path(original: Path, size: str) -> Path:
 
 
 def variant(original: Path, size: str) -> Path:
-    """``original`` を幅 VARIANT_WIDTHS[size] 以下に縮めた WebP。小さくならないとき・Pillow が無いとき・
-    GIF（動くことがある）は元のファイルを返す。"""
+    """``original`` を幅 VARIANT_WIDTHS[size] 以下に縮めた WebP。小さくならないとき・Pillow が無いときは元のファイルを
+    返す。動くことがある GIF は、記事では元のまま、一覧では最初の 1 コマ（一面の 1 枚が 1 MB あった。2026-12-25）。"""
     width = VARIANT_WIDTHS.get(size)
-    if width is None or original.suffix.lower() == ".gif":
+    if width is None or (size != "s" and original.suffix.lower() == ".gif"):
         return original
     target = variant_path(original, size)
     try:
@@ -211,7 +214,7 @@ def _make_variant(original: Path, target: Path, width: int) -> bool:
             fd, temporary = tempfile.mkstemp(prefix=".img-", dir=target.parent)
             try:
                 with os.fdopen(fd, "wb") as handle:
-                    picture.save(handle, "WEBP", quality=VARIANT_QUALITY, method=4)
+                    picture.save(handle, "WEBP", quality=VARIANT_QUALITY, method=VARIANT_METHOD)
                 os.replace(temporary, target)
             finally:
                 if os.path.exists(temporary):

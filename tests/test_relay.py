@@ -10,7 +10,10 @@ from unittest import mock
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from newsreader.services import cache, relay, settings
 from newsreader.services import translation as ts
-from newsreader.web import create_app
+from newsreader.web import (
+    create_app,
+    relay_view,  # here: it takes active_provider when it is first imported, and other files' tests put a fake there
+)
 
 H = {"Host": "localhost"}
 REAL_BATCH = ts._translate_batch
@@ -89,8 +92,6 @@ class ServerTests(RelayTestCase):
     def test_dictionary_through_the_relay(self):
         token = relay.issue_token("テスト版", daily_chars=100)
         senses = [{"pos": "動詞", "terms": ["飛ぶ"]}]
-        from newsreader.web import relay_view
-
         with mock.patch.object(relay_view, "dictionary_lookup", return_value=senses):
             reply = self.post("/relay/v1/dictionary", {"text": "fly", "target": "ja"}, token)
         self.assertEqual(reply.get_json(), {"senses": senses})

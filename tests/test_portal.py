@@ -6,6 +6,7 @@ import shutil
 import sys
 import tempfile
 import threading
+import time
 import unittest
 import unittest.mock
 from pathlib import Path
@@ -242,6 +243,26 @@ class HostingTests(Library):
             wait.set()
             self.assertTrue(first_round.wait(10))
         self.assertEqual(opened, ["pages", "later"])
+
+    def test_the_pages_are_made_again_when_a_collection_is_through(self):
+        opened, at_work, changes = [], [True], iter(range(10**6))
+        with unittest.mock.patch.object(pipeline.search, "texts"):
+            first_round = pipeline.keep_warm(
+                self.app.config["LIBRARY_DB"],
+                0.01,
+                pages=lambda: opened.append("pages"),
+                made_of=lambda: next(changes),  # something else every time it looks
+                collecting=lambda: at_work[0],
+            )
+            self.assertTrue(first_round.wait(10))
+            time.sleep(0.2)
+            self.assertEqual(len(opened), 1)
+            at_work[0] = False
+            deadline = time.monotonic() + 5
+            while len(opened) < 3 and time.monotonic() < deadline:
+                time.sleep(0.01)
+            at_work[0] = True  # the thread goes on for as long as the tests run: it only looks now
+        self.assertGreaterEqual(len(opened), 3)
 
     def test_the_hosts_search_puts_the_headlines_with_the_words_first(self):
         titles = ["Storm warning", "Snow in the Alps", "Roads closed", "Heavy snow", "Trains stop", "Schools shut"]

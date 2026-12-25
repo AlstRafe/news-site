@@ -123,7 +123,8 @@ def main() -> int:
     started = time.perf_counter()
     try:
         configure_logging(INSTANCE_DIRECTORY)
-        status.update("collector", {"running": True, "started": status.now_iso()}, path=status_path())
+        # working: until the articles are indexed and grouped as well; the web server leaves the library alone meanwhile
+        status.update("collector", {"running": True, "working": True, "started": status.now_iso()}, path=status_path())
         library_root = get_library_root()
         if collected_elsewhere(library_root):
             log.info("Skipped: the installation that owns %s collected into it recently", library_root)
@@ -200,6 +201,7 @@ def main() -> int:
         )
         return 1
     finally:
+        status.update("collector", {"working": False}, path=status_path())
         lock_file.close()
 
 

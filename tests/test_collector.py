@@ -7,6 +7,7 @@ The news sites are replaced by canned responses; everything is written to a temp
 import io
 import json
 import os
+import re
 import shutil
 import sys
 import tempfile
@@ -18,9 +19,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from test_extractor import CNA, NORMAL
 
-from newsreader.collect import autofetch, runner
+from newsreader.collect import autofetch, pictures, runner
 from newsreader.library import index, status
-from newsreader.services import settings
+from newsreader.services import images, settings
 from newsreader.web import create_app
 
 ROBOTS_OK = b"User-agent: *\nAllow: /\n"
@@ -89,15 +90,26 @@ def fake_urlopen(request, timeout=None):
     return FakeResponse(url, data, content_type)
 
 
+def photo(width: int = 1800, height: int = 1000) -> bytes:
+    """A JPEG with something in it."""
+    from PIL import Image
+
+    out = io.BytesIO()
+    Image.radial_gradient("L").resize((width, height)).convert("RGB").save(out, "JPEG", quality=90)
+    return out.getvalue()
+
+
 class CollectionEndToEndTests(unittest.TestCase):
     def setUp(self):
         self.tmp = Path(tempfile.mkdtemp())
         self.instance = self.tmp / "instance"
         self.root = self.tmp / "articles"
         self.root.mkdir()
+        self.fetched: list[tuple[str, int]] = []  # (picture, how many articles were there then)
         autofetch._robots_cache.clear()
         self.patches = [
             mock.patch.object(autofetch, "urlopen", fake_urlopen),
+            mock.patch.object(images, "_download", self.picture),
             mock.patch.object(runner, "INSTANCE_DIRECTORY", self.instance),
             mock.patch.object(runner, "LOCK_FILE", self.instance / "collector.lock"),
             mock.patch.object(runner, "get_library_root", lambda: self.root),
@@ -118,6 +130,56 @@ class CollectionEndToEndTests(unittest.TestCase):
             handler.close()
             autofetch._log.removeHandler(handler)
         shutil.rmtree(self.tmp, ignore_errors=True)
+
+    def picture(self, source: str, referer: str) -> tuple[bytes, str]:
+        self.fetched.append((source, len(list(self.root.glob("Yonhap/*.html")))))
+        return photo(), ".jpg"
+
+    def test_a_new_article_comes_with_its_picture(self):
+        """Fetched and made small in both sizes before the article is there; its other pictures when it is opened."""
+        self.assertEqual(runner.main(), 0)
+        source = "https://img1.yna.co.kr/photo/yna/YH/2026/10/19/PYH2026101909630001300_P4.jpg"
+        self.assertEqual(self.fetched, [(source, 0)])
+        made = {path.name.partition(".")[2] for path in self.root.glob("Yonhap/*_media/*")}
+        self.assertEqual(made, {"jpg", "w480.webp", "w1200.webp"})
+
+        app = create_app(self.root, self.instance / "library.sqlite3", start_background=False, secret_key=b"k" * 32)
+        client = app.test_client()
+        page = client.get("/", headers={"Host": "localhost"}).get_data(as_text=True)
+        address = re.search(r'<img src="(/img/[^"]+)"', page)[1].replace("&amp;", "&")
+        answer = client.get(address, headers={"Host": "localhost"})
+        self.assertEqual((answer.status_code, answer.mimetype), (200, "image/webp"))
+        self.assertEqual(len(self.fetched), 1, "whoever opens the page waits for no other server")
+
+    def test_a_picture_host_that_wants_no_collectors_is_left_to_the_readers(self):
+        asked = {"https://img1.yna.co.kr/robots.txt": (b"User-agent: *\nDisallow: /photo/\n", "text/plain")}
+        with mock.patch.dict(RESPONSES, asked):
+            self.assertEqual(runner.main(), 0)
+        self.assertEqual(self.fetched, [])
+        self.assertEqual(len(list(self.root.glob("Yonhap/*.html"))), 1)
+
+    def test_a_picture_that_does_not_come_costs_no_article(self):
+        asked = []
+
+        def silent(source, referer):
+            asked.append(source)
+            raise TimeoutError(source)
+
+        with mock.patch.object(images, "_download", silent):
+            self.assertEqual(runner.main(), 0)
+            self.assertEqual((len(asked), len(list(self.root.glob("Yonhap/*.html")))), (1, 1))
+            kept = pictures.Pictures(lambda url: True)
+            for n in range(4):  # a host that does not answer is not waited for again and again
+                article = {"images": [{"src": f"https://img2.yna.co.kr/{n}.jpg"}]}
+                kept.prepare(self.root / "Yonhap" / f"{n}.html", article)
+        self.assertEqual(len(asked), 1 + pictures.FAILURES)
+
+    def test_an_outlets_logo_is_not_fetched(self):
+        kept = pictures.Pictures(lambda url: True)
+        kept.logos = {"https://img1.yna.co.kr/logo.jpg"}
+        for shown in ([{"src": "https://img1.yna.co.kr/logo.jpg"}], [], [{"src": "https://elsewhere.example/a.jpg"}]):
+            kept.prepare(self.root / "a.html", {"images": shown})
+        self.assertEqual(self.fetched, [])
 
     def test_collection_saves_reports_indexes_and_shows_on_the_list(self):
         self.assertEqual(runner.main(), 0)
@@ -299,9 +361,36 @@ class CollectionEndToEndTests(unittest.TestCase):
         self.assertIn("失敗", collector["sites"]["BBC"]["error"])
         self.assertEqual(collector["sites"]["CNA"]["saved"], 1)
 
+    def test_the_server_knows_until_when_the_collector_is_at_work(self):
+        path = self.instance / "status.json"
+        steps = []
+        for module, name in ((runner, "fetch_cycle"), (runner, "update_library_index"), (runner, "expire_old")):
+            real = getattr(module, name)
+            step = lambda *a, _real=real, _name=name, **k: (
+                steps.append((_name, status.collecting(path))),
+                _real(*a, **k),
+            )[1]
+            self.enterContext(mock.patch.object(module, name, step))
+        self.enterContext(
+            mock.patch(
+                "newsreader.library.pipeline.refresh_stories",
+                lambda *a: steps.append(("groups", status.collecting(path))),
+            )
+        )
+        self.assertEqual(runner.main(), 0)
+        self.assertEqual([name for name, _ in steps], ["fetch_cycle", "expire_old", "update_library_index", "groups"])
+        self.assertTrue(all(at_work for _, at_work in steps), steps)
+        self.assertFalse(status.collecting(path))
+        # one that was stopped on the way (the computer went off) is not waited for all day
+        status.update("collector", {"working": True}, path=path)
+        self.assertTrue(status.collecting(path))
+        status.update("collector", {"started": "2026-12-25T05:00:00Z"}, path=path)
+        self.assertFalse(status.collecting(path))
+
     def test_crash_is_recorded_as_a_failed_collection(self):
         with mock.patch.object(runner, "fetch_cycle", side_effect=RuntimeError("boom")):
             self.assertEqual(runner.main(), 1)
+        self.assertFalse(status.collecting(self.instance / "status.json"))
         collector = json.loads((self.instance / "status.json").read_text(encoding="utf-8"))["collector"]
         self.assertFalse(collector["ok"])
         self.assertIn("RuntimeError", collector["error"])
@@ -363,6 +452,12 @@ class StatusFileTests(unittest.TestCase):
         self.path.write_text('{"collector": ', encoding="utf-8")  # a torn write
         os.utime(self.path, ns=(1, 1))
         self.assertEqual(status.read(self.path), good)
+
+    def test_two_reports_within_one_tick_of_the_clock_are_both_seen(self):
+        for working in (True, False, True):  # Windows: both within its 16 ms
+            status.update("collector", {"started": status.now_iso(), "working": working}, path=self.path)
+            os.utime(self.path, ns=(10**18, 10**18))
+            self.assertEqual(status.collecting(self.path), working)
 
     def test_update_replaces_a_damaged_section_instead_of_failing(self):
         self.path.write_text(json.dumps({"collector": ["not", "an", "object"]}), encoding="utf-8")

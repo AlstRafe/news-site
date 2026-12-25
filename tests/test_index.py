@@ -131,6 +131,42 @@ class IdleCostTests(IndexTestCase):
             finally:
                 worker.stop()
 
+    def test_the_background_sync_leaves_a_collections_articles_to_the_collector(self):
+        """It indexes and groups them itself when it is done; the server did both as well for each file it saw."""
+        at_work = [True]
+
+        def until(done) -> bool:
+            deadline = time.monotonic() + 5
+            while not done() and time.monotonic() < deadline:
+                time.sleep(0.02)
+            return done()
+
+        def there(name) -> bool:
+            return index.find_by_file(self.db, "CNA", name) is not None
+
+        with mock.patch.object(index, "FIRST_ARTICLES", len(FIXTURES)):
+            worker = index.start_background_sync(lambda: self.root, self.db, 0.05, collecting=lambda: at_work[0])
+            try:
+                # the first pass after a start is made in any case, and so is one that is asked for
+                self.assertTrue(until(lambda: index.sync_state(self.db).get("finished")))
+                (self.root / "CNA" / "new.html").write_bytes(CNA)
+                time.sleep(0.4)
+                self.assertFalse(there("new.html"))
+                worker.trigger()
+                self.assertTrue(until(lambda: there("new.html")))
+                (self.root / "CNA" / "later.html").write_bytes(CNA)
+                time.sleep(0.2)
+                self.assertFalse(there("later.html"))
+                at_work[0] = False
+                self.assertTrue(until(lambda: there("later.html")))
+                # a new library shows its first articles as they come
+                at_work[0] = True
+                with mock.patch.object(index, "FIRST_ARTICLES", 100):
+                    (self.root / "CNA" / "first.html").write_bytes(CNA)
+                    self.assertTrue(until(lambda: there("first.html")))
+            finally:
+                worker.stop()
+
 
 class ContentTests(IndexTestCase):
     def test_stored_content_is_exactly_extract_article(self):

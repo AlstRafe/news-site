@@ -177,8 +177,13 @@ class Pages:
                 if kept is not None:
                     self._kept.move_to_end(name)
             keep = KEEP_SECONDS / 2 if request.environ.get(RENEW) else KEEP_SECONDS
-            if kept is not None and kept.made_of == made_of and time.monotonic() - kept.since < keep:
-                return kept.sent()
+            if kept is not None and time.monotonic() - kept.since < keep:
+                # While the collector is at work each of its steps changes the pages: a visitor gets the one from
+                # before, and the new one is made ahead when it is through (pipeline.keep_warm).
+                if kept.made_of == made_of or (
+                    public.is_visitor() and status.collecting(current_app.config["STATUS_PATH"])
+                ):
+                    return kept.sent()
             response = current_app.make_response(make())
             if response.status_code != 200 or response.mimetype != "text/html":
                 return response
