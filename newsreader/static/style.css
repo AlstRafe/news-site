@@ -483,22 +483,6 @@ button.secondary:hover {
   padding: clamp(22px, 4vw, 38px);
   margin-top: 32px;
 }
-.reading-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  border-bottom: 1px solid var(--line-eeeeee);
-  margin-bottom: 25px;
-  gap: 10px;
-}
-.reading-head h2 {
-  font-size: 17px;
-  margin: 0 0 14px;
-}
-.reading-head span {
-  font-size: 12px;
-  color: var(--fg-92949a);
-}
 .reading p {
   font-size: 17px;
   line-height: 2.05;
@@ -1332,18 +1316,6 @@ html {
   .result-actions .close-result,
   .translation-result-head button {
     width: auto;
-  }
-
-  .reading-head {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: 0;
-  }
-  .reading-head h2 {
-    margin: 0 0 4px;
-  }
-  .reading-head span {
-    margin-bottom: 12px;
   }
 }
 
@@ -2304,20 +2276,6 @@ h1 .story-gloss {
   }
   .translation-controls {
     margin-top: 12px;
-  }
-  .reading-head {
-    margin-bottom: 12px;
-  }
-  .reading-head h2 {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
-    white-space: nowrap;
-  }
-  .reading-head span {
-    margin-bottom: 8px;
   }
   .lead-image figcaption.full {
     display: block;

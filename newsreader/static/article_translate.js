@@ -661,7 +661,7 @@
     const range = selection.getRangeAt(0);
     const node = range.commonAncestorContainer;
     const element = node.nodeType === Node.TEXT_NODE ? node.parentElement : node;
-    if (!reader.contains(node) || element?.closest?.(".bi-tr")) return null;
+    if (!reader.contains(node) || element?.closest?.(".bi-tr, .reading-head")) return null;
     return { text, range: range.cloneRange() };
   }
 
@@ -730,15 +730,16 @@
   // tapped word instead) closes it. A card docked to the side stays until closed.
   document.addEventListener("click", (event) => {
     if (selectionResult.hidden) return;
-    if (selectionResult.contains(event.target) || toolbar.contains(event.target) || reader.contains(event.target))
-      return;
+    if (selectionResult.contains(event.target) || toolbar.contains(event.target)) return;
+    if (reader.contains(event.target) && !event.target.closest(".reading-head")) return;
     if (selectionResult.classList.contains("pinned") && !isSheet()) return;
     if (event.target.closest?.("#translation-controls")) return;
     closePopup();
   });
 
   reader.addEventListener("click", (event) => {
-    if (event.target.closest?.(".bi-tr")) return; // translated text is not looked up again
+    // neither the translation nor the row of controls over the text is looked up
+    if (event.target.closest?.(".bi-tr, .reading-head")) return;
     if (window.getSelection()?.toString().trim()) return;
     clearWordHighlight();
     const selected = wordAtPoint(event.clientX, event.clientY);

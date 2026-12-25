@@ -152,10 +152,14 @@
 (() => {
   "use strict";
   const T = NR.t;
-  const button = document.querySelector("[data-share-card]");
+  // under the title (wider screens) and after the text
+  const buttons = document.querySelectorAll("[data-share-card]");
   const canvas = document.createElement("canvas");
-  if (!button || !canvas.getContext || !canvas.toBlob) return;
-  button.hidden = false;
+  if (!buttons.length) return;
+  if (!canvas.getContext || !canvas.toBlob) {
+    buttons.forEach((button) => (button.hidden = true)); // in the page from the start (reading.js: 読み上げ)
+    return;
+  }
   const lines = (ctx, text, width, most) => {
     // by word where there are spaces, by character in Japanese, Chinese and inside long words
     const pieces =
@@ -214,7 +218,7 @@
     ctx.textAlign = "right";
     ctx.fillText(location.host, 1120, 570);
   };
-  button.addEventListener("click", () => {
+  const share = (button) => {
     draw();
     canvas.toBlob(async (blob) => {
       if (!blob) return;
@@ -234,5 +238,6 @@
       setTimeout(() => URL.revokeObjectURL(a.href), 1000);
       button.textContent = T("画像を保存しました");
     }, "image/png");
-  });
+  };
+  buttons.forEach((button) => button.addEventListener("click", () => share(button)));
 })();

@@ -238,6 +238,22 @@ class OfflineAndStatsTests(WebTestCase):
         article = self.client.get(f"/a/{self.cna}", headers=H).get_data(as_text=True)
         self.assertIn('data-source="CNA" data-minutes="1"', article)
 
+    def test_pages_stand_as_a_first_visitor_sees_them_before_any_script(self):
+        """What the scripts showed or took away moved everything below it, a second or two after the page had opened."""
+        page = self.client.get("/reading", **VISITOR).get_data(as_text=True)
+        self.assertRegex(page, r'<div id="reading-stats"[^>]* hidden>')
+        self.assertRegex(page, r'<button[^>]* id="reading-stats-clear" hidden>')
+        for said in ("reading-stats-empty", "local-words-empty"):
+            self.assertIn(f'<p class="empty" id="{said}">', page)
+        article = self.client.get(f"/a/{self.cna}", **VISITOR).get_data(as_text=True)
+        self.assertIn('<button type="button" class="act" data-share-card>', article)
+        self.assertIn('<button type="button" class="act" id="read-aloud" aria-pressed="false">', article)
+        # 読み上げ and the text size stand where the text begins, not between the headline and the picture
+        head, text = article.split('class="reading-head"')
+        self.assertNotIn("data-text-size=", head)
+        self.assertLess(text.index('id="read-aloud"'), text.index("data-text-size="))
+        self.assertLess(text.index("data-text-size="), text.index("<p"))
+
     def test_the_survey_page_and_where_its_result_points(self):
         page = self.client.get("/survey", **VISITOR).get_data(as_text=True)
         self.assertIn('id="survey"', page)

@@ -403,10 +403,11 @@
   const drawStats = () => {
     const log = list(LOG).filter((e) => Number.isInteger(e.i) && Number.isInteger(e.t));
     const empty = document.getElementById("reading-stats-empty");
-    statsRoot.removeAttribute("aria-busy");
     statsRoot.hidden = !log.length;
     if (empty) empty.hidden = Boolean(log.length);
     if (!log.length) return;
+    const clear = document.getElementById("reading-stats-clear");
+    if (clear) clear.hidden = false; // nothing to clear for a first visitor
     const day = (t) => new Date(t).toLocaleDateString(NR.lang, { month: "numeric", day: "numeric" });
     const dayKey = (t) => {
       const d = new Date(t);
