@@ -80,17 +80,20 @@ def _english_texts(story: dict, *, openings: bool = False):
     amounts, which that translation may get wrong."""
     members = facts_watch.newest_members(story)
     english_of, foreign = facts_watch.english_of(db_path(), members, _to_english)
+    shown = set()
     if openings:
         untold = [member for member in members if member["id"] in foreign and not foreign[member["id"]][1]]
         for member, english in zip(untold, cached_titles([member["lead"] or "" for member in untold], "en", "lead")):
             if english:
                 foreign[member["id"]] = (headlines.opening(member["lead"]), english)
+                shown.add(member["id"])
                 english_of[member["id"]] = f"{english}\n{member['pivot']}"
     originals: dict[int, list[tuple[str, str]]] = {}
     for member in members:
         if member["id"] in foreign:
             own, english = foreign[member["id"]]
-            originals[member["id"]] = [(member["title"], member["pivot"])] + (sentences.pairs("en", own, english) or [])
+            told = sentences.pairs("en", own, english) or ([(own, english)] if member["id"] in shown else [])
+            originals[member["id"]] = [(member["title"], member["pivot"]), *told]
     return members, english_of, originals
 
 

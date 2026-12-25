@@ -372,6 +372,17 @@ class CompareApiTests(unittest.TestCase):
             ),
         )
 
+    def test_an_opening_whose_sentences_do_not_pair_stays_in_one_piece(self):
+        opening = '회의가 끝났다. 대통령은 "이번 범죄적 공격에 단호히 대응하겠다"고 말했다.'
+        with closing(index.connect(self.db)) as db, db:
+            db.execute("UPDATE articles SET lead = ? WHERE id = 2", (opening,))
+        keep("lead", "en", {opening: 'After the meeting the president said, "We will respond firmly to this attack."'})
+        keep("lead", "ja", {opening: "会議のあと大統領は「断固対応する」と話した。"})
+        with self.without_a_key():
+            reply = self.post("/api/story-quotes", {"key": "s1", "target": "ja"}).get_json()
+        [quote] = [quote for group in reply["groups"] for quote in group["quotes"] if quote["source"] == "Yonhap"]
+        self.assertEqual((quote["shown"], quote["original"]), ("会議のあと大統領は「断固対応する」と話した。", opening))
+
     def test_figures_without_a_key_come_with_the_outlets_own_words(self):
         opening = self.contents[2]["paragraphs"][0]
         with closing(index.connect(self.db)) as db, db:
