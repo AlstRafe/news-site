@@ -85,6 +85,9 @@ class OpmlTests(WebTestCase):
         outlets = [o.get("text") for o in here]
         self.assertIn("BBC", outlets)
         self.assertTrue(all("/feed.xml?source=" in o.get("xmlUrl") for o in here))
+        self.assertTrue(
+            all(o.get("xmlUrl").endswith("&lang=ja") for o in here)
+        )  # the reader app is told it by the address
         bbc = [o for o in original if o.get("text") == "BBC"]
         self.assertIn("www.bbc.com", bbc[0].get("hosts"))
         outlets = self.client.get("/outlets", headers=H).get_data(as_text=True)

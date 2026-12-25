@@ -22,6 +22,9 @@ from apart import apart
 # 試験用の記事は日付が古い（2026-10 など）ので、保存期限（library/retention.py）では消さない。
 # 期限そのものは tests/test_retention.py が日数を指定して確かめる。
 os.environ["NEWS_KEEP_DAYS"] = "0"
+# A test that starts the server's own threads would fetch the site's real translated headlines from GitHub, and the tests
+# after it would find them kept.
+os.environ["NEWS_HEADLINES_URL"] = ""
 
 
 def pytest_configure(config):

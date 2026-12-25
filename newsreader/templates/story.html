@@ -1,6 +1,7 @@
 {% extends "base.html" %}
 {% from '_headline.html' import gloss, gloss_toggle with context %}
-{% block head %}<title>{{ title_ja or story.lead_title }}｜{{ _('読み比べ') }} | {{ app_name }}</title><meta name="story-key" content="{{ story.key }}">{% endblock %}
+{% block title %}{{ title_ja or story.lead_title }}｜{{ _('読み比べ') }} | {{ app_name }}{% endblock %}
+{% block head %}<meta name="story-key" content="{{ story.key }}">{% endblock %}
 {% block og_title %}{{ title_ja or story.lead_title }}｜{{ _('{count} 媒体の読み比べ', count=story.columns|length) }}{% endblock %}
 {% block description %}{{ _('{outlets} が報じた同じニュースを、媒体ごとに並べて読み比べ。', outlets=story.columns|map('first')|map('outlet')|join(_('・'))) }}{% endblock %}
 {% block main_class %} story-page{% endblock %}

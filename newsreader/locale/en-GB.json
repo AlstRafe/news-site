@@ -262,6 +262,7 @@
   "その合言葉は見つかりませんでした。": "That passphrase was not found.",
   "その媒体の見出しにだけある言葉": "Words only that outlet's headline has",
   "たった今": "just now",
+  "どの媒体が早く伝えるか、同じニュースの数字がどれだけ食い違うかを、集めた記事から数えています。": "Which outlets report first, and how often their figures for the same news differ, counted from the articles collected here.",
   "はじめての言語では、翻訳モデルの取り込みに少し時間がかかります。": "The first time in a language, downloading its translation model takes a little while.",
   "ほか {count} 本": "{count} more",
   "ほかに {count} 本": {
@@ -633,6 +634,7 @@
   },
   "同じニュースの読み比べ": "Same story, compared",
   "同じ一覧の前後の記事": "Earlier and later in this list",
+  "同じ出来事を伝えた記事を集めて、どの媒体がいつ、どう書いたかを並べています。": "Articles about the same event, side by side, to show which outlet wrote what and when.",
   "同期コード": "Sync code",
   "同期コードの形が違います。": "That doesn't look like a sync code.",
   "同期コードを作る": "Make a sync code",
@@ -946,6 +948,7 @@
    "other": "{count} stories reported by more than one outlet, those with the most outlets or differing figures first. Each outlet's first article is shown with its delay after the first report."
   },
   "複数の媒体が報じたニュースはまだ見つかっていません。「すべてのグループ」も確認してください。": "No stories reported by more than one outlet found yet. Have a look at “All groups” too.",
+  "複数の媒体が報じたニュースを、扱いの多いものから並べています。各媒体の見出しと、最初の報道からどれだけ遅れたかがわかります。": "News that several outlets reported, the most widely covered first, with each outlet's headline and how far behind the first report it came.",
   "複数の媒体が報道": "Reported by several outlets",
   "要点の長さ": "Length of the key points",
   "要点（本文から抜き出し）": "Key points (taken from the text)",

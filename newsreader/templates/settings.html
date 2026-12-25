@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {% macro configured(on) %}<span class="configured">{% if on %}{{ _('設定済み') }}{% else %}{{ _('未設定') }}{% endif %}</span>{% endmacro %}
 {% macro newtab(href, label) %}<a href="{{ href }}" target="_blank" rel="noopener noreferrer">{{ label }}</a>{% endmacro %}
-{% block head %}<title>{{ _('アプリ設定') }} | {{ app_name }}</title>{% endblock %}
+{% block title %}{{ _('アプリ設定') }} | {{ app_name }}{% endblock %}
 {% block main_class %} settings-page{% endblock %}
 {% block content %}<a class="back" href="{{ url_for('index') }}">{{ _('記事一覧へ戻る') }}</a>
 <h1>{{ _('アプリ設定') }}</h1>
