@@ -10,9 +10,9 @@
 <button type="submit">{{ _('検索') }}</button>
 </form>
 <nav class="chips" aria-label="{{ _('表示範囲') }}">
-<a class="chip{% if result.scope == 'multi' %} active{% endif %}" href="{{ url_for('stories_page', q=result.query or None) }}">{{ _('複数の媒体が報道') }}</a>
-<a class="chip{% if result.scope == 'all' %} active{% endif %}" href="{{ url_for('stories_page', scope='all', q=result.query or None) }}">{{ _('すべてのグループ') }}</a>
-<a class="chip{% if result.scope == 'disputes' %} active{% endif %}" href="{{ url_for('stories_page', scope='disputes', q=result.query or None) }}">{{ _('数字が違う') }}</a>
+<a class="chip{% if result.scope == 'multi' %} active{% endif %}"{% if result.scope == 'multi' %} aria-current="true"{% endif %} href="{{ url_for('stories_page', q=result.query or None) }}">{{ _('複数の媒体が報道') }}</a>
+<a class="chip{% if result.scope == 'all' %} active{% endif %}"{% if result.scope == 'all' %} aria-current="true"{% endif %} href="{{ url_for('stories_page', scope='all', q=result.query or None) }}">{{ _('すべてのグループ') }}</a>
+<a class="chip{% if result.scope == 'disputes' %} active{% endif %}"{% if result.scope == 'disputes' %} aria-current="true"{% endif %} href="{{ url_for('stories_page', scope='disputes', q=result.query or None) }}">{{ _('数字が違う') }}</a>
 </nav>
 {% set keep_scope = result.scope if result.scope in ('all', 'disputes') else None %}
 {% if result.query and result.stories %}{% from '_search_note.html' import search_note with context %}{{ search_note(result.query, result.english_query, result.loose, result.hits) }}{% endif %}

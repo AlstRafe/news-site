@@ -301,7 +301,7 @@ class WebTests(StoryTestCase):
         self.assertIn('aria-current="page">読み比べ', html)
         self.assertEqual(page.headers["Cache-Control"], "no-cache")
         all_scope = self.client.get("/stories?scope=all", headers=H).get_data(as_text=True)
-        self.assertIn('chip active" href="/stories?scope=all"', all_scope)
+        self.assertIn('chip active" aria-current="true" href="/stories?scope=all"', all_scope)
         self.assertNotIn(OTHER, all_scope)  # a lone article is not a group
         detail = self.client.get(f"/stories/{self.key}", headers=H)
         self.assertEqual(detail.status_code, 200)

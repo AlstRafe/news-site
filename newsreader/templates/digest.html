@@ -4,7 +4,7 @@
 {% block head %}<title>{{ _('今日のまとめ') }}{% if hours != 24 %} · {{ _('直近 {n} 時間', n=hours) }}{% endif %} | {{ app_name }}</title>{% endblock %}
 {% block main_class %} digest-page{% endblock %}
 {% block content %}<div class="list-head"><h1>{{ _('今日のまとめ')|wbr }}</h1><span class="count">{{ _('直近 {n} 時間', n=hours) }}</span>{% if groups %}{{ gloss_toggle() }}{% endif %}</div>
-<nav class="chips" aria-label="{{ _('期間') }}">{% for h in (24, 48, 72) %}<a class="chip{% if hours == h %} active{% endif %}" href="{{ url_for('digest_page', hours=h) }}">{{ _('{n} 時間', n=h) }}</a>{% endfor %}</nav>
+<nav class="chips" aria-label="{{ _('期間') }}">{% for h in (24, 48, 72) %}<a class="chip{% if hours == h %} active{% endif %}"{% if hours == h %} aria-current="true"{% endif %} href="{{ url_for('digest_page', hours=h) }}">{{ _('{n} 時間', n=h) }}</a>{% endfor %}</nav>
 {% if names %}<section class="digest-names" aria-labelledby="names-head"><h2 id="names-head">{{ _('よく出た名前') }}</h2>{{ name_links(names, 'index') }}</section>{% endif %}
 {% if not groups %}<p class="empty">{{ _('この期間に複数の媒体が報じたニュースはまだありません。') }}</p>{% else %}
 <p class="hint">{{ _('複数の媒体が報じたニュース {count} 件。媒体の多いもの、数字が違うものから。各媒体の最初の記事と、最初の報道からの遅れを並べています。', count=groups|length) }}</p>
