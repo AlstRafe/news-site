@@ -19,6 +19,7 @@ from newsreader.services import translation as ts
 from newsreader.web import create_app
 
 H = {"Host": "localhost"}
+MANIFEST_WITH_COOKIES = r'<link rel="manifest" href="[^"]+" crossorigin="use-credentials">'
 
 
 class OriginalsOnlyTests(unittest.TestCase):
@@ -177,6 +178,8 @@ class JapaneseFirstTests(ListGlossTests):
                 self.assertEqual(picture.status_code, 200)
                 width, height = struct.unpack(">II", picture.get_data()[16:24])  # PNG の IHDR
                 self.assertEqual(f"{width}x{height}", icon["sizes"])
+        # A browser sends no cookie with this request unless the page says so: the menu came in the browser's language
+        self.assertRegex(self.client.get("/", headers=H).get_data(as_text=True), MANIFEST_WITH_COOKIES)
         self.client.set_cookie("lang", "ko", domain="localhost")
         korean = self.client.get("/manifest.webmanifest", headers=H).get_json()
         menu = {entry["name"]: entry["url"] for entry in korean["shortcuts"]}
