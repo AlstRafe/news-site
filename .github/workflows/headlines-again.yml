@@ -1,0 +1,37 @@
+# 見出しの訳（headlines.yml）が 1 回終わるたびに、次の 1 回を予約する。GitHub の定期の実行は大半が飛ばされ、夜の一面が
+# 半日近く原文のままになるため。待つのは環境 "headlines-pause" の「Wait timer」（40 分）で、待つあいだ機械は使わない。
+# その設定（Settings → Environments → headlines-pause）が無いうちは、休みなく続かないように何もせずに終わる。
+name: Headlines again
+
+on:
+  workflow_run:
+    workflows: [Headlines]
+    types: [completed]
+    branches: [master]
+
+permissions:
+  actions: write # the next run
+
+jobs:
+  again:
+    name: Start the next run
+    if: github.event.workflow_run.conclusion != 'cancelled'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 5
+    environment:
+      name: headlines-pause
+      deployment: false
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ENDED: ${{ github.event.workflow_run.updated_at }}
+    steps:
+      - name: Unless nothing was waited for, or another run came in between
+        run: |
+          if [ $(($(date +%s) - $(date -d "$ENDED" +%s))) -lt 1200 ]; then
+            echo "The environment headlines-pause has no wait timer: the schedule alone starts the next run."
+          elif [[ "$(gh run list --workflow headlines.yml --branch master --limit 1 --json createdAt --jq '.[0].createdAt')" > "$ENDED" ]]; then
+            echo "Another run has started since; the next one is booked after it."
+          else
+            gh workflow run headlines.yml --ref master
+          fi

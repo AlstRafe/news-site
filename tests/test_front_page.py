@@ -10,7 +10,7 @@ from pathlib import Path
 from unittest import mock
 from urllib.parse import quote
 
-from flask import request, request_finished
+from flask import g, request, request_finished
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 
@@ -198,18 +198,78 @@ class FrontPageTests(StoryTestCase):
         self.assertEqual([t["country"] for t in tops], ["英国", "台湾"])
         self.assertNotIn(tops[0]["id"], shown)
 
-    def test_the_wire_is_not_one_outlets_alone(self):
-        rows = [
-            {"id": n, "title": f"News number {n}", "source": "Yonhap" if n < 40 else "CNA", "published": ago(n)}
-            for n in range(1, 60)
+    @staticmethod
+    def rows(count: int, outlet=lambda n: "Yonhap" if n % 2 else "CNA", ja=lambda n: "") -> list[dict]:
+        """Articles as the index lists them, a quarter of an hour apart, newest first."""
+        return [
+            {
+                "id": n,
+                "title": f"News number {n}",
+                "source": outlet(n),
+                "published": ago(n / 4),
+                "genre": "economy",
+                "thumb_src": "",
+                "lead": "",
+                "ja": ja(n),
+            }
+            for n in range(1, count + 1)
         ]
-        with (
-            self.app.test_request_context("/"),
-            mock.patch.object(front_view.index, "list_articles", return_value={"items": rows}),
-        ):
-            wire = front_view.wire(self.db)
+
+    @staticmethod
+    def translated_outside():
+        return mock.patch("newsreader.web.public.translated_outside", return_value=True)
+
+    def test_the_wire_is_not_one_outlets_alone(self):
+        with self.app.test_request_context("/"), self.translated_outside():
+            wire, waiting = front_view.wire(self.rows(60, lambda n: "Yonhap" if n < 40 else "CNA"))
         self.assertEqual([a["source"] for a in wire].count("Yonhap"), front_view.WIRE_PER_OUTLET)
         self.assertEqual(len(wire), front_view.WIRE)
+        self.assertEqual(waiting, 0)  # nothing is translated: the page shows the newest as they are
+
+    def test_the_wire_shows_what_the_reader_can_read(self):
+        """Translations come every few hours: in the evening all eight were in Korean and Chinese (2026-12-26)."""
+        rows = self.rows(40, ja=lambda n: "" if n <= 20 else f"ニュース{n}")
+        with self.app.test_request_context("/"), self.translated_outside():
+            wire, waiting = front_view.wire(rows)
+        self.assertEqual([a["id"] for a in wire], list(range(21, 29)))
+        self.assertEqual(waiting, 20)
+        # with a key the page asks for the missing ones itself: the newest are the newest
+        with self.app.test_request_context("/"), mock.patch.object(public.translation, "provider_ready", lambda: True):
+            wire, waiting = front_view.wire(rows)
+        self.assertEqual(([a["id"] for a in wire], waiting), (list(range(1, 9)), 0))
+        # a few translated ones: they stand among the newest of the others, by the clock
+        rows = self.rows(40, ja=lambda n: "ニュース" if n in (3, 30) else "")
+        with self.app.test_request_context("/"), self.translated_outside():
+            wire, _ = front_view.wire(rows)
+        self.assertEqual([a["id"] for a in wire], [1, 2, 3, 4, 5, 6, 7, 30])
+
+    def test_an_outlets_own_readers_need_no_translation(self):
+        rows = self.rows(40, lambda n: ("CNA", "Yonhap", "ZDNet Korea", "BBC")[n % 4])
+        with self.app.test_request_context("/"), self.translated_outside():
+            g.lang = "ko"
+            wire, waiting = front_view.wire(rows)
+        self.assertEqual({a["source"] for a in wire}, {"Yonhap", "ZDNet Korea"})
+        self.assertEqual(waiting, 6)  # as new as these, from the BBC and CNA
+
+    def test_the_list_says_why_its_newest_are_not_translated(self):
+        self.assertNotIn("muted-note", self.page())  # no translations at all
+        with self.translated_outside():
+            page, english = self.page(), self.client.get("/?lang=en-GB", headers=H, follow_redirects=True)
+        self.assertIn("訳がまだの新しい記事です", page.replace("<wbr>", ""))
+        self.assertNotIn("muted-note", english.get_data(as_text=True))  # most are the BBC's own words
+
+    def test_a_column_starts_with_what_the_reader_can_read(self):
+        rows = self.rows(30, ja=lambda n: f"ニュース{n}" if n > 12 else "")
+        with self.app.test_request_context("/"), self.translated_outside():
+            (column,) = front_view.sections(self.db, rows, ["economy"], {13})
+        self.assertEqual([a["id"] for a in column["articles"]], [14, 15, 16, 17])
+        with (
+            self.app.test_request_context("/"),
+            self.translated_outside(),
+            mock.patch.object(front_view.index, "list_articles", return_value={"items": self.rows(6)}),
+        ):
+            (column,) = front_view.sections(self.db, self.rows(2), ["economy"], set())
+        self.assertEqual([a["id"] for a in column["articles"]], [1, 2, 3, 4])  # looked further back
 
 
 if __name__ == "__main__":

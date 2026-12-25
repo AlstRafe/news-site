@@ -86,6 +86,17 @@ def gloss_off() -> bool:
     return translation_off() and not headlines.available()
 
 
+def translated_outside() -> bool:
+    """Whether headlines have the translations made outside this server alone, which come every few hours: with no key,
+    a page cannot ask for one that is missing."""
+    try:
+        if translation.provider_ready():
+            return False
+    except SecretStoreError:
+        pass
+    return headlines.available()
+
+
 def init_app(app) -> None:
     @app.before_request
     def _visitor_limits():

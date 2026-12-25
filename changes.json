@@ -1,6 +1,24 @@
 {
   "changes": [
     {
+      "day": "2026-12-26",
+      "kind": "better",
+      "pr": [62],
+      "ja": "一面の「速報」と「分野ごとの紙面」に、読める見出し（訳のあるものと、選んだ言語で書かれたもの）を先に出すようにしました。訳がまだの新しい記事は「新着記事」に原文で並び、その本数を書いています。",
+      "ko": "1면의 ‘속보’와 ‘분야별 지면’에 읽을 수 있는 제목(번역이 있거나 고른 언어로 쓰인 것)을 먼저 보여 드립니다. 아직 번역되지 않은 새 기사는 ‘새 기사’에 원문으로 나오고, 몇 건인지 적어 둡니다.",
+      "en-GB": "On the front page, Latest and By topic now start with headlines you can read: translated, or written in your language. Newer articles that have no translation yet are under New articles in their original language, with a note of how many.",
+      "zh-TW": "頭版的「即時新聞」與「各領域版面」會先顯示看得懂的標題（已有譯文，或以所選語言撰寫）。尚未翻譯的新文章以原文列在「新文章」，並註明篇數。"
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "fix",
+      "pr": [62],
+      "ja": "スマホで一面を下へ送ると、「新着記事」などの見出しの線だけが出て、その下が画面の半分ほど白いままになっていたのを直しました。iPhone の「フルページ」のスクリーンショットでも、下のほうの記事が抜けません。",
+      "ko": "휴대폰에서 1면을 아래로 내리면 ‘새 기사’ 같은 제목의 선만 나오고 그 아래가 화면의 절반쯤 하얗게 비어 있던 문제를 고쳤습니다. iPhone의 ‘전체 페이지’ 스크린샷에서도 아래쪽 기사가 빠지지 않습니다.",
+      "en-GB": "Scrolling down the front page on a phone no longer leaves half the screen white under the line of New articles and the other parts. An iPhone’s “Full Page” screenshot no longer misses the articles further down either.",
+      "zh-TW": "在手機上往下捲動頭版時，「新文章」等標題只出現一條線、下方約半個畫面一片空白的問題已修正。用 iPhone 的「整頁」截圖時，下方的文章也不會再缺漏。"
+    },
+    {
       "day": "2026-12-25",
       "kind": "better",
       "pr": [60],

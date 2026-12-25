@@ -1,12 +1,20 @@
 # 見出しと書き出しを 4 言語に訳す（newsreader/services/headlines.py の説明を参照）。VM は訳すには小さく、有料の
 # 翻訳キーもないので、公開モデル（Hy-MT3、Apache-2.0）をここで動かし、結果をリリース "headlines" に置く。VM が取りに来る。
-# 定期の実行は GitHub が遅らせたり飛ばしたりするので、始まった回は残りがある限り続け、時間切れなら次の回を自分で始める。
+# 定期の実行は GitHub が遅らせたり飛ばしたりするので（2026-12-25 は 1 日に 2 回だけ）、始まった回は残りがある限り続け、
+# 時間切れなら次の回を自分で始める。訳し終わった回の次は headlines-again.yml が予約し、サイトを公開したあとにも動かす。
 # ブランチの push では、試験用の見出し（tests/fixtures/headlines.json）を数分だけ訳して、何も公開しない。
 name: Headlines
 
 on:
   schedule:
-    - cron: "11,26,41,56 * * * *"
+    - cron: "11 * * * *"
+    - cron: "26 * * * *"
+    - cron: "41 * * * *"
+    - cron: "56 * * * *"
+  workflow_run:
+    workflows: [CI]
+    types: [completed]
+    branches: [master]
   workflow_dispatch:
   push:
     paths:

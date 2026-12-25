@@ -591,6 +591,10 @@
   "原文と訳を左右に並べる（広い画面のとき）": "Original and translation in two columns (on a wide screen)",
   "原文と訳を段落ごとに（キーボード: B）": "Original and translation paragraph by paragraph (keyboard: B)",
   "原文のままです。ブラウザーの翻訳機能で訳せます。": "This is the original text. Your browser can translate it.",
+  "原文のままの {count} 本は、訳がまだの新しい記事です。訳は数時間おきに入ります。": {
+   "one": "{count} headline here is still in its original language. Translations arrive every few hours.",
+   "other": "{count} headlines here are still in their original language. Translations arrive every few hours."
+  },
   "原文の見出しだけにする": "Original headlines only",
   "原文の言語": "Language of the original",
   "原文をコピー": "Copy original",
@@ -1024,6 +1028,10 @@
   "設定を見る": "See settings",
   "設定済み": "Set",
   "設定済みの場合は空欄のままで構いません": "If already set, leave this empty",
+  "訳がまだの {count} 本は出していません。": {
+   "one": "Left out here: {count} article with no translation yet.",
+   "other": "Left out here: {count} articles with no translation yet."
+  },
   "訳をコピー": "Copy translation",
   "訳文だけ": "Translation only",
   "訳文をコピー": "Copy translation",
