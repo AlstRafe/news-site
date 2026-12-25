@@ -113,10 +113,11 @@ def keep_warm(
     pages: Callable | None = None,
     later: Callable | None = None,
     made_of: Callable | None = None,
-) -> threading.Thread:
+) -> threading.Event:
     """In the web server: prepare what the pages ask for whenever the groups change (the
     collector regroups in its own process, so this looks rather than waits to be told). Each
-    round is cheap when nothing changed.
+    round is cheap when nothing changed. Returns what is set once the first round is done: a new
+    version takes over from the one that runs only then (hosting.site ``ready``).
 
     pages: opens the pages visitors come to first (web.open_pages). They come before everything else, at the start
     and after each change: the first visitor after a deploy waited 10 to 20 seconds on the VM, for these pages and
@@ -133,6 +134,8 @@ def keep_warm(
         except Exception:
             log.exception("Preparing %s failed", what)
             return False
+
+    first_round = threading.Event()
 
     def loop() -> None:
         started, warmed = True, None
@@ -159,11 +162,11 @@ def keep_warm(
                 if later is not None:
                     prepare("the other pages", later)
                 opened, of = time.monotonic(), data
+            first_round.set()
             time.sleep(interval)
 
-    thread = threading.Thread(target=loop, name="warm-pages", daemon=True)
-    thread.start()
-    return thread
+    threading.Thread(target=loop, name="warm-pages", daemon=True).start()
+    return first_round
 
 
 def _rested(work: Callable, *args):
