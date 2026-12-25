@@ -18,6 +18,7 @@ from newsreader.branding import APP_NAME, APP_TAGLINE, source_language
 from newsreader.library import index, search
 from newsreader.library.files import resolve_html_file, validate_directory
 from newsreader.services import images as image_service
+from newsreader.services import page_translation
 from newsreader.sources import IMAGE_EXTENSIONS, ReaderError, extract_article
 from newsreader.web import public
 from newsreader.web.assets import CACHE_LIST, CACHE_PAGE, YEAR
@@ -569,6 +570,9 @@ def show_article(article_id: int):
             lead_ja=said([record.get("lead")], "lead").get(record.get("lead") or "", ""),
             said=headlines,
             minutes=reading_minutes(paragraphs, language),
+            read_on=page_translation.link(
+                record.get("source") or "", article.get("url") or "", paragraphs, language, i18n.current()
+            ),
             # written in the page's language: there is nothing to translate
             own_language=bool(language) and language == READER_SOURCE_LANGUAGE.get(i18n.current()),
         )

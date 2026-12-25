@@ -1,5 +1,5 @@
-// 本文の翻訳をブラウザーの中で: the Translator API of Chrome and Edge on computers, for a visitor of a server that has
-// no translation service of its own (article.html data-off). The browser downloads a model per language once and
+// 本文の翻訳をブラウザーの中で: the Translator API of Chrome and Edge on computers, for a server that has no
+// translation service of its own (article.html data-off). The browser downloads a model per language once and
 // translates on the device; the text goes nowhere. Answers the same requests as the server's /api/translate*, so
 // article_translate.js works as it does with one (NR.local.answer). Without the API nothing changes on the page.
 (() => {

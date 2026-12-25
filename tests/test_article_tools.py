@@ -194,26 +194,35 @@ class ArticlePageTests(WebTestCase):
         self.assertIn('id="side-by-side"', page)
         self.assertIn("article_extras.js", page)
 
-    def test_without_a_translation_key_a_visitor_is_not_sent_to_the_owners_settings(self):
-        from newsreader.services import translation
+    def test_without_a_translation_key_every_reader_gets_a_way_to_read_the_text(self):
+        from newsreader.services import headlines, translation
 
         visitor = {"headers": {"Host": "sites.duckdns.org"}, "environ_overrides": {"homepage.visitor": True}}
         said = "いまは翻訳を止めているため"
-        read = lambda page: page.get_data(as_text=True).replace("<wbr>", "")  # noqa: E731
-        with mock.patch.object(translation, "cached_titles", lambda titles, *_: ["訳した見出し"] * len(titles)):
-            self.assertIn("見出しは機械翻訳、本文は原文です。", read(self.client.get(f"/a/{self.cna}", **visitor)))
-        page = read(self.client.get(f"/a/{self.cna}", **visitor))
-        self.assertIn("原文のままです。ブラウザーの翻訳機能で訳せます。", page)  # no translation of the headline yet
-        self.assertIn(' data-off data-source-tag="zh-Hant">', page)
+        read = lambda page: page.get_data(as_text=True).replace("<wbr>", "").replace("\xa0", " ")  # noqa: E731
+        translated = mock.patch.object(translation, "cached_titles", lambda titles, *_: ["訳した文"] * len(titles))
+        with translated:
+            page = read(self.client.get(f"/a/{self.cna}", **visitor))
+        # the opening in the reader's language, and one press to the rest of it
+        self.assertIn('<p class="lead-ja" lang="ja">訳した文</p>', page)
+        self.assertIn("見出しと書き出しは機械翻訳、本文は原文です。", page)
+        self.assertRegex(
+            page, r'<div class="read-on" data-without-translator><a class="open" href="https://translate\.'
+        )
+        page = read(self.client.get(f"/a/{self.cna}", **visitor))  # no translation of the headline yet
+        self.assertIn("日本語で読む（Google 翻訳）", page)
+        self.assertNotIn("機械翻訳、本文は原文です。", page)
+        self.assertNotIn('class="lead-ja"', page)
         # the controls come with the browser's own translator, where it has one (local_translate.js)
-        self.assertIn('<div class="tc-buttons" data-needs-translator hidden', page)
+        self.assertRegex(page, r'<section [^>]* data-needs-translator data-off data-source-tag="zh-Hant">')
         self.assertIn("local_translate.js", page)
         # read in the language it is written in, there is nothing to translate
         taiwan = {**visitor, "headers": {**visitor["headers"], "Accept-Language": "zh-TW"}}
         own = read(self.client.get(f"/a/{self.cna}", **taiwan))
         self.assertNotIn("data-without-translator", own)
         self.assertRegex(own, r'<section class="translation-controls"[^>]* data-needs-translator hidden')
-        self.assertIn(said, read(self.client.get("/", **visitor)))
+        with mock.patch.object(headlines, "available", return_value=False):  # whatever this computer has collected
+            self.assertIn(said, read(self.client.get("/", **visitor)))
         self.assertNotIn("翻訳キー未設定", read(self.client.get("/stories", **visitor)))
         token = translation.visitor_translations.set(True)
         try:
@@ -221,14 +230,57 @@ class ArticlePageTests(WebTestCase):
                 raise translation._no_key()
         finally:
             translation.visitor_translations.reset(token)
-        # the owner keeps the controls and the message on where to add the key
+        # the owner reads as a visitor does, with a line that says where to add the key
+        settings = "Azure の無料のキーを入れると"
+        self.assertNotIn(settings, page)
         owner = read(self.client.get(f"/a/{self.cna}", headers=H))
-        self.assertNotIn("data-off", owner)
-        self.assertNotIn("local_translate.js", owner)
-        self.assertIn('<div class="tc-buttons" role="group"', owner)
+        for part in ("data-off", "local_translate.js", 'class="read-on"', settings, 'href="/translation-settings"'):
+            self.assertIn(part, owner)
         self.assertIn("設定画面から登録", str(translation._no_key()))
         with mock.patch.object(translation, "provider_ready", return_value=True):
-            self.assertNotIn("data-off", read(self.client.get(f"/a/{self.cna}", **visitor)))
+            for reader in (visitor, {"headers": H}):
+                page = read(self.client.get(f"/a/{self.cna}", **reader))
+                self.assertIn('<div class="tc-buttons" role="group"', page)
+                for part in ("data-off", "data-needs-translator", "read-on", settings, "local_translate.js"):
+                    self.assertNotIn(part, page)
+
+
+class PageTranslationTests(unittest.TestCase):
+    def link(self, outlet="Yonhap", url="https://www.yna.co.kr/view/1", text=("본문",), language="ko", page="ja"):
+        from newsreader.services import page_translation
+
+        return page_translation.link(outlet, url, list(text), language, page)
+
+    def test_the_outlets_page_in_the_readers_language(self):
+        for page, target in (("ja", "ja"), ("en-GB", "en"), ("zh-TW", "zh-TW")):
+            self.assertEqual(
+                self.link(page=page),
+                f"https://translate.google.com/translate?sl=ko&tl={target}&hl={target}"
+                "&u=https%3A%2F%2Fwww.yna.co.kr%2Fview%2F1",
+            )
+
+    def test_nothing_to_offer(self):
+        self.assertEqual(self.link(page="ko"), "")  # written in the reader's language
+        self.assertEqual(self.link(url=""), "")
+        self.assertEqual(self.link(url="javascript:alert(1)"), "")
+
+    def test_an_outlet_that_opens_under_its_own_address_only_hands_over_its_text(self):
+        from urllib.parse import parse_qs, urlsplit
+
+        from newsreader.services import page_translation
+
+        text = ["第一段，海底電纜的容量提高一倍。", "第二段。"]
+        made = self.link("CNA", "https://www.cna.com.tw/news/1.aspx", text, "zh")
+        self.assertEqual(parse_qs(urlsplit(made).query)["text"], ["\n\n".join(text)])
+        self.assertNotIn("cna.com.tw", made)
+        # as much of a long one as an address holds, in whole paragraphs
+        long = self.link("CNA", "https://www.cna.com.tw/news/1.aspx", [str(n) + "長" * 199 for n in range(20)], "zh")
+        self.assertLessEqual(len(long), page_translation.LONGEST)
+        kept = parse_qs(urlsplit(long).query)["text"][0].split("\n\n")
+        self.assertGreater(len(kept), 4)
+        self.assertEqual({len(part) for part in kept}, {200})
+        # one paragraph that is longer than that
+        self.assertEqual(self.link("CNA", "https://www.cna.com.tw/news/1.aspx", ["長" * 5000], "zh"), "")
 
 
 if __name__ == "__main__":

@@ -239,6 +239,33 @@ async function use(browser, lang) {
     for (const line of await page.evaluate(inspect, lang)) problems.push(`${lang}, ${part}: ${line}`);
   }
 
+  step = "the order of a comparison and the length of an article's key points";
+  const story = page.url();
+  await page.click('.seg[data-view="timeline"]');
+  await open("/a/2"); // one of a group, with key points: both switches' scripts run on its page
+  const lengths = page.locator('.summary-head .seg[aria-pressed="true"]');
+  expect((await lengths.count()) === 1, `${lang}: ${await lengths.count()} lengths of the key points are marked`);
+  await page.click('.summary-head .seg[data-summary-size="s"]');
+  await page.goto(story, { waitUntil: "load" });
+  expect(
+    (await page.getAttribute('.seg[data-view="timeline"]', "aria-pressed")) === "true",
+    `${lang}: reading an article has changed the order of the comparison`,
+  );
+
+  step = "an article where the browser cannot translate";
+  const plain = await reader(browser, lang, SCREENS[1]);
+  await plain.addInitScript(() => delete window.Translator);
+  const phone = await watched(plain, () => `${lang}, ${step}`);
+  for (const id of [1, 25, 35]) {
+    await phone.goto(`${base}/a/${id}`, { waitUntil: "load" });
+    const own = (await phone.getAttribute("h1", "lang")).slice(0, 2) === lang.slice(0, 2);
+    const ways = await phone.locator('.read-on a[href^="https://translate.google.com/"]:visible').count();
+    expect(ways === (own ? 0 : 1), `${lang}, article ${id}: ${ways} ways to read it in the reader's language`);
+    expect(!(await phone.isVisible("#translation-controls")), `${lang}, article ${id}: controls that do nothing`);
+    for (const line of await phone.evaluate(inspect, lang)) problems.push(`${lang}, ${step}, ${id}: ${line}`);
+  }
+  await plain.close();
+
   step = "keys";
   await open("/");
   await page.keyboard.press("?");

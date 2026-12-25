@@ -2426,6 +2426,14 @@ main.article > .back {
   letter-spacing: 0;
   color: var(--soft);
 }
+/* the opening in the reader's language: what the article says, before a line of the original */
+.lead-ja {
+  margin-block: 0 1.25rem;
+  font-size: 1.1rem;
+  line-height: 1.8;
+  color: var(--ink);
+}
+.gloss-off .lead-ja,
 .gloss-off .article .title-tr.kept {
   display: none;
 }
@@ -2474,6 +2482,30 @@ main.article > .back {
   text-decoration: underline;
   text-decoration-color: transparent;
   text-underline-offset: 0.22em;
+}
+/* No translation service on the server. A browser that translates by itself (html.translator, set in the page's head and
+   checked by article_translate.js) shows its controls, any other the way to the outlet's page in the reader's language. */
+html.translator [data-without-translator],
+html:not(.translator) [data-needs-translator] {
+  display: none !important;
+}
+.read-on {
+  margin-top: 1rem;
+}
+.article .read-on .open {
+  padding-block: 0.4rem;
+  line-height: 1.4;
+  color: var(--on-fill);
+}
+.article .read-on .open:hover {
+  color: var(--on-link);
+}
+.read-on .open::after {
+  content: "↗";
+  margin-left: 0.4em;
+}
+.read-on .hint {
+  margin: 0.5rem 0 0;
 }
 /* they stand in the page from the start (added by the scripts they pushed the article down); each needs one */
 @media (scripting: none) {

@@ -2,6 +2,24 @@
   "changes": [
     {
       "day": "2026-12-26",
+      "kind": "new",
+      "pr": [63],
+      "ja": "記事のページで、見出しの下に書き出しの訳を出すようにしました。iPhone のように、ページの中で訳せないブラウザーには「日本語で読む（Google 翻訳）」のボタンが出て、元の記事を日本語で開けます。",
+      "ko": "기사 페이지에서 제목 아래에 첫머리 번역이 나옵니다. iPhone처럼 페이지 안에서 번역할 수 없는 브라우저에는 ‘한국어로 읽기(Google 번역)’ 버튼이 나와, 원래 기사를 한국어로 열 수 있습니다.",
+      "en-GB": "Article pages now show the opening in your language under the headline. A browser that cannot translate inside the page, such as the iPhone’s, gets a “Read in English (Google Translate)” button that opens the original article in English.",
+      "zh-TW": "文章頁會在標題下方顯示開頭的譯文。像 iPhone 這樣無法在頁面內翻譯的瀏覽器，會出現「用中文閱讀（Google 翻譯）」按鈕，可用中文開啟原始文章。"
+    },
+    {
+      "day": "2026-12-26",
+      "kind": "fix",
+      "pr": [63],
+      "ja": "読み比べの並べ方で「時系列」や「国・地域ごと」を選んでも、記事を開くと「媒体ごと」に戻っていたのを直しました。同じ記事の「要点」で、選んだ文の数に印が付かなかったのも直りました。",
+      "ko": "비교 읽기의 정렬에서 ‘시간순’이나 ‘국가·지역별’을 골라도 기사를 열면 ‘매체별’로 돌아가던 문제를 고쳤습니다. 같은 기사의 ‘요점’에서 고른 문장 수에 표시가 없던 문제도 고쳤습니다.",
+      "en-GB": "The Timeline or By country layout of a comparison is now kept; opening an article used to set it back to By outlet. The chosen length of the Key points in those articles is marked again too.",
+      "zh-TW": "在比較閱讀選擇「時間順序」或「依國家與地區」的排列方式後，開啟文章就會變回「依媒體」的問題已修正。同一篇文章的「重點」未標示所選句數的問題也已修正。"
+    },
+    {
+      "day": "2026-12-26",
       "kind": "better",
       "pr": [62],
       "ja": "一面の「速報」と「分野ごとの紙面」に、読める見出し（訳のあるものと、選んだ言語で書かれたもの）を先に出すようにしました。訳がまだの新しい記事は「新着記事」に原文で並び、その本数を書いています。",
