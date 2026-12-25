@@ -49,7 +49,8 @@ def site(mount: str = "/news", host: dict | None = None) -> dict:
     ``preview(lang)`` (the stories several outlets carried, and how fresh the collection is, in the
     visitor's language: newsreader/i18n.py), ``find(words, lang)`` (for the host's search over all its sites),
     ``disallow`` (for robots.txt), ``legacy`` (old addresses: the host redirects unknown ones under the
-    mount and passes these prefixes as they are) and ``version()`` (the deployed version)."""
+    mount and passes these prefixes as they are), ``version()`` (the deployed version) and ``ready(seconds)``
+    (waits at most that long until the pages people come to are made)."""
     from newsreader.services.preset import import_relay_token
     from newsreader.web import create_app
     from newsreader.web.run import _record_web_status
@@ -63,6 +64,7 @@ def site(mount: str = "/news", host: dict | None = None) -> dict:
     addresses = [str(item) for item in host.get("addresses", [])] or ["127.0.0.1"]
     _record_web_status(app, addresses[0], int(host.get("port", 5000)), tuple(addresses[1:]))
     _hand_over_the_start(host, mount)
+    first_round = app.extensions.get("first_round")  # none without the server's background work (a test)
     return {
         "app": app,
         "name": branding.APP_NAME,
@@ -72,6 +74,7 @@ def site(mount: str = "/news", host: dict | None = None) -> dict:
         "disallow": DISALLOW,
         "legacy": LEGACY_DIRECT,
         "version": paths.deployed_version,
+        "ready": first_round.wait if first_round else None,
     }
 
 
