@@ -1,10 +1,11 @@
 {% extends "base.html" %}
 {% from '_headline.html' import gloss, gloss_toggle with context %}
+{% from '_figures.html' import figures_word %}
 {% block title %}{% if result.query %}{{ _('「{q}」の検索結果', q=result.query) }} · {% endif %}{% if result.scope == 'all' %}{{ _('すべてのグループ') }} · {% elif result.scope == 'disputes' %}{{ _('数字が違う') }} · {% endif %}{{ _('読み比べ') }}{% if result.page > 1 %} ({{ result.page }}){% endif %} | {{ app_name }}{% endblock %}
 {% block description %}{{ _('同じ出来事を伝えた記事を集めて、どの媒体がいつ、どう書いたかを並べています。') }}{% endblock %}
 {% block main_class %} stories-page{% endblock %}
 {% block content %}
-<div class="list-head"><h1>{{ _('同じニュースの読み比べ')|wbr }}</h1><span class="count">{{ _('{count} 件', count=result.total) }}</span><a class="list-head-link" href="{{ url_for('digest_page') }}">{{ _('今日のまとめ') }}</a><a class="list-head-link" href="{{ url_for('outlets_page') }}">{{ _('媒体くらべ') }}</a></div>
+<div class="list-head"><h1>{{ _('同じニュースの読み比べ')|wbr }}</h1><span class="count">{{ _('{count} 件', count=result.total) }}</span><span class="list-head-links"><a class="list-head-link" href="{{ url_for('digest_page') }}">{{ _('今日のまとめ') }}</a><a class="list-head-link" href="{{ url_for('outlets_page') }}">{{ _('媒体くらべ') }}</a></span></div>
 <form class="searchbar" method="get" action="{{ url_for('stories_page') }}" role="search">
 {% if result.scope in ('all', 'disputes') %}<input type="hidden" name="scope" value="{{ result.scope }}">{% endif %}
 <input type="search" name="q" value="{{ result.query }}" placeholder="{{ _('グループを検索（日本語も可）') }}" aria-label="{{ _('読み比べを検索') }}" maxlength="100">
@@ -18,12 +19,12 @@
 {% set keep_scope = result.scope if result.scope in ('all', 'disputes') else None %}
 {% if result.query and result.stories %}{% from '_search_note.html' import search_note with context %}{{ search_note(result.query, result.english_query, result.loose, result.hits) }}{% endif %}
 {% if result.query %}<p class="hint link-line"><a href="{{ url_for('stories_page', scope=keep_scope) }}">{{ _('検索をやめる') }}</a></p>{% endif %}
-<p class="hint stories-note">{% if info.refreshed %}{{ _m('{when}に集計', when=refreshed_ago) }}{% else %}{{ _('まだ集計していません') }}{% endif %}{% if info.pending and not visitor() %} · {{ _('英訳待ちの見出し {count} 件', count=info.pending) }}{% endif %}{% if info.key_configured is defined and not info.key_configured and not visitor() %} · {{ _('翻訳キー未設定（英語の見出しのみで照合）') }}{% endif %}
+<p class="hint stories-note"><span>{% if info.refreshed %}{{ _m('{when}に集計', when=refreshed_ago) }}{% else %}{{ _('まだ集計していません') }}{% endif %}{% if info.pending and not visitor() %} · {{ _('英訳待ちの見出し {count} 件', count=info.pending) }}{% endif %}{% if info.key_configured is defined and not info.key_configured and not visitor() %} · {{ _('翻訳キー未設定（英語の見出しのみで照合）') }}{% endif %}</span>
 {% if not visitor() %}<button type="button" class="link-button" data-action="stories-refresh">{{ _('今すぐ更新') }}</button>{% endif %}<span class="refresh-state" role="status" aria-live="polite"></span>{% if result.stories %}{{ gloss_toggle() }}{% endif %}</p>
 {% for story in result.stories %}
 <section class="story-card">
 <div class="story-meta"><span class="story-outlets">{% for name, n in story.outlet_counts %}<span class="badge" data-lang="{{ name|src_lang }}">{{ name|outlet }}{% if n > 1 %} ×{{ n }}{% endif %}</span>{% endfor %}</span>
-<span class="story-time">{{ story.oldest|localtime_short }}{% if story.newest_time and story.newest_time != story.oldest %} 〜 {{ story.newest_time|localtime_short }}{% endif %}</span>{% if story.disputes %}<a class="diff-flag" href="{{ url_for('story_page', key=story.key) }}#facts" title="{{ _('媒体によって数字が違います') }}">{{ _('{kinds}の数字が違う', kinds=story.disputes|map(attribute='label')|map('tr')|join(_('・'))) }}</a>{% endif %}</div>
+<span class="story-time">{% if story.newest_time and story.newest_time != story.oldest %}{{ _('{start} 〜 {end}', start=story.oldest|localtime_short, end=story.newest_time|localtime_short) }}{% else %}{{ story.oldest|localtime_short }}{% endif %}</span>{% if story.disputes %}<a class="diff-flag" href="{{ url_for('story_page', key=story.key) }}#facts" title="{{ _('各社の数字を比べる') }}">{{ figures_word(story.disputes) }}</a>{% endif %}</div>
 <div class="story-top"><h2 class="story-headline"><a href="{{ url_for('story_page', key=story.key) }}">{{ gloss(story.lead_title) }}<span data-gloss-id="{{ story.lead_id }}"{{ story.lead_source|lang_attr }}>{{ story.lead_title|wbr }}</span></a></h2>
 {% if story.picture %}<a class="story-thumb" href="{{ url_for('story_page', key=story.key) }}" tabindex="-1" aria-hidden="true"><img src="{{ story.picture }}" alt="" loading="lazy" decoding="async"></a>{% endif %}</div>
 <ul class="story-members">{% for m in story.preview %}

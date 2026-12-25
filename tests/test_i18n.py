@@ -483,7 +483,7 @@ class PageTests(StoryTestCase):
     def test_dates_and_figures_in_each_language(self):
         from datetime import datetime
 
-        from newsreader.library.compare import say_fact
+        from newsreader.library.figures import say_fact
 
         moment = datetime(2026, 10, 23, 16, 20)
         self.assertEqual(i18n.date_time(moment, "ja"), "2026年10月23日（金）16:20")
@@ -496,6 +496,8 @@ class PageTests(StoryTestCase):
         )
         self.assertEqual([say_fact("1.9兆ドル", lang) for lang in OTHERS], ["1.9조 달러", "$1.9 trillion", "1.9兆美元"])
         self.assertEqual([say_fact("50人超", lang) for lang in OTHERS], ["50명 이상", "more than 50", "超過50人"])
+        self.assertEqual([say_fact("20人余り", lang) for lang in OTHERS], ["20여 명", "just over 20", "20多人"])
+        self.assertEqual([say_fact("数万人", lang) for lang in OTHERS], ["수만 명", "tens of thousands", "數萬人"])
         self.assertEqual(say_fact("ほかの形", "ko"), "ほかの形")
 
     def test_the_front_pages_preview_in_the_language(self):

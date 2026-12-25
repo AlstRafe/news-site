@@ -262,6 +262,54 @@ STORIES: list[dict] = [
             ],
         },
     },
+    {  # the count goes up from report to report (数字が増えている)
+        "by": [("BBC", 23.0), ("CNA", 19.5), ("Yonhap", 14.2)],
+        "section": "weather",
+        "title": {
+            "en": "Hundreds of people evacuated as rain fills the Arven valley",
+            "ja": "アルベン谷で大雨、住民が避難",
+            "ko": "아르벤 계곡 폭우…주민 3천400명 대피",
+            "zh": "亞爾文谷豪雨　2500人撤離",
+        },
+        "lead": {
+            "en": "About 1,200 people were evacuated overnight after two days of rain filled the Arven valley.",
+            "ja": "2日続いた雨でアルベン谷に水があふれ、住民が夜のうちに避難した。",
+            "ko": "이틀째 이어진 비로 아르벤 계곡에 물이 차오르면서 주민 3천400명이 대피했다.",
+            "zh": "連下兩天的雨使亞爾文谷積水，已有2500人撤離。",
+        },
+        "more": {
+            "en": [
+                "School gyms in 9 villages were opened for the night. No one was injured.",
+                "The river is expected to fall by the weekend.",
+            ],
+            "zh": ["9個村莊的學校體育館整夜開放，沒有人受傷。", "河水預計週末前消退。"],
+            "ko": ["마을 9곳의 학교 체육관이 밤새 문을 열었다. 다친 사람은 없다.", "강물은 주말까지 줄어들 전망이다."],
+        },
+    },
+    {  # two outlets do not agree at about the same time (数字が違う)
+        "by": [("BBC", 21.0), ("Yonhap", 20.6), ("CNA", 20.1)],
+        "section": "society",
+        "title": {
+            "en": "Two trams touch at a crossing in Eastmere, 17 people injured",
+            "ja": "イーストミアの交差点で路面電車どうしが接触、けが人",
+            "ko": "이스트미어 교차로서 노면전차 접촉…21명 다쳐",
+            "zh": "伊斯特米爾路口兩電車擦撞　21人輕傷",
+        },
+        "lead": {
+            "en": "Seventeen people were injured, none of them badly, when two trams touched at a crossing in Eastmere.",
+            "ja": "イーストミアの交差点で路面電車2両が接触し、乗客が軽いけがをした。",
+            "ko": "이스트미어의 한 교차로에서 노면전차 두 대가 접촉해 승객 21명이 가벼운 상처를 입고 다쳤다.",
+            "zh": "伊斯特米爾一處路口有兩輛電車擦撞，21人受傷，傷勢都不重。",
+        },
+        "more": {
+            "en": [
+                "The line was running again after 3 hours.",
+                "Both drivers had seen a green light, the operator said.",
+            ],
+            "zh": ["路線3小時後恢復行駛。", "營運公司表示，兩名司機看到的都是綠燈。"],
+            "ko": ["노선은 3시간 만에 운행을 재개했다.", "운영사는 두 기관사 모두 초록 신호를 봤다고 밝혔다."],
+        },
+    },
 ]
 
 #: (outlet, hours ago, section, photo, its headline and opening, the same in ja, ko, zh, en: the outlet's own left out)

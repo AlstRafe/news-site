@@ -2,6 +2,15 @@
   "changes": [
     {
       "day": "2026-12-26",
+      "kind": "fix",
+      "pr": [65],
+      "ja": "一面の「媒体で数字が違うニュース」に、実際には違わないニュースが出ていたのを直しました（壊れた車の台数をけが人の数と読む、など）。死者の数などが後の記事で増えただけのときは「時間とともに増加」と示し、食い違いと分けました。",
+      "ko": "1면의 ‘매체마다 숫자가 다른 뉴스’에 실제로는 다르지 않은 뉴스가 나오던 문제를 고쳤습니다(파손된 차량 수를 부상자 수로 읽는 등). 사망자 수 등이 나중 기사에서 늘기만 한 경우에는 ‘시간이 지나며 증가’로 표시해, 서로 엇갈리는 경우와 구분합니다.",
+      "en-GB": "“Stories where outlets give different figures” on the front page no longer lists stories where the outlets agree; it had, for example, taken damaged cars for injured people. A death toll that only went up in later reports is now marked “rising over time”, apart from real differences.",
+      "zh-TW": "修正頭版「各媒體數字不同的新聞」列出實際上並無不同的新聞的問題（例如把受損車輛數當成受傷人數）。死者人數等只是在後來的文章中增加時，會標示「隨時間增加」，與真正的不一致分開。"
+    },
+    {
+      "day": "2026-12-26",
       "kind": "new",
       "pr": [64],
       "ja": "ニュース地図で数える国と地域を 75 から 163 に増やしました。セルビア、クウェート、グリーンランドなどの記事も地図に出て、国名の検索ではどの言語の記事も見つかります。色も、記事が 5 本の国と 50 本の国を見分けられるようにしました。",

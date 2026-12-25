@@ -1,0 +1,4 @@
+{#- What the outlets' counts of people do (library/compare.py): they differ, or they only went up while the news went on. -#}
+{% macro figures_word(kinds, whole=False) %}{% set apart = kinds|rejectattr('rises')|list %}{% set names = (apart or kinds)|map(attribute='label')|map('tr')|join(_('・')) %}{% if not apart %}{{ _('{kinds}の数字が増えている', kinds=names) }}{% elif whole %}{{ _('{kinds}の数字が媒体で違います', kinds=names) }}{% else %}{{ _('{kinds}の数字が違う', kinds=names) }}{% endif %}{% endmacro %}
+{#- the kind above its figures: 死者 · 時間とともに増加 -#}
+{% macro figures_kind(kind) %}<span class="dispute-label">{{ _(kind.label) }}{% if kind.rises %} · {{ _('時間とともに増加') }}{% endif %}</span>{% endmacro %}

@@ -14,6 +14,7 @@ from itertools import combinations
 from pathlib import Path
 
 from newsreader.library import index
+from newsreader.library.facts_watch import FACTS_VERSION
 from newsreader.library.stories_core import parse_utc
 
 _FORMAT = "%Y-%m-%dT%H:%M:%SZ"
@@ -38,7 +39,8 @@ def stats(db_path: Path, *, days: int = 7, now: datetime | None = None) -> dict:
             (since,),
         ).fetchall()
         facts = db.execute(
-            "SELECT summary FROM story_facts WHERE differs = 1 AND cohesive = 1 AND newest >= ?", (since,)
+            "SELECT summary FROM story_facts WHERE differs = 1 AND cohesive = 1 AND newest >= ? AND members LIKE ?",
+            (since, f"v{FACTS_VERSION}:%"),
         ).fetchall()
     outlets: dict[str, dict] = {}
     groups: dict[str, list[tuple[str, datetime | None]]] = {}
@@ -80,7 +82,9 @@ def stats(db_path: Path, *, days: int = 7, now: datetime | None = None) -> dict:
             kinds = json.loads(raw)
         except ValueError:
             continue
-        for source in {step["source"] for kind in kinds if kind.get("differs") for step in kind.get("trail", [])}:
+        # A count that went up while the news went on is no disagreement
+        apart = [kind for kind in kinds if kind.get("differs") and not kind.get("rises")]
+        for source in {step["source"] for kind in apart for step in kind.get("trail", [])}:
             if source in outlets:
                 outlets[source]["disputes"] += 1
     rows = []

@@ -271,12 +271,6 @@
     b.dataset.lang = lang || "";
     return b;
   };
-  const when = (iso) => {
-    const date = new Date(iso);
-    return Number.isNaN(date.getTime())
-      ? ""
-      : date.toLocaleString(NR.lang, { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" });
-  };
   const escape = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   // The sentence with the figure marked: the English digits ("1,200"), without commas, or the
   // digits of the figure as shown ("少なくとも 53" -> 53).
@@ -361,17 +355,13 @@
           (c) =>
             T("【{kind}】", { kind: c.label }) +
             c.rows
-              .map((row) => {
-                const top = row.facts.reduce(
-                  (best, f) => ((f.value ?? -1) > (best?.value ?? -1) ? f : best),
-                  row.facts[0],
-                );
-                return T("{outlet} {figure}（{when}）", {
+              .map((row) =>
+                T("{outlet} {figure}（{when}）", {
                   outlet: row.source,
-                  figure: top?.text || "",
-                  when: when(row.published),
-                });
-              })
+                  figure: row.facts[0]?.text || "",
+                  when: NR.when(row.published),
+                }),
+              )
               .join(" → "),
         );
         try {
@@ -386,31 +376,33 @@
     for (const category of payload.categories) {
       const box = el("section", "fact-kind" + (category.differs ? " differs" : ""));
       const head = el("h3", "", category.label);
-      if (category.differs) head.append(el("span", "diff-flag", T("媒体で数字が違います")));
+      if (category.differs)
+        head.append(
+          el("span", "diff-flag", category.rises ? T("後の記事ほど数字が増えています") : T("媒体で数字が違います")),
+        );
       box.append(head);
       if (category.compared) {
         // At a glance: each report's figure in the order they were published.
         const trail = el("ol", "fact-trail");
         trail.setAttribute("aria-label", T("{kind}の数字（報じた順）", { kind: category.label }));
         for (const row of category.rows) {
-          const top = row.facts.reduce((best, f) => ((f.value ?? -1) > (best?.value ?? -1) ? f : best), row.facts[0]);
           const step = el("li");
           step.append(
             badge(row.source, row.lang),
-            el("strong", "", top?.text || ""),
-            el("time", "", when(row.published)),
+            el("strong", "", row.facts[0]?.text || ""), // its own answer comes first (library/compare.py)
+            el("time", "", NR.when(row.published)),
           );
           trail.append(step);
         }
         box.append(trail);
       }
-      if (category.differs)
+      if (category.differs && !category.rises)
         box.append(el("p", "hint", T("報じた時刻の違い（その後の更新）による場合もあります。古い順に並べています。")));
       const list = el("ul", "fact-rows");
       for (const row of category.rows) {
         const item = el("li", "fact-row");
         const meta = el("div", "fact-meta");
-        meta.append(badge(row.source, row.lang), el("time", "", when(row.published)));
+        meta.append(badge(row.source, row.lang), el("time", "", NR.when(row.published)));
         const values = el("strong", "fact-values", row.facts.map((f) => f.text).join(" / "));
         meta.append(values);
         const link = el("a", "fact-link", T("記事"));
@@ -494,7 +486,7 @@
       for (const quote of group.quotes) {
         const item = el("div", "quote-item");
         const meta = el("div", "fact-meta");
-        meta.append(badge(quote.source, quote.lang), el("time", "", when(quote.published)));
+        meta.append(badge(quote.source, quote.lang), el("time", "", NR.when(quote.published)));
         const link = el("a", "fact-link", T("記事"));
         link.href = `${base}/a/${quote.id}`;
         meta.append(link);

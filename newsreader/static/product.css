@@ -2082,6 +2082,18 @@ mark {
 .list-head .count {
   font-size: 1rem;
 }
+/* Side by side at the end of the row; on a phone they follow the count, and go below it together */
+.list-head-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1.5rem;
+  margin-left: auto;
+}
+@media (max-width: 40rem) {
+  .list-head-links {
+    margin-left: 0;
+  }
+}
 .list-head-link,
 .feed-here {
   display: inline-flex;

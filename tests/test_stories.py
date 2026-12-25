@@ -270,6 +270,11 @@ class RefreshTests(StoryTestCase):
             status.update("stories", {"code": "older code"}, path=self.status)  # a deploy changed it
             pipeline.after_sync(nothing, self.db, self.status)
             self.assertEqual(regroup.call_count, 3)
+            status.update("facts", {"code": "older code"}, path=self.status)  # only the comparison of figures changed
+            with mock.patch.object(pipeline.facts_watch, "refresh", wraps=pipeline.facts_watch.refresh) as figures:
+                pipeline.after_sync(nothing, self.db, self.status)
+                pipeline.after_sync(nothing, self.db, self.status)
+            self.assertEqual((regroup.call_count, figures.call_count), (3, 1))
             status.update("stories", {"code": "older code"}, path=self.status)
             with mock.patch.object(pipeline, "SAME_GROUPS", {pipeline.GROUPING_CODE: ("older code",)}):
                 pipeline.after_sync(nothing, self.db, self.status)  # it made the same groups
