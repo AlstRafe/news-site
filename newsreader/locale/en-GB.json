@@ -236,7 +236,7 @@
   "この期間の記事はまだありません。": "No articles from this period yet.",
   "この条件に合う記事はありません。": "No articles match these filters.",
   "この段落の訳を本文の段落の下に表示します": "Shows this paragraph's translation beneath it",
-  "この端末で開いた記事から数えています。開いていた時間はページを見ていた間だけ数えます。記録はこのブラウザーの中にあり、サーバーには送りません（同期コードを使うときを除く）。": "Counted from the articles opened on this device; time counts only while the page was on screen. The record stays in this browser and is not sent to the server (unless you use a sync code).",
+  "この端末で開いた記事から数えています。開いていた時間はページを見ていた間だけ数えます。記録はこのブラウザーの中にあります。サーバーに預けるのは、アカウントか同期コードを使うときだけです。": "Counted from the articles opened on this device; time counts only while the page was on screen. The record stays in this browser. It is stored on the server only if you use an account or a sync code.",
   "この端末に残してある記事は、つながっていなくても読めます。「後で読む」で保存した記事と、最近開いた記事です。": "Articles kept on this device can be read without a connection: the ones saved with Read later and the ones opened recently.",
   "この端末に残してある記事はありません。": "No articles are kept on this device.",
   "この端末のブラウザーに残ります。ほかの端末と同じにするには「保存」ページの同期を使います。": "Kept in this device's browser. To have the same on other devices, use sync on the Saved page.",
