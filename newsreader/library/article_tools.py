@@ -8,6 +8,7 @@ Kept in memory per (article, file time): an article's text changes only when its
 from __future__ import annotations
 
 import difflib
+import functools
 import math
 import re
 import threading
@@ -215,19 +216,56 @@ def _sentences(paragraphs: list[str]) -> list[str]:
     return [s for p in paragraphs for s in (_norm(x) for x in sentences.split(p)) if len(s) > 8]
 
 
+def _pairs(text: str) -> set[tuple[str, int]]:
+    """Every two letters that follow each other, the second time the same two come as another pair."""
+    seen: Counter[str] = Counter()
+    out = set()
+    for pair in map("".join, zip(text, text[1:])):
+        seen[pair] += 1
+        out.add((pair, seen[pair]))
+    return out
+
+
+def _in_order(places: dict[str, int], size: int, other: str) -> int:
+    """How many letters of ``other`` are in a sentence of ``size`` letters in the same order (the longest common
+    subsequence, a bit per letter). ``places``: letter -> the bits where the sentence has it."""
+    every = left = (1 << size) - 1
+    for letter in other:
+        if at := places.get(letter):
+            at &= left
+            left = ((left + at) | (left - at)) & every
+    return size - left.bit_count()
+
+
 def _known_in(pool: list[str]):
-    """A test: is a sentence in ``pool``, word for word or reworded a little."""
+    """A test: is a sentence in ``pool``, word for word or reworded a little.
+
+    difflib says how alike two sentences are, and takes long for it. So first what it cannot exceed: of L letters in
+    both together it must find 0.4 L in each alike (M), in stretches in the same order. There is a letter outside
+    them between any two, so there are at most 1 + L - 2 M, and both sentences have M - (1 + L - 2 M) pairs of
+    neighbours in common."""
     exact = set(pool)
+    pairs_of = functools.cache(_pairs)
 
     def known(sentence: str) -> bool:
         if sentence in exact:
             return True
-        matcher = difflib.SequenceMatcher(None, sentence, autojunk=False)
+        size, places, matcher = len(sentence), {}, None
+        for at, letter in enumerate(sentence):
+            places[letter] = places.get(letter, 0) | 1 << at
         for other in pool:
-            if abs(len(other) - len(sentence)) > 0.4 * len(sentence):
+            letters = size + len(other)
+            alike = SAME_SENTENCE / 2 * letters - 1e-6
+            if (
+                abs(len(other) - size) > 0.4 * size
+                or min(size, len(other)) < alike
+                or len(pairs_of(sentence) & pairs_of(other)) < 3 * alike - letters - 1
+                or _in_order(places, size, other) < alike
+            ):
                 continue
+            matcher = matcher or difflib.SequenceMatcher(None, sentence, autojunk=False)
             matcher.set_seq2(other)
-            if matcher.real_quick_ratio() >= SAME_SENTENCE and matcher.ratio() >= SAME_SENTENCE:
+            if matcher.ratio() >= SAME_SENTENCE:
                 return True
         return False
 
@@ -250,38 +288,50 @@ def difference(current: list[str], earlier: list[str]) -> dict:
     return {"new": new_paragraphs, "added": added, "dropped": dropped}
 
 
-def earlier_report(db_path: Path, record: dict, related: dict | None) -> dict | None:
+def earlier_report(db_path: Path, record: dict, related: dict | None, arc: list[dict]) -> dict | None:
     """The same outlet's latest article of the same news published before this one (the group, then the
-    groups of the same matter), or None."""
+    groups of the same matter: its ``arc``), or None."""
     from newsreader.library import stories
 
-    published = record.get("published") or ""
+    published, source = record.get("published") or "", record.get("source")
     if not related or not published:
         return None
-    candidates = [m for m in related["members"] if m.get("source") == record.get("source")]
+    candidates = [m for m in related["members"] if m.get("source") == source]
     if not candidates:
-        for group in stories.arc(db_path, related["key"])[:6]:
-            if group.get("current"):
+        for group in arc[:6]:
+            if group.get("current") or (source or "未分類") not in dict(group["outlet_counts"]):
                 continue
             story = stories.get_story(db_path, group["key"])
-            candidates += [m for m in (story or {}).get("members", []) if m.get("source") == record.get("source")]
+            candidates += [m for m in (story or {}).get("members", []) if m.get("source") == source]
     earlier = [m for m in candidates if m["id"] != record["id"] and (m.get("published") or "") < published]
     return max(earlier, key=lambda m: m.get("published") or "", default=None)
 
 
 _CACHE: OrderedDict[tuple, object] = OrderedDict()
+_DOING: dict[tuple, threading.Event] = {}
 _LOCK = threading.Lock()
 
 
 def kept(key: tuple, work):
-    """``work()`` once per key (an article's id and file time): the article page asks again on every visit."""
-    with _LOCK:
-        if key in _CACHE:
-            _CACHE.move_to_end(key)
-            return _CACHE[key]
-    value = work()
-    with _LOCK:
-        _CACHE[key] = value
-        while len(_CACHE) > 500:
-            _CACHE.popitem(last=False)
-    return value
+    """``work()`` once per key (an article's id and file time): the article page asks again on every visit. Of several
+    requests at once one does the work, the others wait for it."""
+    while True:
+        with _LOCK:
+            if key in _CACHE:
+                _CACHE.move_to_end(key)
+                return _CACHE[key]
+            if (doing := _DOING.get(key)) is None:
+                mine = _DOING[key] = threading.Event()
+                break
+        doing.wait()
+    try:
+        value = work()
+        with _LOCK:
+            _CACHE[key] = value
+            while len(_CACHE) > 500:
+                _CACHE.popitem(last=False)
+        return value
+    finally:  # when it failed, one of those that waited tries again
+        with _LOCK:
+            del _DOING[key]
+        mine.set()

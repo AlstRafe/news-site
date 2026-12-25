@@ -68,9 +68,12 @@ def city() -> str:
     return f" {said} " if i18n.current() in ("ja", "zh-TW") else said
 
 
+def clock(name: str) -> str:
+    """The time now in a zone ("21:05")."""
+    return datetime.now(zone).strftime("%H:%M") if (zone := named(name)) else "--:--"
+
+
 def clocks() -> list[tuple[str, str, str]]:
     """(city, zone, time now) for the masthead; app.js keeps them going, and fills in the time itself where Python
     knows no zones."""
-    return [
-        (name, key, datetime.now(zone).strftime("%H:%M") if (zone := named(key)) else "--:--") for name, key in CITIES
-    ]
+    return [(name, key, clock(key)) for name, key in CITIES]

@@ -9,6 +9,7 @@ quality claims.
 import itertools
 import json
 import os
+import random
 import shutil
 import sys
 import tempfile
@@ -19,9 +20,10 @@ from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 sys.path.insert(0, str(Path(__file__).resolve().parent / "fixtures"))
-from datetime import UTC
+from datetime import UTC, datetime, timedelta
 
-from newsreader.library import index, pipeline, status, stories
+from newsreader.library import alike, arcs, index, pipeline, status, stories
+from newsreader.library import stories_core as core
 from newsreader.services import settings
 from newsreader.services.translation import TranslationError
 from newsreader.web import create_app
@@ -268,6 +270,10 @@ class RefreshTests(StoryTestCase):
             status.update("stories", {"code": "older code"}, path=self.status)  # a deploy changed it
             pipeline.after_sync(nothing, self.db, self.status)
             self.assertEqual(regroup.call_count, 3)
+            status.update("stories", {"code": "older code"}, path=self.status)
+            with mock.patch.object(pipeline, "SAME_GROUPS", {pipeline.GROUPING_CODE: ("older code",)}):
+                pipeline.after_sync(nothing, self.db, self.status)  # it made the same groups
+            self.assertEqual(regroup.call_count, 3)
             later = "9999-01-01T00:00:00Z"  # indexed after the last grouping (a failed regroup)
             status.update("library", {"synced": later}, path=self.status)
             pipeline.after_sync(nothing, self.db, self.status)
@@ -404,7 +410,7 @@ class WebTests(StoryTestCase):
     def test_similar_articles_offer_the_join_button(self):
         o, z = self.id_of("BBC", "o.html"), self.id_of("CNA", "z.html")
         fake = [{"id": z, "source": "CNA", "title": NOBEL_ZH, "published": "2026-10-13T13:00:00Z", "score": 0.3}]
-        with mock.patch.object(stories, "similar", lambda db, article_id, limit=5: fake):
+        with mock.patch.object(alike, "similar", lambda db, article_id, limit=5: fake):
             page = self.client.get(f"/a/{o}", headers=H).get_data(as_text=True)
         self.assertIn(f'class="text-button join-button" data-join-id="{o}" data-join-other="{z}"', page)
 
@@ -831,17 +837,58 @@ class SimilarTests(unittest.TestCase):
                 if key:
                     c.execute("INSERT INTO story_members(article_id, story_key, score) VALUES(?,?,0.5)", (aid, key))
         try:
-            found = [item["id"] for item in stories.similar(db, 1)]
+            found = [item["id"] for item in alike.similar(db, 1)]
             self.assertIn(2, found)  # another outlet, France and Paris
             self.assertNotIn(3, found)  # already in the same group
             self.assertNotIn(4, found)  # common words only, no shared name
             self.assertNotIn(5, found)  # the same outlet
-            self.assertEqual(stories.similar(db, 999), [])
+            self.assertEqual(alike.similar(db, 999), [])
             with closing(index.connect(db)) as c:
                 c.execute("INSERT INTO story_exclusions(a, b, created) VALUES(1, 2, '')")
-            self.assertNotIn(2, [item["id"] for item in stories.similar(db, 1)])  # the reader said: different news
+            self.assertNotIn(2, [item["id"] for item in alike.similar(db, 1)])  # the reader said: different news
         finally:
             shutil.rmtree(tmp, ignore_errors=True)
+
+    def test_the_same_as_comparing_with_every_headline_of_three_days(self):
+        tmp = Path(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        db, dice = tmp / "lib.sqlite3", random.Random(5)
+        words = "Paris France Lima riots curfew police airport Seoul chips exports talks minister budget storm 4 two".split()
+        start = datetime(2026, 10, 1, tzinfo=UTC)
+        articles = [
+            (
+                aid,
+                dice.choice(("BBC", "CNA", "Yonhap")),
+                " ".join(dice.sample(words, 5)),
+                (start + timedelta(minutes=dice.randrange(14 * 1440))).strftime("%Y-%m-%dT%H:%M:%SZ"),
+            )
+            for aid in range(1, 301)
+        ]
+        with closing(index.connect(db)) as c:
+            for aid, source, pivot, published in articles:
+                c.execute(
+                    "INSERT INTO articles(id, source, filename, title, published, size, mtime) VALUES(?,?,?,?,?,1,1)",
+                    (aid, source, f"{aid}.html", pivot, published),
+                )
+                c.execute(
+                    "INSERT INTO story_items(article_id, title, lang, pivot, pivot_chars, pivot_at) VALUES(?,?,'en',?,0,'')",
+                    (aid, pivot, pivot),
+                )
+        names = lambda pivot: {w for w, found in core.shapes(pivot).items() if found & {"name", "quoted"}}
+        some = 0
+        for aid, source, pivot, published in articles:
+            when = core.parse_utc(published)
+            around = [a for a in articles if abs(core.parse_utc(a[3]) - when) <= timedelta(hours=72)]
+            corpus = core.Corpus({a[0]: (core.features(a[2]), when) for a in around})
+            scores = {
+                a[0]: round(score, 2)
+                for a in around
+                if a[1] != source and names(pivot) & names(a[2]) and (score := corpus.raw(aid, a[0])) >= 0.2
+            }
+            found = {item["id"]: item["score"] for item in alike.similar(db, aid, limit=1000)}
+            self.assertEqual(found, scores)
+            some += bool(found)
+        self.assertGreater(some, 200)
 
 
 class ArcTests(unittest.TestCase):
@@ -906,12 +953,12 @@ class ArcTests(unittest.TestCase):
         shutil.rmtree(self.tmp, ignore_errors=True)
 
     def test_follow_ups_in_one_language_by_their_text(self):
-        arc = stories.arc(self.db, "s1")
+        arc = arcs.arc(self.db, "s1")
         self.assertEqual([g["key"] for g in arc], ["s1", "s2", "s3"])  # oldest first
         self.assertEqual([g["current"] for g in arc], [True, False, False])
         self.assertEqual(arc[0]["count"], 2)
-        self.assertEqual(stories.arc(self.db, "s9"), [])  # nothing else about snow in the Alps
-        self.assertEqual(stories.arc(self.db, "nope"), [])
+        self.assertEqual(arcs.arc(self.db, "s9"), [])  # nothing else about snow in the Alps
+        self.assertEqual(arcs.arc(self.db, "nope"), [])
 
     def test_across_languages_needs_names_in_the_headlines(self):
         with closing(index.connect(self.db)) as c:
@@ -940,7 +987,7 @@ class ArcTests(unittest.TestCase):
                 "UPDATE story_items SET pivot = 'Houthi drones hit Riyadh airport a second time' WHERE article_id = ?",
                 (c2,),
             )
-        keys = [g["key"] for g in stories.arc(self.db, "s7")]
+        keys = [g["key"] for g in arcs.arc(self.db, "s7")]
         self.assertIn("s2", keys)
         self.assertNotIn("s9", keys)
 
@@ -961,12 +1008,38 @@ class ArcTests(unittest.TestCase):
         o1 = index.find_by_file(self.db, "BBC", "o1.html")["id"]
         self.assertFalse("arc-title" in app.test_client().get(f"/a/{o1}", headers=H).get_data(as_text=True))
 
-    def test_cached_until_the_groups_change(self):
-        first = stories.arc(self.db, "s1")
-        self.assertIs(stories.arc(self.db, "s1"), first)
+    def test_worked_out_once_and_shown_as_the_groups_are_now(self):
+        first = arcs.arc(self.db, "s1")
+        with mock.patch.object(arcs, "_Window", side_effect=AssertionError("worked out again")):
+            arcs._read.clear()  # as after a restart: from the file
+            self.assertEqual(arcs.arc(self.db, "s1"), first)
+            with closing(index.connect(self.db)) as c:
+                c.execute("DELETE FROM story_members WHERE story_key = 's3'")
+                c.execute("UPDATE articles SET title = 'Riyadh airport hit twice' WHERE filename = 'a2.html'")
+            now = arcs.arc(self.db, "s1")
+            self.assertEqual([(g["key"], g["title"]) for g in now][1:], [("s2", "Riyadh airport hit twice")])
+
+    def test_a_new_group_is_told_to_those_it_belongs_with(self):
         with closing(index.connect(self.db)) as c:
+            z2 = c.execute("SELECT article_id FROM story_members WHERE story_key = 's3'").fetchone()[0]
             c.execute("DELETE FROM story_members WHERE story_key = 's3'")
-        self.assertEqual([g["key"] for g in stories.arc(self.db, "s1")], ["s1", "s2"])
+        self.assertEqual(arcs.refresh(self.db), 3)
+        self.assertEqual(arcs.refresh(self.db), 0)  # nothing has changed
+        with closing(index.connect(self.db)) as c:
+            c.execute("INSERT INTO story_members(article_id, story_key, score) VALUES(?, 's3', 0.5)", (z2,))
+        self.assertEqual([g["key"] for g in arcs.arc(self.db, "s1", wait=False)], ["s1", "s2"])
+        self.assertEqual(arcs.arc(self.db, "s3", wait=False), [])  # the page does not wait for it
+        self.assertEqual(arcs.refresh(self.db), 1)
+        self.assertEqual([g["key"] for g in arcs.arc(self.db, "s1", wait=False)], ["s1", "s2", "s3"])
+        self.assertEqual([g["key"] for g in arcs.arc(self.db, "s3", wait=False)], ["s1", "s3"])
+        arcs.path_for(self.db).write_text("{broken", encoding="utf-8")
+        self.assertEqual(arcs.arc(self.db, "s1", wait=False), [])
+        self.assertEqual([g["key"] for g in arcs.arc(self.db, "s1")], ["s1", "s2", "s3"])
+
+    def test_regrouping_works_them_out(self):
+        with mock.patch.object(arcs, "refresh", return_value=4) as refresh:
+            pipeline.refresh_stories(self.db, self.tmp / "status.json")
+        refresh.assert_called_once_with(self.db)
 
     def test_digest_marks_a_follow_up(self):
         app = create_app(self.root, self.db, start_background=False, secret_key=b"k" * 32)
@@ -980,33 +1053,28 @@ class ArcTests(unittest.TestCase):
                 )
         # The web server works them out in the background: the page shows what is ready and waits for none of it
         app.extensions["library_sync"] = object()
-        with mock.patch.object(stories, "_Window", side_effect=AssertionError("worked out in the request")):
+        with mock.patch.object(arcs, "_Window", side_effect=AssertionError("worked out in the request")):
             html = app.test_client().get("/digest?hours=24", headers=H).get_data(as_text=True)
         self.assertNotIn("arc-tag", html)
         del app.extensions["library_sync"]
         html = app.test_client().get("/digest?hours=24", headers=H).get_data(as_text=True)
         self.assertTrue('class="arc-tag">続報' in html and 'href="/stories/s1"' in html)
 
-    def test_several_at_once_are_the_same_as_one_by_one(self):
-        groups = stories.list_stories(self.db, scope="all")["stories"]
-        self.assertEqual(len(groups), 4)
-        self.assertEqual(stories.arcs(self.db, groups, kept=True), {g["key"]: [] for g in groups})
-        alone = {g["key"]: stories.arc(self.db, g["key"]) for g in groups}
-        self.assertEqual(stories.arcs(self.db, groups, kept=True), alone)
-        stories._arc_cache.clear()
-        with mock.patch.object(stories, "_Window", wraps=stories._Window) as window:
-            self.assertEqual(stories.arcs(self.db, groups), alone)
-        self.assertLess(window.call_count, len(groups))  # the groups of one day share the larger part of the work
+    def test_several_at_once_share_the_work(self):
+        keys = [g["key"] for g in stories.list_stories(self.db, scope="all")["stories"]]
+        self.assertEqual(len(keys), 4)
+        self.assertEqual(arcs.arcs(self.db, keys, wait=False), {key: [] for key in keys})
+        with mock.patch.object(arcs, "_Window", wraps=arcs._Window) as window:
+            found = arcs.arcs(self.db, keys)
+        self.assertLess(window.call_count, len(keys))  # the groups of one day share the larger part of the work
+        self.assertEqual(found, {key: arcs.arc(self.db, key) for key in keys})
+        self.assertEqual({key: len(arc) for key, arc in found.items()}, {"s1": 3, "s2": 2, "s3": 2, "s9": 0})
 
 
 class BodyApartTests(StoryTestCase):
     """D-75: same-language articles whose texts share almost nothing are not grouped."""
 
     def test_headlines_alike_texts_apart(self):
-        from datetime import datetime
-
-        from newsreader.library import stories_core as core
-
         t = datetime(2026, 10, 13, tzinfo=UTC)
         items = {1: (core.features(NOBEL_A), t), 2: (core.features(NOBEL_B), t)}
         self.assertEqual(len(core.cluster(items)), 1)

@@ -152,6 +152,17 @@ def _migration_6(db: sqlite3.Connection) -> None:
     _add_column(db, "articles", "genre", "TEXT NOT NULL DEFAULT ''")
 
 
+def _migration_7(db: sqlite3.Connection) -> None:
+    """What the lists count, beside the rows: a row has its article's text in it, so counting the outlets read 20 MB.
+    The second index is the lists' own order (_LIST_ORDER), in place of the first schema's."""
+    db.execute("CREATE INDEX IF NOT EXISTS idx_articles_kinds ON articles(source, genre, thumb_src) WHERE error = ''")
+    db.execute(
+        "CREATE INDEX IF NOT EXISTS idx_articles_order ON articles(published DESC, mtime DESC, id DESC) "
+        "WHERE error = ''"
+    )
+    db.execute("DROP INDEX IF EXISTS idx_articles_sort")
+
+
 MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_1,
     _migration_2,
@@ -159,6 +170,7 @@ MIGRATIONS: list[Callable[[sqlite3.Connection], None]] = [
     _migration_4,
     _migration_5,
     _migration_6,
+    _migration_7,
 ]
 SCHEMA_VERSION = len(MIGRATIONS)
 _schema_lock = threading.Lock()
@@ -665,7 +677,8 @@ def outlet_pictures(db_path: Path) -> set[str]:
     articles. They say nothing about the news, so the pages leave them out."""
     with closing(connect(db_path)) as db:
         rows = db.execute(
-            "SELECT thumb_src FROM articles WHERE thumb_src != '' GROUP BY source, thumb_src HAVING COUNT(*) >= ?",
+            "SELECT thumb_src FROM articles WHERE error = '' AND thumb_src != '' "
+            "GROUP BY source, thumb_src HAVING COUNT(*) >= ?",
             (SHARED_PICTURE,),
         ).fetchall()
     return {row[0] for row in rows}
@@ -714,9 +727,9 @@ def index_stats(db_path: Path) -> dict:
     return {"total": total, "pending": pending or 0, "bytes": size}
 
 
-#: The order of the article lists (newest first; undated articles last, by file time). The id
-#: only settles exact ties so that "next article" below follows the list exactly.
-_LIST_ORDER = "CASE WHEN published = '' THEN 1 ELSE 0 END, published DESC, mtime DESC, id DESC"
+#: The order of the article lists (newest first; undated articles last, "" being before any date, by file time).
+#: The id only settles exact ties so that "next article" below follows the list exactly.
+_LIST_ORDER = "published DESC, mtime DESC, id DESC"
 #: The same, oldest first (検索の絞り込み「古い順」); undated articles still last.
 _LIST_ORDER_OLD = "CASE WHEN published = '' THEN 1 ELSE 0 END, published ASC, mtime ASC, id ASC"
 
@@ -824,29 +837,24 @@ def _storable(article_id) -> bool:
 
 def neighbours(db_path: Path, article_id: int) -> dict:
     """The articles just before ("newer") and after ("older") this one in its outlet's list."""
+    found = {"newer": None, "older": None}
     if not _storable(article_id):
-        return {"newer": None, "older": None}
+        return found
     with closing(connect(db_path)) as db:
-        row = db.execute("SELECT source FROM articles WHERE id = ?", (article_id,)).fetchone()
-        if row is None:
-            return {"newer": None, "older": None}
-        ids = [
-            r[0]
-            for r in db.execute(
-                f"SELECT id FROM articles WHERE error = '' AND source = ? ORDER BY {_LIST_ORDER}", (row["source"],)
-            )
-        ]
-        if article_id not in ids:
-            return {"newer": None, "older": None}
-        at = ids.index(article_id)
-        wanted = {"newer": ids[at - 1] if at > 0 else None, "older": ids[at + 1] if at + 1 < len(ids) else None}
-        found = {
-            r["id"]: dict(r)
-            for r in db.execute(
-                f"SELECT {_LIST_COLUMNS} FROM articles WHERE id IN (?, ?)", (wanted["newer"] or 0, wanted["older"] or 0)
-            )
-        }
-    return {side: found.get(i) if i else None for side, i in wanted.items()}
+        me = db.execute(
+            "SELECT source, published, mtime, id FROM articles WHERE id = ? AND error = ''", (article_id,)
+        ).fetchone()
+        if me is None:
+            return found
+        for side, beyond, order in (("newer", ">", "ASC"), ("older", "<", "DESC")):
+            row = db.execute(
+                f"""SELECT {_LIST_COLUMNS} FROM articles WHERE error = '' AND source = ? AND published {beyond}= ?
+                    AND (published, mtime, id) {beyond} (?, ?, ?)
+                    ORDER BY published {order}, mtime {order}, id {order} LIMIT 1""",
+                (me["source"], me["published"], *me[1:]),
+            ).fetchone()
+            found[side] = dict(row) if row else None
+    return found
 
 
 def get(db_path: Path, article_id: int) -> dict | None:

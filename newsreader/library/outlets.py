@@ -33,7 +33,8 @@ def stats(db_path: Path, *, days: int = 7, now: datetime | None = None) -> dict:
         articles = db.execute(
             "SELECT a.id, a.source, a.published, m.story_key, a.title FROM articles a "
             "LEFT JOIN story_members m ON m.article_id = a.id "
-            "WHERE a.error = '' AND a.published >= ? AND a.source != ''",
+            "WHERE a.error = '' AND a.published >= ? AND a.source != '' "
+            "ORDER BY a.published DESC, a.mtime DESC, a.id DESC",
             (since,),
         ).fetchall()
         facts = db.execute(
@@ -55,7 +56,7 @@ def stats(db_path: Path, *, days: int = 7, now: datetime | None = None) -> dict:
     for entry in outlets.values():
         entry["scoops"] = entry["articles"] - entry["shared"]  # no other outlet reported that news
     shared_ids_keys = set(shared_groups)
-    for article_id, source, published, key, title in sorted(articles, key=lambda row: row[2] or "", reverse=True):
+    for article_id, source, published, key, title in articles:
         entry = outlets[source]
         if key not in shared_ids_keys and len(entry.setdefault("recent_scoops", [])) < SCOOPS_SHOWN:
             entry["recent_scoops"].append({"id": article_id, "title": title, "published": published})

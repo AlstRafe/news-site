@@ -14,6 +14,7 @@ from flask import abort, current_app, jsonify, render_template, request
 
 from newsreader.branding import source_language
 from newsreader.library import index, search, sync
+from newsreader.web.kept import kept_page
 from newsreader.web.pages import db_path, query_in_english, said
 from newsreader.web.routing import Routes
 
@@ -146,6 +147,7 @@ def _in_bar(source: str) -> tuple[int, str]:
 
 
 @routes.get("/timeline", "timeline_page")
+@kept_page
 def timeline_page():
     """話題の時系列: every article with the words, oldest first and by day, with which outlets reported
     it each day (a bar per day) and the 読み比べ group an article is in."""
@@ -211,6 +213,7 @@ def timeline_page():
 
 
 @routes.get("/map", "news_map_page")
+@kept_page
 def news_map_page():
     """ニュース地図: how many articles of the last days are about each country (a name or capital in
     the headline or opening), as a shaded world map and a list; a country links to its search."""

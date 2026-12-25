@@ -21,6 +21,7 @@ from newsreader.services import images as image_service
 from newsreader.sources import IMAGE_EXTENSIONS, ReaderError, extract_article
 from newsreader.web import public
 from newsreader.web.assets import CACHE_LIST, CACHE_PAGE, YEAR
+from newsreader.web.kept import kept_page
 from newsreader.web.routing import Routes
 from newsreader.web.security import csrf_token
 
@@ -286,6 +287,7 @@ def _since(days: int) -> str:
 
 
 @routes.get("/", "index")
+@kept_page
 def index_page():
     from newsreader.branding import SOURCE_LANGUAGES
     from newsreader.library import genres
@@ -422,6 +424,11 @@ def reader_lead(story: dict) -> dict:
     return stories.lead_for_reader(story, READER_SOURCE_LANGUAGE.get(i18n.current(), ""))
 
 
+def not_prepared() -> bool:
+    """Whether nothing in the background prepares what a page needs (a test, a tool): the page does it itself then."""
+    return "library_sync" not in current_app.extensions
+
+
 def page_target() -> str:
     """The translation target that reads as the page's language (翻訳先 follows it until the reader picks one)."""
     return i18n.TARGETS[i18n.current()]
@@ -447,9 +454,9 @@ def show_article(article_id: int):
     except (ReaderError, OSError) as exc:
         return _error_page(str(exc) if isinstance(exc, ReaderError) else "記事ファイルを読み取れません。", 400)
     article = {**article, "images": image_entries(article_id, article)}
-    from newsreader.library import stories
+    from newsreader.library import alike, arcs, stories
 
-    related = stories.related(db_path(), article_id)
+    related, arc = stories.related(db_path(), article_id), []
     if related:
         # Offer "read the others in this article's language" when the group mixes languages.
         own = stories.LANG_TARGETS.get(stories.headline_language(db_path(), article_id), "")
@@ -460,7 +467,7 @@ def show_article(article_id: int):
 
         related["disputes"] = facts_watch.disputed(db_path(), [related["key"]]).get(related["key"], [])
         # このニュースの流れ (D-74): earlier / later groups of the same matter
-        arc = stories.arc(db_path(), related["key"])
+        arc = arcs.arc(db_path(), related["key"], wait=not_prepared())
         current = next((g for g in arc if g["current"]), None)
         related["arc"] = len(arc) - 1 if arc else 0
         related["later"] = bool(current) and any(g["oldest"] > current["newest_time"] for g in arc if not g["current"])
@@ -499,7 +506,7 @@ def show_article(article_id: int):
     from newsreader.library.names import in_english
 
     names = [{**n, "said": known.said(page_target()) if (known := in_english(n["name"])) else ""} for n in names]
-    earlier = article_tools.earlier_report(db_path(), record, related)
+    earlier = article_tools.earlier_report(db_path(), record, related, arc)
     diff = None
     if earlier:
         earlier_content = index.get_content(db_path(), earlier["id"]) or {}
@@ -516,7 +523,7 @@ def show_article(article_id: int):
             :200
         ]
     neighbours = index.neighbours(db_path(), article_id)
-    similar = article_tools.kept(("similar", *stamp, state), lambda: stories.similar(db_path(), article_id))
+    similar = alike.similar(db_path(), article_id)
     listed = [*(related or {}).get("members", []), *similar, *(a for a in neighbours.values() if a)]
     headlines = said([record.get("title"), *(a["title"] for a in listed)])
     response = current_app.make_response(

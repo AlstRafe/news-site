@@ -2,6 +2,15 @@
   "changes": [
     {
       "day": "2026-12-25",
+      "kind": "better",
+      "pr": [54],
+      "ja": "一面・読み比べ・まとめなどのページが、開いてすぐ出るようになりました。新しい記事が入ったときに、サーバーが先に作っておきます。記事のページも、はじめて開くときの待ち時間を短くしました。",
+      "ko": "1면·비교 읽기·정리 같은 페이지가 열자마자 나옵니다. 새 기사가 들어오면 서버가 미리 만들어 둡니다. 기사 페이지도 처음 열 때 기다리는 시간을 줄였습니다.",
+      "en-GB": "The front page, Compare, the digest and the other lists now come up at once: the server makes them ahead whenever new articles arrive. An article opened for the first time takes less time too.",
+      "zh-TW": "頭版、比較閱讀、摘要等頁面現在一開啟就會顯示：有新文章時，伺服器會先把頁面準備好。第一次開啟文章的等待時間也縮短了。"
+    },
+    {
+      "day": "2026-12-25",
       "kind": "fix",
       "pr": [53],
       "ja": "スマホの「読み比べ」で、記事の多い媒体の列は、見出しや 1 本目の記事が薄い文字のままでした。画面に入ったところで、はっきり読めるようにしました。",

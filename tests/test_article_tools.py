@@ -1,8 +1,12 @@
 """The article page's own readings of the text (2026-12-17): 要点の長さ, 固有名詞, 前の記事との差分,
 単語帳の語に印 and 左右に並べる."""
 
+import difflib
+import random
 import sys
+import threading
 import unittest
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from unittest import mock
 
@@ -130,6 +134,49 @@ class DifferenceTests(unittest.TestCase):
         self.assertEqual(found["new"], [2])
         self.assertEqual(found["added"], 1)
         self.assertEqual(found["dropped"], 1)
+
+    def test_a_reworded_sentence_is_known_as_difflib_says(self):
+        dice, near = random.Random(3), 0
+        for _ in range(1500):
+            sentence = dice.choice(STORY).lower()[: dice.randint(12, 110)]
+            other = list(sentence)
+            for _ in range(dice.randint(0, len(other) // 4)):
+                at = dice.randrange(len(other))
+                other[at : at + dice.randint(0, 2)] = dice.choices("abcdefgh ", k=dice.randint(0, 2))
+            other = "".join(other)
+            alike = difflib.SequenceMatcher(None, sentence, other, autojunk=False).ratio()
+            expected = alike >= 0.8 and abs(len(other) - len(sentence)) <= 0.4 * len(sentence)
+            self.assertEqual(
+                article_tools._known_in(["snow in the hills", other])(sentence), expected, (sentence, other)
+            )
+            near += 0.75 < alike < 0.85
+        self.assertGreater(near, 200)
+
+
+class KeptTests(unittest.TestCase):
+    def test_several_readers_at_once_work_it_out_once(self):
+        begun, go_on, made = threading.Event(), threading.Event(), []
+
+        def work():
+            begun.set()
+            go_on.wait(10)
+            made.append(1)
+            return "found"
+
+        key = ("test", object())
+        with ThreadPoolExecutor(4) as readers:
+            first = readers.submit(article_tools.kept, key, work)
+            begun.wait(10)
+            others = [readers.submit(article_tools.kept, key, work) for _ in range(3)]
+            go_on.set()
+            self.assertEqual([r.result(10) for r in (first, *others)], ["found"] * 4)
+        self.assertEqual(len(made), 1)
+
+    def test_a_failure_is_not_kept(self):
+        key = ("test", object())
+        with self.assertRaises(ZeroDivisionError):
+            article_tools.kept(key, lambda: 1 // 0)
+        self.assertEqual(article_tools.kept(key, lambda: 2), 2)
 
 
 class ArticlePageTests(WebTestCase):
