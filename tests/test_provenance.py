@@ -6,6 +6,7 @@ import tempfile
 import unittest
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from newsreader.library import index, stories
@@ -30,6 +31,39 @@ class DatelineTests(unittest.TestCase):
         many = pv.dateline("CNA", "（中央社巴黎／米蘭／地拉那18日綜合外電報導）歐洲多地")
         self.assertEqual(many["label"], "外電のまとめ（パリ・ミラノ・ティラナ発）")
         self.assertIsNone(pv.dateline("CNA", "沒有電頭的段落。"))
+        # the country or the state stands before the town; the county's 縣 behind it
+        for place, ja in (
+            ("奈及利亞拉哥斯", "ラゴス"),
+            ("佛羅里達州棕櫚灘", "パームビーチ"),
+            ("突尼西亞突尼斯", "チュニス"),
+            ("嘉義縣", "嘉義"),
+        ):
+            self.assertEqual(pv.place_ja(place), ja)
+        self.assertEqual(pv.dateline("CNA", "（中央社記者 蔡智明 嘉義縣25日電）嘉義縣政府")["kind"], "staff")
+
+    def test_a_place_without_a_name_in_the_readers_language_is_not_left_in_the_outlets(self):
+        """「外電のまとめ（科威特市発）」 on a Japanese page, 「진도の特派員」 for a county (live, 2026-12-26)."""
+
+        def told(outlet: str, first: str) -> dict[str, str]:
+            line = pv.dateline(outlet, first)
+            out = {}
+            for lang in ("ja", "ko", "en-GB", "zh-TW"):
+                with mock.patch("newsreader.i18n.current", return_value=lang):
+                    out[lang] = pv.dateline_label(line)
+            return out
+
+        town = told("CNA", "（中央社法國龐坦25日綜合外電報導）")  # a town nobody knows: its country
+        self.assertEqual(town["ja"], "外電のまとめ（フランス発）")
+        self.assertEqual((town["ko"], town["en-GB"]), ("외신 종합 (프랑스발)", "Wire roundup (France)"))
+        self.assertIn("法國龐坦", town["zh-TW"])  # as written for those who read it
+        nowhere = told("CNA", "（中央社密蘇里州春田25日綜合外電報導）")
+        self.assertEqual((nowhere["ja"], nowhere["ko"]), ("外電のまとめ", "외신 종합"))
+        county = told("Yonhap", "(진도=연합뉴스) 조근영 기자 = 전남 진도군은")
+        self.assertEqual(county["ja"], "珍島の記者")
+        self.assertEqual((county["ko"], county["en-GB"]), ("진도 기자", "Reporter in South Korea"))
+        self.assertEqual(told("Yonhap", "(나자프=연합뉴스) 홍길동 특파원 = 이라크")["ja"], "特派員")
+        with mock.patch("newsreader.i18n.current", return_value="ko"):
+            self.assertEqual(pv._kind_label("wire", ["パリ", "龐坦", "法國龐坦"]), "외신 종합 (파리, 프랑스발)")
 
     def test_yonhap(self):
         abroad = pv.dateline("Yonhap", "(워싱턴=연합뉴스) 백나리 특파원 = 미국 상원 민주당 의원들이")
@@ -46,8 +80,10 @@ class DatelineTests(unittest.TestCase):
             self.assertEqual((city["kind"], city["label"]), ("staff", label))
         both = pv.dateline("Yonhap", "(서울·이스탄불=연합뉴스) 김 기자 = 튀르키예")
         self.assertEqual((both["kind"], both["label"]), ("correspondent", "ソウル・イスタンブールの特派員"))
-        unknown = pv.dateline("Yonhap", "(카라치=연합뉴스) 홍길동 특파원 = 파키스탄")
-        self.assertEqual(unknown["label"], "카라치の特派員")  # not in the table: kept as written
+        # a town or a county the table has no Japanese for is still at home, not a post abroad
+        self.assertEqual(pv.dateline("Yonhap", "(진도=연합뉴스) 조근영 기자 = 전남 진도군은")["kind"], "staff")
+        unknown = pv.dateline("Yonhap", "(나자프=연합뉴스) 홍길동 특파원 = 이라크")
+        self.assertEqual((unknown["kind"], unknown["place_ja"]), ("correspondent", "나자프"))  # kept as written
 
     def test_bbc_has_none(self):
         self.assertIsNone(pv.dateline("BBC", "(London) Something happened."))

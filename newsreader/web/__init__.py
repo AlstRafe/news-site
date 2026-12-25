@@ -188,7 +188,8 @@ def create_app(
     app.add_template_filter(i18n.target_name, "lang_name")
     app.add_template_filter(status.say_stored, "stored")
     app.add_template_filter(lambda text: compare.say_fact(text, i18n.current()), "fact")
-    app.add_template_filter(lambda value: Markup("<strong>%s</strong>") % escape(value), "strong")
+    app.add_template_filter(lambda value: Markup("<strong>%s</strong>") % escape(i18n.figure(value)), "strong")
+    app.add_template_filter(i18n.figure, "figure")
     app.add_template_filter(phrases, "phrases")
     app.add_template_filter(wbr, "wbr")
     from newsreader.library.provenance import dateline_label

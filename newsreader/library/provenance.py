@@ -21,6 +21,9 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 
+from newsreader.library import names
+from newsreader.library import places as countries
+
 # --- organisations ---------------------------------------------------------------
 
 #: Korean particles that may follow a name written in Hangul.
@@ -559,10 +562,222 @@ PLACES = {
     "거제": "巨済",
     "양산": "梁山",
     "전남광주": "全南光州",
+    "棕櫚灘": "パームビーチ",
+    "팜비치": "パームビーチ",
+    "西棕櫚灘": "ウェストパームビーチ",
+    "웨스트팜비치": "ウェストパームビーチ",
+    "拉斯維加斯": "ラスベガス",
+    "라스베이거스": "ラスベガス",
+    "聖荷西": "サンノゼ",
+    "새너제이": "サンノゼ",
+    "奧斯汀": "オースティン",
+    "오스틴": "オースティン",
+    "達拉斯": "ダラス",
+    "댈러스": "ダラス",
+    "底特律": "デトロイト",
+    "디트로이트": "デトロイト",
+    "費城": "フィラデルフィア",
+    "필라델피아": "フィラデルフィア",
+    "明尼亞波利斯": "ミネアポリス",
+    "미니애폴리스": "ミネアポリス",
+    "檀香山": "ホノルル",
+    "호놀룰루": "ホノルル",
+    "卡加利": "カルガリー",
+    "캘거리": "カルガリー",
+    "達沃斯": "ダボス",
+    "다보스": "ダボス",
+    "巴塞隆納": "バルセロナ",
+    "바르셀로나": "バルセロナ",
+    "威尼斯": "ベネチア",
+    "베네치아": "ベネチア",
+    "尼斯": "ニース",
+    "니스": "ニース",
+    "馬賽": "マルセイユ",
+    "마르세유": "マルセイユ",
+    "里昂": "リヨン",
+    "리옹": "リヨン",
+    "漢堡": "ハンブルク",
+    "함부르크": "ハンブルク",
+    "鹿特丹": "ロッテルダム",
+    "로테르담": "ロッテルダム",
+    "根特": "ヘント",
+    "헨트": "ヘント",
+    "雷克雅維克": "レイキャビク",
+    "레이캬비크": "レイキャビク",
+    "哈爾科夫": "ハルキウ",
+    "哈爾基夫": "ハルキウ",
+    "하르키우": "ハルキウ",
+    "奧德薩": "オデーサ",
+    "敖德薩": "オデーサ",
+    "오데사": "オデーサ",
+    "利沃夫": "リビウ",
+    "르비우": "リビウ",
+    "奇西瑙": "キシナウ",
+    "키시너우": "キシナウ",
+    "葉里溫": "エレバン",
+    "예레반": "エレバン",
+    "阿斯塔納": "アスタナ",
+    "아스타나": "アスタナ",
+    "塔什干": "タシケント",
+    "타슈켄트": "タシケント",
+    "約旦河西岸": "ヨルダン川西岸",
+    "요르단강서안": "ヨルダン川西岸",
+    "伯利恆": "ベツレヘム",
+    "베들레헴": "ベツレヘム",
+    "拉瑪拉": "ラマラ",
+    "拉馬拉": "ラマラ",
+    "拉姆安拉": "ラマラ",
+    "라말라": "ラマラ",
+    "沙那": "サヌア",
+    "사나": "サヌア",
+    "麥納瑪": "マナマ",
+    "마나마": "マナマ",
+    "馬斯喀特": "マスカット",
+    "무스카트": "マスカット",
+    "吉達": "ジッダ",
+    "제다": "ジッダ",
+    "白夏瓦": "ペシャワル",
+    "페샤와르": "ペシャワル",
+    "喀拉蚩": "カラチ",
+    "카라치": "カラチ",
+    "拉合爾": "ラホール",
+    "라호르": "ラホール",
+    "孟買": "ムンバイ",
+    "뭄바이": "ムンバイ",
+    "邦加羅爾": "ベンガルール",
+    "벵갈루루": "ベンガルール",
+    "瑪萊": "マレ",
+    "말레": "マレ",
+    "峴港": "ダナン",
+    "다낭": "ダナン",
+    "清邁": "チェンマイ",
+    "치앙마이": "チェンマイ",
+    "普吉": "プーケット",
+    "普吉島": "プーケット",
+    "푸껫": "プーケット",
+    "峇里島": "バリ島",
+    "발리": "バリ島",
+    "宿霧": "セブ",
+    "세부": "セブ",
+    "奈比多": "ネピドー",
+    "奈比都": "ネピドー",
+    "네피도": "ネピドー",
+    "澳門": "マカオ",
+    "마카오": "マカオ",
+    "深圳": "深圳",
+    "선전": "深圳",
+    "天津": "天津",
+    "톈진": "天津",
+    "重慶": "重慶",
+    "충칭": "重慶",
+    "成都": "成都",
+    "청두": "成都",
+    "武漢": "武漢",
+    "우한": "武漢",
+    "青島": "青島",
+    "칭다오": "青島",
+    "大連": "大連",
+    "다롄": "大連",
+    "丹東": "丹東",
+    "단둥": "丹東",
+    "廈門": "アモイ",
+    "샤먼": "アモイ",
+    "仙台": "仙台",
+    "센다이": "仙台",
+    "塞內加爾達卡": "ダカール",
+    "다카르": "ダカール",
+    "開普敦": "ケープタウン",
+    "케이프타운": "ケープタウン",
+    "普利托利亞": "プレトリア",
+    "프리토리아": "プレトリア",
+    "金夏沙": "キンシャサ",
+    "킨샤사": "キンシャサ",
+    "喀土木": "ハルツーム",
+    "喀土穆": "ハルツーム",
+    "하르툼": "ハルツーム",
+    "的黎波里": "トリポリ",
+    "트리폴리": "トリポリ",
+    "突尼斯": "チュニス",
+    "튀니스": "チュニス",
+    "阿爾及爾": "アルジェ",
+    "알제": "アルジェ",
+    "拉巴特": "ラバト",
+    "라바트": "ラバト",
+    "伯斯": "パース",
+    "퍼스": "パース",
+    "布里斯本": "ブリスベン",
+    "브리즈번": "ブリスベン",
+    "阿得雷德": "アデレード",
+    "애들레이드": "アデレード",
+    "基多": "キト",
+    "키토": "キト",
+    "拉巴斯": "ラパス",
+    "라파스": "ラパス",
+    "亞松森": "アスンシオン",
+    "아순시온": "アスンシオン",
+    "蒙特維多": "モンテビデオ",
+    "몬테비데오": "モンテビデオ",
+    "太子港": "ポルトープランス",
+    "포르토프랭스": "ポルトープランス",
+    "新北": "新北",
+    "基隆": "基隆",
+    "苗栗": "苗栗",
+    "彰化": "彰化",
+    "南投": "南投",
+    "雲林": "雲林",
+    "台東": "台東",
+    "臺東": "台東",
+    "澎湖": "澎湖",
+    "馬祖": "馬祖",
+    "連江": "馬祖",
+    "科威特": "クウェート",
+    "科威特市": "クウェート",
+    "墨西哥市": "メキシコ市",
+    "矽谷": "シリコンバレー",
+    "波哥大": "ボゴタ",
+    "利馬": "リマ",
+    "卡拉卡斯": "カラカス",
+    "巴西利亞": "ブラジリア",
+    "阿迪斯阿貝巴": "アディスアベバ",
+    "拉哥斯": "ラゴス",
+    "哈瓦那": "ハバナ",
+    "亞特蘭大": "アトランタ",
+    "聖彼得堡": "サンクトペテルブルク",
+    "瀋陽": "瀋陽",
+    "廣州": "広州",
+    "聯合國總部": "国連",
+    "臺中": "台中",
+    "臺南": "台南",
 }
 #: Home bases: a reporter here is at the outlet's own desk, not a correspondent abroad.
 HOME = {
-    "cna": {"台北", "臺北", "台中", "高雄", "台南", "新竹", "花蓮", "桃園", "宜蘭", "嘉義", "屏東", "金門"},
+    "cna": {
+        "台北",
+        "臺北",
+        "台中",
+        "高雄",
+        "台南",
+        "新竹",
+        "花蓮",
+        "桃園",
+        "宜蘭",
+        "嘉義",
+        "屏東",
+        "金門",
+        "新北",
+        "基隆",
+        "苗栗",
+        "彰化",
+        "南投",
+        "雲林",
+        "台東",
+        "臺東",
+        "澎湖",
+        "馬祖",
+        "連江",
+        "臺中",
+        "臺南",
+    },
     "yonhap": {
         "서울",
         "세종",
@@ -659,9 +874,28 @@ HOME = {
 PLACE_SPLIT = re.compile(r"[／/、·・]")
 
 
+#: Every place the locale files can say.
+_TOLD = frozenset(PLACES.values())
+_HANGUL = re.compile("[가-힣]")
+
+
+def _place_ja(place: str) -> str:
+    """「奈及利亞拉哥斯」 -> 「ラゴス」, 「嘉義縣」 -> 「嘉義」: CNA writes the country or the state before a town."""
+    if place in PLACES or _HANGUL.search(place):
+        return PLACES.get(place, place)
+    endings = (place[at:] for at in range(len(place) - 1))
+    return next((PLACES[word] for end in endings for word in (end, end.rstrip("縣市")) if word in PLACES), place)
+
+
 def place_ja(place: str) -> str:
-    """「巴黎／米蘭」 -> 「パリ・米蘭」 (a place not in the table is kept as written)."""
-    return "・".join(PLACES.get(part.strip(), part.strip()) for part in PLACE_SPLIT.split(place) if part.strip())
+    """「巴黎／米蘭」 -> 「パリ・ミラノ」 (a place not in the table is kept as written: ``_told`` finds words for it)."""
+    return "・".join(_place_ja(part.strip()) for part in PLACE_SPLIT.split(place) if part.strip())
+
+
+def _at_home(outlet: str, place: str) -> bool:
+    """Whether a reporter there is at the outlet's own desk: no correspondent."""
+    towns = HOME[outlet] | (names.table()["places"].keys() if outlet == "yonhap" else set())
+    return all(part.strip() in towns or part.strip().rstrip("縣市") in towns for part in PLACE_SPLIT.split(place))
 
 
 def dateline(source: str, first: str) -> dict | None:
@@ -677,7 +911,7 @@ def dateline(source: str, first: str) -> dict | None:
             kind = "wire"
         elif kind == "綜合報導":
             kind = "compiled"
-        elif match["reporter"] is not None and not set(PLACE_SPLIT.split(place)) <= HOME["cna"]:
+        elif match["reporter"] is not None and not _at_home("cna", place):
             kind = "correspondent"
         else:
             kind = "staff"
@@ -686,11 +920,7 @@ def dateline(source: str, first: str) -> dict | None:
         if not match:
             return None
         place = match["place"].strip()
-        kind = (
-            "correspondent"
-            if match["kind"] == "특파원" or not {p.strip() for p in PLACE_SPLIT.split(place)} <= HOME["yonhap"]
-            else "staff"
-        )
+        kind = "correspondent" if match["kind"] == "특파원" or not _at_home("yonhap", place) else "staff"
     else:
         return None
     ja = place_ja(place)
@@ -715,23 +945,42 @@ def _say(ja: str, **values) -> str:
     return i18n.text(ja, **values)
 
 
-def _places(places: list[str], limit: int = 0) -> str:
-    shown = _say("・").join(_say(place) for place in (places[:limit] if limit else places))
-    return shown + (_say(" ほか{n}", n=len(places) - limit) if limit and len(places) > limit else "")
+def _listed(said: list[str], limit: int = 0) -> str:
+    """「東京・ソウル ほか2」 of names that are in the page's language already."""
+    shown = _say("・").join(said[:limit] if limit else said)
+    return shown + (_say(" ほか{n}", n=len(said) - limit) if limit and len(said) > limit else "")
+
+
+def _told(place: str, staff: bool = False) -> str:
+    """A place in the page's language. One the table does not know stays as written for those who read that writing;
+    for the others it is a Korean town in Han characters, else the country (named with it, or the outlet's own for its
+    ``staff``), else "": a page in Japanese or Korean said 「科威特市発」 and 「진도の特派員」."""
+    from newsreader import i18n
+
+    lang, korean = i18n.current(), bool(_HANGUL.search(place))
+    if place in _TOLD or place.isascii() or lang == ("ko" if korean else "zh-TW"):
+        return _say(place)
+    if korean and lang != "en-GB" and place in names.table()["places"]:
+        return names.table()["places"][place]
+    own = "410" if korean else "158"
+    return countries.name(own if staff else min(countries.countries_in(place), default=""), lang)
+
+
+def _towns(places: list[str], kind: str) -> list[str]:
+    return list(dict.fromkeys(filter(None, (_told(place, kind == "staff") for place in places))))
 
 
 def dateline_label(dateline: dict) -> str:
     """「東京の特派員」, 「外電のまとめ（キーウ発）」 … in the page's language."""
     if not dateline:
         return ""
-    if dateline["kind"] == "compiled":
-        return _say("複数の報道のまとめ")
-    place = _places([part for part in dateline["place_ja"].split("・") if part])
+    kind = dateline["kind"]
+    towns = [] if kind == "compiled" else _towns([part for part in dateline["place_ja"].split("・") if part], kind)
+    if not towns:
+        return _say(KIND_LABELS[kind])
     return _say(
-        {"correspondent": "{place}の特派員", "staff": "{place}の記者", "wire": "外電のまとめ（{place}発）"}[
-            dateline["kind"]
-        ],
-        place=place,
+        {"correspondent": "{place}の特派員", "staff": "{place}の記者", "wire": "外電のまとめ（{place}発）"}[kind],
+        place=_listed(towns),
     )
 
 
@@ -773,13 +1022,14 @@ def analyze(source: str, paragraphs: list[str]) -> dict:
 
 def _kind_label(kind: str, places: list[str], limit: int = 4) -> str:
     """Several articles of one outlet: 「外電のまとめ（キーウ・モスクワ発）」, 「特派員（東京・ソウル）」."""
-    if kind == "compiled":
-        return _say("複数の報道のまとめ")
+    towns = [] if kind == "compiled" else _towns(places, kind)
+    if not towns:
+        return _say(KIND_LABELS[kind])
     return _say(
         {"correspondent": "特派員（{places}）", "staff": "記者（{places}）", "wire": "外電のまとめ（{places}発）"}[
             kind
         ],
-        places=_places(places, limit),
+        places=_listed(towns, limit),
     )
 
 
@@ -791,7 +1041,7 @@ def summary_line(info: dict, limit: int = 3) -> str:
     parts += [_say(label) for label in info.get("own", [])[:1]]
     cites = info.get("cites") or []
     if cites:
-        parts.append(_say("出典: {list}", list=_places([c["label"] for c in cites], limit)))
+        parts.append(_say("出典: {list}", list=_listed([_say(c["label"]) for c in cites], limit)))
     return " · ".join(parts)
 
 

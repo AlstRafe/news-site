@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import functools
 import json
+import math
 import re
 from contextlib import closing
 from datetime import UTC, datetime, timedelta
@@ -61,7 +62,7 @@ COUNTRIES = [
     ("752", "スウェーデン", "Sweden", "스웨덴", "瑞典", ("Swedish", "Stockholm")),
     ("578", "ノルウェー", "Norway", "노르웨이", "挪威", ()),
     ("246", "フィンランド", "Finland", "핀란드", "芬蘭", ()),
-    ("208", "デンマーク", "Denmark", "덴마크", "丹麥", ("Greenland", "그린란드", "格陵蘭")),
+    ("208", "デンマーク", "Denmark", "덴마크", "丹麥", ()),
     ("804", "ウクライナ", "Ukraine", "우크라이나", "烏克蘭", ("Kyiv", "Ukrainian", "키이우", "基輔")),
     (
         "643",
@@ -80,7 +81,10 @@ COUNTRIES = [
         "Palestine",
         "팔레스타인",
         "巴勒斯坦",
-        ("Gaza", "West Bank", "Hamas", "Palestinian", "가자", "하마스", "加薩", "哈瑪斯"),
+        (
+            *("Gaza", "West Bank", "Hamas", "Palestinian", "가자", "하마스", "加薩", "哈瑪斯"),
+            *("요르단강 서안", "約旦河西岸", "ヨルダン川西岸"),
+        ),
     ),
     ("422", "レバノン", "Lebanon", "레바논", "黎巴嫩", ("Hezbollah", "Beirut", "헤즈볼라", "真主黨")),
     ("760", "シリア", "Syria", "시리아", "敘利亞", ("Damascus",)),
@@ -149,6 +153,95 @@ COUNTRIES = [
     ("398", "カザフスタン", "Kazakhstan", "카자흐스탄", "哈薩克", ()),
     ("036", "オーストラリア", "Australia", "호주", "澳洲", ("Australian", "Canberra", "Sydney", "시드니", "雪梨")),
     ("554", "ニュージーランド", "New Zealand", "뉴질랜드", "紐西蘭", ()),
+    # Left out: Georgia (also a state of the US), Chad (also a man's name), Guinea and the two Congos' other half.
+    ("400", "ヨルダン", "Jordan", "요르단", "約旦", ("Amman", "安曼")),
+    ("414", "クウェート", "Kuwait", "쿠웨이트", "科威特", ()),
+    ("512", "オマーン", "Oman", "오만", "阿曼", ()),
+    ("196", "キプロス", "Cyprus", "키프로스", "賽普勒斯", ()),
+    ("504", "モロッコ", "Morocco", "모로코", "摩洛哥", ()),
+    ("012", "アルジェリア", "Algeria", "알제리", "阿爾及利亞", ()),
+    ("788", "チュニジア", "Tunisia", "튀니지", "突尼西亞", ()),
+    ("728", "南スーダン", "South Sudan", "남수단", "南蘇丹", ()),
+    ("706", "ソマリア", "Somalia", "소말리아", "索馬利亞", ()),
+    ("262", "ジブチ", "Djibouti", "지부티", "吉布地", ()),
+    ("800", "ウガンダ", "Uganda", "우간다", "烏干達", ()),
+    ("646", "ルワンダ", "Rwanda", "르완다", "盧安達", ()),
+    ("834", "タンザニア", "Tanzania", "탄자니아", "坦尚尼亞", ()),
+    ("508", "モザンビーク", "Mozambique", "모잠비크", "莫三比克", ()),
+    ("894", "ザンビア", "Zambia", "잠비아", "尚比亞", ()),
+    ("716", "ジンバブエ", "Zimbabwe", "짐바브웨", "辛巴威", ()),
+    ("516", "ナミビア", "Namibia", "나미비아", "納米比亞", ()),
+    ("024", "アンゴラ", "Angola", "앙골라", "安哥拉", ()),
+    ("748", "エスワティニ", "Eswatini", "에스와티니", "史瓦帝尼", ()),
+    ("450", "マダガスカル", "Madagascar", "마다가스카르", "馬達加斯加", ()),
+    ("686", "セネガル", "Senegal", "세네갈", "塞內加爾", ()),
+    ("288", "ガーナ", "Ghana", "가나", "迦納", ()),
+    ("384", "コートジボワール", "Ivory Coast", "코트디부아르", "象牙海岸", ("Côte d'Ivoire",)),
+    ("120", "カメルーン", "Cameroon", "카메룬", "喀麥隆", ()),
+    ("466", "マリ", "Mali", "말리", "馬利", ()),
+    ("562", "ニジェール", "Niger", "니제르", "尼日", ()),
+    ("854", "ブルキナファソ", "Burkina Faso", "부르키나파소", "布吉納法索", ()),
+    ("332", "ハイチ", "Haiti", "아이티", "海地", ()),
+    ("214", "ドミニカ共和国", "Dominican Republic", "도미니카공화국", "多明尼加", ("도미니카 공화국",)),
+    ("388", "ジャマイカ", "Jamaica", "자메이카", "牙買加", ()),
+    ("591", "パナマ", "Panama", "파나마", "巴拿馬", ()),
+    ("188", "コスタリカ", "Costa Rica", "코스타리카", "哥斯大黎加", ()),
+    ("558", "ニカラグア", "Nicaragua", "니카라과", "尼加拉瓜", ()),
+    ("340", "ホンジュラス", "Honduras", "온두라스", "宏都拉斯", ()),
+    ("222", "エルサルバドル", "El Salvador", "엘살바도르", "薩爾瓦多", ()),
+    ("320", "グアテマラ", "Guatemala", "과테말라", "瓜地馬拉", ()),
+    ("218", "エクアドル", "Ecuador", "에콰도르", "厄瓜多", ()),
+    ("068", "ボリビア", "Bolivia", "볼리비아", "玻利維亞", ()),
+    ("600", "パラグアイ", "Paraguay", "파라과이", "巴拉圭", ()),
+    ("858", "ウルグアイ", "Uruguay", "우루과이", "烏拉圭", ()),
+    ("328", "ガイアナ", "Guyana", "가이아나", "蓋亞那", ()),
+    ("440", "リトアニア", "Lithuania", "리투아니아", "立陶宛", ("Vilnius", "빌뉴스", "維爾紐斯")),
+    ("428", "ラトビア", "Latvia", "라트비아", "拉脫維亞", ()),
+    ("233", "エストニア", "Estonia", "에스토니아", "愛沙尼亞", ()),
+    ("100", "ブルガリア", "Bulgaria", "불가리아", "保加利亞", ()),
+    ("688", "セルビア", "Serbia", "세르비아", "塞爾維亞", ("Belgrade", "베오그라드", "貝爾格勒")),
+    ("191", "クロアチア", "Croatia", "크로아티아", "克羅埃西亞", ()),
+    ("705", "スロベニア", "Slovenia", "슬로베니아", "斯洛維尼亞", ()),
+    ("703", "スロバキア", "Slovakia", "슬로바키아", "斯洛伐克", ()),
+    ("070", "ボスニア・ヘルツェゴビナ", "Bosnia", "보스니아", "波士尼亞", ("Sarajevo", "사라예보", "塞拉耶佛")),
+    ("807", "北マケドニア", "North Macedonia", "북마케도니아", "北馬其頓", ()),
+    ("008", "アルバニア", "Albania", "알바니아", "阿爾巴尼亞", ()),
+    ("499", "モンテネグロ", "Montenegro", "몬테네그로", "蒙特內哥羅", ("黑山共和國",)),
+    ("498", "モルドバ", "Moldova", "몰도바", "摩爾多瓦", ()),
+    ("442", "ルクセンブルク", "Luxembourg", "룩셈부르크", "盧森堡", ()),
+    ("352", "アイスランド", "Iceland", "아이슬란드", "冰島", ()),
+    ("051", "アルメニア", "Armenia", "아르메니아", "亞美尼亞", ()),
+    ("031", "アゼルバイジャン", "Azerbaijan", "아제르바이잔", "亞塞拜然", ()),
+    ("860", "ウズベキスタン", "Uzbekistan", "우즈베키스탄", "烏茲別克", ("우즈벡",)),
+    ("417", "キルギス", "Kyrgyzstan", "키르기스스탄", "吉爾吉斯", ("키르기스",)),
+    ("762", "タジキスタン", "Tajikistan", "타지키스탄", "塔吉克", ()),
+    ("795", "トルクメニスタン", "Turkmenistan", "투르크메니스탄", "土庫曼", ()),
+    ("418", "ラオス", "Laos", "라오스", "寮國", ()),
+    ("064", "ブータン", "Bhutan", "부탄", "不丹", ()),
+    ("096", "ブルネイ", "Brunei", "브루나이", "汶萊", ()),
+    ("626", "東ティモール", "Timor-Leste", "동티모르", "東帝汶", ("East Timor",)),
+    ("598", "パプアニューギニア", "Papua New Guinea", "파푸아뉴기니", "巴布亞紐幾內亞", ()),
+    ("090", "ソロモン諸島", "Solomon Islands", "솔로몬제도", "索羅門群島", ("솔로몬 제도",)),
+    ("304", "グリーンランド", "Greenland", "그린란드", "格陵蘭", ()),
+    ("430", "リベリア", "Liberia", "라이베리아", "賴比瑞亞", ()),
+    ("266", "ガボン", "Gabon", "가봉", "加彭", ()),
+    ("140", "中央アフリカ", "Central African Republic", "중앙아프리카공화국", "中非共和國", ()),
+    ("454", "マラウイ", "Malawi", "말라위", "馬拉威", ()),
+    ("108", "ブルンジ", "Burundi", "부룬디", "蒲隆地", ()),
+    ("072", "ボツワナ", "Botswana", "보츠와나", "波札那", ()),
+    ("426", "レソト", "Lesotho", "레소토", "賴索托", ()),
+    ("478", "モーリタニア", "Mauritania", "모리타니", "茅利塔尼亞", ()),
+    ("270", "ガンビア", "Gambia", "감비아", "甘比亞", ()),
+    ("232", "エリトリア", "Eritrea", "에리트레아", "厄利垂亞", ()),
+    ("740", "スリナム", "Suriname", "수리남", "蘇利南", ()),
+    ("084", "ベリーズ", "Belize", "벨리즈", "貝里斯", ()),
+    ("044", "バハマ", "Bahamas", "바하마", "巴哈馬", ()),
+    ("630", "プエルトリコ", "Puerto Rico", "푸에르토리코", "波多黎各", ()),
+    ("780", "トリニダード・トバゴ", "Trinidad and Tobago", "트리니다드토바고", "千里達", ()),
+    ("540", "ニューカレドニア", "New Caledonia", "누벨칼레도니", "新喀里多尼亞", ()),
+    ("548", "バヌアツ", "Vanuatu", "바누아투", "萬那杜", ()),
+    ("732", "西サハラ", "Western Sahara", "서사하라", "西撒哈拉", ()),
+    ("238", "フォークランド諸島", "Falkland Islands", "포클랜드", "福克蘭", ()),
 ]
 BY_ID = {row[0]: row for row in COUNTRIES}
 NAME_COLUMN = {"ja": 1, "en-GB": 2, "ko": 3, "zh-TW": 4}
@@ -178,6 +271,8 @@ OTHER_NAMES = {
 _NOT_AFTER = {
     **{"Korean": ("North ",), "Mexico": ("New ",), "England": ("New ",), "Ireland": ("Northern ",)},
     **{"America": ("Latin ", "South ", "Central ", "North "), "Sudan": ("South ",), "蘇丹": ("南",)},
+    **{"Jordan": ("Michael ", "Jim ", "Vernon "), "Niger": ("the ",), "尼日": ("印", "突", "肯")},
+    **{"海地": tuple("沿上近黑南東北西渤紅中比"), "加彭": tuple("參增更添外")},
     "멕시코": ("뉴",),
 }
 _NOT_BEFORE = {
@@ -191,6 +286,15 @@ _NOT_BEFORE = {
     "로마": "자|네",
     "Indian": " Ocean",
     "印度": "洋|尼西亞",
+    # the river (and the bank west of it), a politician, a supermarket; Amanda, the coast, Bloomberg
+    "요르단": "강",
+    "約旦": "河",
+    "Jordan": " [A-Z]",
+    "Iceland": " (?:boss|stores?|shops?|supermarket)",
+    "阿曼": "[達尼蘇特德多諾森]",
+    "尼日": "利亞|河|惹",
+    "海地": "[區帶鐵震形圖層質方下緣點標產]",
+    "加彭": "[博帥啟佳于湃]",
     "中國": "信託|時報|醫藥大學|鋼鐵",
     "インド": "洋",
     # a newspaper, an airline, a car: not the place in its name
@@ -208,10 +312,22 @@ _NOT_BEFORE = {
     "카니": "발",
 }
 
+#: Words that are a country only before one of these (or alone): "어디로 가나" (where is it going), 부탄 is butane, 오만 arrogance, 아이티
+#: an IT company's name, "말리지" (do not stop), 歐巴馬利用.
+_ONLY_BEFORE = {
+    "가나": " ?(?:정부|대통령|대표팀|축구|에서|의 |공화국|출신|북부|수도)",
+    "말리": " ?(?:정부|대통령|군부|군 |에서|의 |북부|남부|수도|반군|공화국|주둔)",
+    "오만": " ?(?:외무|외교|정부|만 |만에|만서|국왕|왕실|술탄|에서|인근|앞바다|중재|측|해안|살랄라|무스카트)",
+    "부탄": " ?(?:정부|총리|국왕|왕국|에서|출신)",
+    "가봉": " ?(?:정부|대통령|군부|에서|의 |공화국|쿠데타)",
+    "아이티": " ?(?:갱|대통령|총리|정부|수도|에서|의 |이민|난민|지진|국민|사태|주민|출신|파견|임시|치안|폭력)",
+    "馬利": "政府|總統|軍|北部|南部|首都|共和國|與|和|的|叛|境內|聖戰|過渡|外長|局勢",
+}
+
 #: Korean words that are often a part of another one (태평양 is the Pacific, 볼리비아 Bolivia, 기대만큼 "as hoped"):
 #: only at the start of a word, or after 대 (towards), 친 (pro-), 반 (anti-) and 남 (남북한).
 _WHOLE = frozenset(
-    "평양 리비아 아일랜드 이란 수단 인도 가자 호주 파리 로마 터키 대만 국내 영국 독일 북한 칠레 페루 태국".split()
+    "평양 리비아 아일랜드 이란 수단 인도 가자 호주 파리 로마 터키 대만 국내 영국 독일 북한 칠레 페루 태국 말리 아이티 부탄 가나 오만 가봉".split()
 )
 
 
@@ -229,7 +345,8 @@ def pattern(word: str) -> str:
     else:
         out = text
     out += "".join(f"(?<!{before}{text})" for before in _NOT_AFTER.get(word, ()))
-    return out + (f"(?!{_NOT_BEFORE[word]})" if word in _NOT_BEFORE else "")
+    out += f"(?!{_NOT_BEFORE[word]})" if word in _NOT_BEFORE else ""
+    return out + (f"(?:(?={_ONLY_BEFORE[word]})|(?<=^{text})$)" if word in _ONLY_BEFORE else "")
 
 
 def _any_of(words) -> str:
@@ -280,6 +397,12 @@ def outlines() -> dict[str, dict]:
 _COUNTS: dict[tuple, tuple] = {}
 
 
+def level(count: int, most: int) -> int:
+    """How dark a country is, 1 to 4: each step is a multiple of the one before. In equal steps 67 of 71 countries
+    shared the palest colour, with 1 article or with 122 (two of the outlets are Korean: 685 for Korea)."""
+    return min(4, 1 + int(4 * math.log(count) / math.log(most + 1)))
+
+
 def counts(db_path: Path, days: int) -> dict:
     """{"countries": {id: {"count", "sources": {source: n}, "level": 0-4}}, "total": articles read}, kept
     until the index changes or the hour turns."""
@@ -304,7 +427,7 @@ def counts(db_path: Path, days: int) -> dict:
             entry["sources"][row["source"]] = entry["sources"].get(row["source"], 0) + 1
     most = max((e["count"] for e in found.values()), default=1)
     for entry in found.values():
-        entry["level"] = min(4, 1 + int(4 * entry["count"] / (most + 1)))
+        entry["level"] = level(entry["count"], most)
     value = {"countries": found, "total": len(rows)}
     if len(_COUNTS) > 12:
         _COUNTS.clear()

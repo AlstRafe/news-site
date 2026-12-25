@@ -3,7 +3,7 @@
 {% block description %}{{ _('見出しと書き出しに出てくる国名・首都名から、どの国の話題が多いかを数えています。国を押すとその国の記事を検索します。') }}{% endblock %}
 {% block main_class %} map-page{% endblock %}
 {% block content %}<a class="back" href="{{ url_for('index') }}">{{ _('記事一覧へ戻る') }}</a>
-<div class="list-head"><h1>{{ _('ニュース地図')|wbr }}</h1><span class="count">{{ _('{count} 件', count='{:,}'.format(total)) }}</span></div>
+<div class="list-head"><h1>{{ _('ニュース地図')|wbr }}</h1><span class="count">{{ _('{count} 件', count=total) }}</span></div>
 <nav class="chips" aria-label="{{ _('期間') }}">{% for d in day_choices %}<a class="chip{% if d == days %} active{% endif %}" href="{{ url_for('news_map_page', days=d) }}"{% if d == days %} aria-current="page"{% endif %}>{% if d == 1 %}{{ _('24 時間') }}{% else %}{{ _('{n} 日', n=d) }}{% endif %}</a>{% endfor %}</nav>
 <p class="hint">{{ _('見出しと書き出しに出てくる国名・首都名から、どの国の話題が多いかを数えています。国を押すとその国の記事を検索します。')|wbr }}</p>
 <figure class="news-map"><svg viewBox="0 0 360 150" role="group" aria-label="{{ _('国ごとの記事の数') }}">{% for s in shapes %}{% if s.count %}<a href="{{ url_for('index', q=s.name) }}"><path class="land level-{{ s.level }}" d="{{ s.d }}"><title>{{ s.name }} {{ _('{count} 件', count=s.count) }}</title></path></a>{% else %}<path class="land" d="{{ s.d }}"/>{% endif %}{% endfor %}</svg>
