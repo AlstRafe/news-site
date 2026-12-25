@@ -3,6 +3,15 @@
     {
       "day": "2026-12-25",
       "kind": "better",
+      "pr": [52],
+      "ja": "記事を印刷や PDF に保存すると、見出しと本文（表示している訳も）、元の記事のアドレスだけが出るようにしました。前は翻訳のボタンやメニューも一緒に出ていました。",
+      "ko": "기사를 인쇄하거나 PDF로 저장하면 제목과 본문(표시 중인 번역 포함), 원래 기사의 주소만 나옵니다. 전에는 번역 버튼과 메뉴도 함께 나왔습니다.",
+      "en-GB": "Printing an article or saving it as a PDF now gives only the headline, the text (with the translation you are showing) and the address of the original. The translation buttons and menus used to be on the page too.",
+      "zh-TW": "列印文章或存成 PDF 時，只會輸出標題、內文（包含正在顯示的翻譯）與原文網址。先前連翻譯按鈕和選單也會一起印出。"
+    },
+    {
+      "day": "2026-12-25",
+      "kind": "better",
       "pr": [51],
       "ja": "虫眼鏡（全サイトの検索）で、見出しに言葉のある記事を先に並べるようにしました。本文にだけ出てくる記事はその後ろです。",
       "ko": "돋보기(모든 사이트 검색)에서 제목에 찾는 말이 있는 기사를 먼저 보여 줍니다. 본문에만 나오는 기사는 그 뒤에 나옵니다.",
