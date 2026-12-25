@@ -3607,17 +3607,59 @@ a.diff-flag {
   color: var(--fg-878b93);
   font-weight: 500;
 }
+/* On paper: what is read, without what only works on a screen; an article says where it comes from. */
 @media print {
   .topbar,
   .tabbar,
+  .site-foot,
   .chips,
   .gloss-toggle,
-  .back {
+  .back,
+  .read-progress,
+  .text-size,
+  .article-actions .act,
+  .translation-controls,
+  .summary-head .segmented,
+  .reading-hint,
+  .known-note,
+  .whole-offer,
+  .result-actions,
+  .names-box,
+  .similar,
+  .related-links,
+  .next-articles,
+  .article-end,
+  .endnote,
+  .endnote-option,
+  .bi-float,
+  .selection-toolbar,
+  .selection-result {
     display: none !important;
   }
+  .source-open::after {
+    content: " " attr(href) !important;
+    font-weight: 400;
+    overflow-wrap: anywhere;
+  }
+  .source-open {
+    white-space: normal;
+  }
+  .reading p {
+    orphans: 3;
+    widows: 3;
+  }
+  h2,
+  h3 {
+    break-after: avoid;
+  }
+  figure,
   .digest-item,
   .outlet-card {
     break-inside: avoid;
+  }
+  .article-images img {
+    max-height: 9cm;
+    width: auto;
   }
 }
 .digest-page .card-gloss {
