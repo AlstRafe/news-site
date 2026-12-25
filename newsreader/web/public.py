@@ -70,10 +70,8 @@ def is_visitor() -> bool:
 
 
 def translation_off() -> bool:
-    """Whether a visitor's page should leave out what needs a translation provider: none is set up.
-    The owner keeps the controls (and the message that says where to add the key)."""
-    if not is_visitor():
-        return False
+    """Whether a page should leave out what needs a translation provider: none is set up. The owner reads an article
+    as a visitor does then (article.html), with a line that says where to add a key."""
     try:
         return not translation.provider_ready()
     except SecretStoreError:
@@ -81,9 +79,9 @@ def translation_off() -> bool:
 
 
 def gloss_off() -> bool:
-    """Whether headlines and openings cannot be shown in the page's language either: no provider, and none
-    made outside this server (services/headlines.py)."""
-    return translation_off() and not headlines.available()
+    """Whether a visitor's headlines and openings cannot be shown in the page's language either: no provider, and none
+    made outside this server (services/headlines.py). The owner keeps the switch and the message about the key."""
+    return is_visitor() and translation_off() and not headlines.available()
 
 
 def translated_outside() -> bool:

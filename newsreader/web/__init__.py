@@ -21,7 +21,10 @@ from newsreader.phrases import mark, mark_page
 #: Runs in <head> before the stylesheet applies, so a saved light/dark choice never flashes
 #: the other theme first. No choice saved = follow the OS (prefers-color-scheme).
 THEME_BOOT = (
-    '(function(){try{var t=localStorage.getItem("theme");'
+    # A browser with a translator of its own (Chrome and Edge on computers): the article page opens with its controls,
+    # in any other with the way to the translated original (article.html, product.css).
+    '(function(){if("Translator"in self)document.documentElement.classList.add("translator");'
+    'try{var t=localStorage.getItem("theme");'
     'if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);'
     # Translated headlines are printed with the page; someone who turned them off never sees them flash.
     'if(localStorage.getItem("news-html-reader-list-gloss")==="0")document.documentElement.classList.add("gloss-off");'

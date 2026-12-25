@@ -53,7 +53,7 @@
 
   // 1. A group by outlet or as one timeline (remembered).
   const VIEW_KEY = "news-html-reader-story-view";
-  const segs = [...document.querySelectorAll(".segmented .seg")];
+  const segs = [...document.querySelectorAll(".seg[data-view]")]; // the article page has others (要点の長さ)
   const setView = (view) => {
     for (const seg of segs) seg.setAttribute("aria-pressed", String(seg.dataset.view === view));
     document.querySelectorAll("[data-view-panel]").forEach((panel) => {
