@@ -74,6 +74,13 @@ function inspect(lang) {
       if (css(at).overflowX !== "visible" || css(at).position === "fixed") return true;
     return css(el).position === "fixed";
   };
+  // The wide space (U+3000) between the halves of a headline hangs over the end of its line: the box of the words is
+  // wider then, but there is nothing to see or to scroll to in the block around them.
+  const hanging = (el) => {
+    let block = el;
+    while (css(block).display === "inline") block = block.parentElement;
+    return block !== el && block.scrollWidth <= block.clientWidth + 1;
+  };
   const own = (el) => [...el.childNodes].some((node) => node.nodeType === 3 && node.data.trim());
   const all = [...document.body.querySelectorAll("*")].filter(
     (el) =>
@@ -85,7 +92,8 @@ function inspect(lang) {
     found.push(`the page is ${document.documentElement.scrollWidth}px wide on a screen of ${wide}px`);
   for (const el of all) {
     const box = el.getBoundingClientRect();
-    if ((box.right > wide + 1 || box.left < -1) && !inside(el)) found.push(`outside the screen: ${name(el)}`);
+    if ((box.left < -1 || (box.right > wide + 1 && !hanging(el))) && !inside(el))
+      found.push(`outside the screen: ${name(el)}`);
     const style = css(el);
     if (!own(el) || el.matches("input, textarea, .wordmark")) continue; // the name is drawn taller than its line
     const cutAcross =
