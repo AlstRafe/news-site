@@ -1,6 +1,15 @@
 {
   "changes": [
     {
+      "day": "2026-12-31",
+      "kind": "better",
+      "pr": [69],
+      "ja": "「保存」ページの「ほかの端末と同じにする」から、アカウントを作ったりログインしたりできるようにしました。ログインした端末では、同期コードは要りません。",
+      "ko": "‘저장’ 페이지의 ‘다른 기기와 같게 하기’에서 계정을 만들거나 로그인할 수 있습니다. 로그인한 기기에서는 동기화 코드가 필요 없습니다.",
+      "en-GB": "You can create an account or sign in from “The same on all your devices” on the Saved page. Devices that are signed in need no sync code.",
+      "zh-TW": "可以從「儲存」頁的「與其他裝置保持一致」建立帳號或登入。已登入的裝置不需要同步碼。"
+    },
+    {
       "day": "2026-12-26",
       "kind": "fix",
       "pr": [67],

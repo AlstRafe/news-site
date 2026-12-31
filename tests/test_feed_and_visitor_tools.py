@@ -119,7 +119,7 @@ class VisitorSavedTests(WebTestCase):
     def test_the_visitors_saved_page_and_the_save_button(self):
         page = self.client.get("/saved", **VISITOR).get_data(as_text=True)
         self.assertIn('<div class="card-grid" id="local-saved" aria-busy="true"></div>', page)
-        self.assertIn("この端末のブラウザーに保存しているので", page)
+        self.assertIn("この端末のブラウザーに残ります", page)
         self.assertNotIn("/words", page)  # the 単語帳 stays the owner's
         article = self.client.get(f"/a/{self.cna}", **VISITOR).get_data(as_text=True)
         self.assertIn(f'id="save-article" data-id="{self.cna}" data-local="1"', article)

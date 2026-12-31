@@ -28,6 +28,8 @@ THEME_BOOT = (
     'if(t==="light"||t==="dark")document.documentElement.setAttribute("data-theme",t);'
     # Translated headlines are printed with the page; someone who turned them off never sees them flash.
     'if(localStorage.getItem("news-html-reader-list-gloss")==="0")document.documentElement.classList.add("gloss-off");'
+    # Signed in to an account of the site list (Home Page common/account.js keeps this note): saved.html.
+    'if(localStorage.getItem("account"))document.documentElement.classList.add("signed-in");'
     'var z=localStorage.getItem("news-html-reader-text-size");if(z==="s"||z==="l")document.documentElement.setAttribute("data-text-size",z)'
     "}catch(e){}})();"
 )
