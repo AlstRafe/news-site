@@ -32,7 +32,7 @@ class ChangesTests(WebTestCase):
                 text = page.get_data(as_text=True)
                 self.assertIn(heading, text)
                 self.assertIn(f'<time datetime="{newest["day"]}">', text)
-                self.assertIn('href="https://github.com/AlstRafe/news-site/pull/', text)
+                self.assertRegex(text, r'href="https://github\.com/AlstRafe/news-site/pull/\d+" target="_blank"')
         self.client.set_cookie("lang", "ja", domain="localhost")
         self.assertIn('href="/changes">リリースノート</a>', self.client.get("/", headers=H).get_data(as_text=True))
 
