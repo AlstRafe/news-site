@@ -3,6 +3,16 @@
     {
       "day": "2026-12-31",
       "kind": "fix",
+      "pr": [71],
+      "app": true,
+      "ja": "PC アプリ Hangar で「画像で共有」を押すと、画像に 127.0.0.1 と書かれていたのを直しました。NewsBridge のアドレスが入ります。",
+      "ko": "PC 앱 Hangar에서 ‘이미지로 공유’를 누르면 이미지에 127.0.0.1이라고 적히던 문제를 고쳤습니다. NewsBridge 주소가 들어갑니다.",
+      "en-GB": "In Hangar, the PC app, “Share as image” wrote 127.0.0.1 on the image. It now carries NewsBridge’s address.",
+      "zh-TW": "修正在 PC 應用程式 Hangar 中按下「以圖片分享」時，圖片上寫著 127.0.0.1 的問題。現在會顯示 NewsBridge 的網址。"
+    },
+    {
+      "day": "2026-12-31",
+      "kind": "fix",
       "pr": [70],
       "ja": "リリースノートの GitHub へのリンクは新しいタブで開きます。読んでいたページがそのまま残ります。",
       "ko": "릴리스 노트의 GitHub 링크는 새 탭에서 열립니다. 읽던 페이지가 그대로 남습니다.",

@@ -3,7 +3,7 @@
 {% block content %}
 {% if local %}<nav class="chips my-tabs" aria-label="{{ _('自分の記録') }}"><a class="chip active" aria-current="page" href="{{ url_for('saved_page') }}">{{ _('保存した記事') }}</a><a class="chip" href="{{ url_for('reading_stats_page') }}">{{ _('読書の記録') }}</a><a class="chip" href="{{ url_for('survey_page') }}">{{ _('読み方診断') }}</a></nav>
 <div class="list-head"><h1>{{ _('保存した記事')|wbr }}</h1><span class="count" id="local-saved-count"></span></div>
-<p class="hint my-note">{{ _('記事の「後で読む」で保存した記事です。この端末のブラウザーに残ります。ほかの端末でも読むには、下の「ほかの端末と同じにする」を使います。') }}</p>
+<p class="hint my-note">{{ _('記事の「後で読む」で保存した記事です。この端末に残ります。ほかの端末でも読むには、下の「ほかの端末と同じにする」を使います。') }}</p>
 {% if keep_days %}<p class="hint my-note expiry-note">{{ _('記事は取得から {count} 日でサイトから消え、この一覧からも外れます。', count=keep_days) }}</p>{% endif %}
 <div class="card-grid" id="local-saved" aria-busy="true"></div>
 <p class="empty" id="local-saved-empty" hidden>{{ _('まだ保存した記事はありません。記事のページで「後で読む」を押すと、ここに並びます。') }}</p>

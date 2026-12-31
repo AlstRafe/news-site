@@ -54,7 +54,7 @@
       if (keep("newsbridge-saved", on ? [id, ...others] : others)) {
         show(on);
         NR.markSaved?.(id, on); // the time of the change (端末間の同期) and the offline copy (prefs.js)
-      } else save.textContent = T("このブラウザーでは保存できません");
+      } else save.textContent = T("この端末では保存できません");
       return;
     }
     save.disabled = true;
