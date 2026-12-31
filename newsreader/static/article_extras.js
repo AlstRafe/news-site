@@ -216,7 +216,9 @@
     ctx.fillStyle = "#6e6e73";
     ctx.font = `400 26px ${font}`;
     ctx.textAlign = "right";
-    ctx.fillText(location.host, 1120, 570);
+    // in Hangar (the PC app) the page's own address is 127.0.0.1: the site's public one
+    const address = document.querySelector('meta[property="og:url"]')?.content;
+    ctx.fillText(address ? new URL(address).host : location.host, 1120, 570);
   };
   const share = (button) => {
     draw();

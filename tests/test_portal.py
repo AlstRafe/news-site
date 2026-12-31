@@ -61,11 +61,13 @@ class PortalTests(Library):
         # first link of the menu row (the row that stays at the top), on phones the bottom tab bar's first tab; and the footer
         arrow = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 12H5M11 5.5 4.5 12l6.5 6.5"/></svg>'
         back = f'href="/" title="サイト一覧へ戻る" aria-label="サイト一覧へ戻る">{arrow}<span>サイト一覧</span></a>'
-        self.assertIn(f'<div class="menu-row"><div class="wrap"><a class="portal-link" {back}<nav class="topnav"', page)
         self.assertIn(
-            f'<nav class="tabbar with-home" aria-label="メインメニュー（下）"><a class="tab-home" {back}', page
+            f'<div class="menu-row"><div class="wrap"><a class="portal-link web-only" {back}<nav class="topnav"', page
         )
-        self.assertIn('<a href="/">← サイト一覧</a>', page)
+        self.assertIn(
+            f'<nav class="tabbar with-home" aria-label="メインメニュー（下）"><a class="tab-home web-only" {back}', page
+        )
+        self.assertIn('<a class="web-only" href="/">← サイト一覧</a>', page)
         css = self.client.get("/news/static/product.css", headers=H).get_data(as_text=True)
         self.assertRegex(
             css,
@@ -143,7 +145,7 @@ class PortalTests(Library):
     def test_error_pages_have_a_heading(self):
         page = self.client.get("/news/a/999999", headers=H).get_data(as_text=True)
         self.assertIn("<h1>ページが見つかりません</h1>", page)
-        self.assertIn('<a class="tab-home" href="/"', page)  # the way back is on every page, error pages too
+        self.assertIn('<a class="tab-home web-only" href="/"', page)  # the way back is on every page, error pages too
 
     def test_without_the_site_list_there_is_no_way_back_to_it(self):
         # (served at the root by itself: a distributed build, a test server)
