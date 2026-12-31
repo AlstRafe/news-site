@@ -124,6 +124,13 @@ class SyncApiTests(WebTestCase):
         self.assertIn('id="sync-box"', page)
         self.assertNotIn('id="sync-box"', self.client.get("/saved", headers=H).get_data(as_text=True))
 
+    def test_the_other_way_is_an_account_of_the_site_list(self):
+        self.assertNotIn("sync-account", self.client.get("/saved", **VISITOR).get_data(as_text=True))  # no list, none
+        under = {**VISITOR, "base_url": "http://localhost/news"}
+        page = self.client.get("/saved", **under).get_data(as_text=True)
+        self.assertEqual(page.count('href="/account"'), 2)  # to sign in, and for someone who has
+        self.assertIn('localStorage.getItem("account")', page)  # which of the two the page shows
+
 
 class ListNarrowingTests(WebTestCase):
     def titles(self, query="", cookie=None):

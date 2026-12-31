@@ -4424,7 +4424,7 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
   }
 }
 
-/* 同期コード (保存 of a visitor) */
+/* ほかの端末と同じにする (保存 of a visitor): an account of the site list, or a code */
 .sync-box {
   margin-top: var(--space);
   padding: 1.5rem var(--gutter);
@@ -4432,6 +4432,21 @@ html:lang(en) .foot-outlets span:not(:last-child)::after {
 }
 .sync-box h2 {
   margin-top: 0;
+}
+.sync-box h3 {
+  margin: 2rem 0 0.5rem;
+}
+html:not(.signed-in) .sync-signed,
+.signed-in .sync-account,
+.signed-in .sync-signed + .sync-code-way:has(#sync-on[hidden]) {
+  display: none;
+}
+.sync-signed + .sync-code-way:has(#sync-on:not([hidden])) {
+  margin-top: 1.5rem;
+}
+.sync-off,
+.sync-on {
+  margin-top: 1rem;
 }
 .sync-off {
   display: flex;
