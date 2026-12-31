@@ -9,7 +9,7 @@
 {% for day in days %}<section class="note-day" id="d{{ day.iso }}" aria-labelledby="h{{ day.iso }}">
 <h2 id="h{{ day.iso }}"><time datetime="{{ day.iso }}">{{ day.label }}</time></h2>
 <ul>{% for line in day.lines %}<li class="note-line"><span class="note-kind note-{{ line.kind }}">{{ kinds[line.kind] }}</span>
-<p>{{ (line.texts.get(lang) or line.texts.ja)|wbr }}</p>{% if line.pr %}<span class="note-prs">{% for number in line.pr %}<a href="{{ repository }}/pull/{{ number }}">#{{ number }}</a>{% endfor %}</span>{% endif %}</li>
+<p>{{ (line.texts.get(lang) or line.texts.ja)|wbr }}</p>{% if line.pr %}<span class="note-prs">{% for number in line.pr %}<a href="{{ repository }}/pull/{{ number }}" target="_blank" rel="noopener">#{{ number }}</a>{% endfor %}</span>{% endif %}</li>
 {% endfor %}</ul></section>
 {% else %}<p class="empty">{{ _('まだ何も載っていません。') }}</p>{% endfor %}
 {% endblock %}

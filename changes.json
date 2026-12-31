@@ -2,6 +2,15 @@
   "changes": [
     {
       "day": "2026-12-31",
+      "kind": "fix",
+      "pr": [70],
+      "ja": "リリースノートの GitHub へのリンクは新しいタブで開きます。読んでいたページがそのまま残ります。",
+      "ko": "릴리스 노트의 GitHub 링크는 새 탭에서 열립니다. 읽던 페이지가 그대로 남습니다.",
+      "en-GB": "Links to GitHub in the release notes open in a new tab, so the page you were reading stays.",
+      "zh-TW": "版本資訊中的 GitHub 連結改以新分頁開啟，原本閱讀的頁面會保留。"
+    },
+    {
+      "day": "2026-12-31",
       "kind": "better",
       "pr": [69],
       "ja": "「保存」ページの「ほかの端末と同じにする」から、アカウントを作ったりログインしたりできるようにしました。ログインした端末では、同期コードは要りません。",
